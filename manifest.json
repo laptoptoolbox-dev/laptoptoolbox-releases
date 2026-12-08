@@ -1,10 +1,1 @@
-{
-  "version": "1.3.2",
-  "url": "https://raw.githubusercontent.com/laptoptoolbox-dev/laptoptoolbox-releases/main/LaptopToolbox.exe",
-  "sha256": "9f3d96ba9ce64fa1ea869d924bc56a8b8af76271f11a9764972009614eff618f",
-  "size": 8952320,
-  "issued": "2026-12-08T18:38:06Z",
-  "expires": "2027-01-02T18:38:06Z",
-  "notes": "نسخة 1.3.2: إصلاح رسائل الخطأ العربية في كل تاب وكل أمر، ومنع انقطاع الاتصال أثناء تنفيذ الأوامر.",
-  "sig": "y1R/t53pIWirEY9aigAC7J3/asGJsdaS6p41pkRb9jeBvJCZNDnhvTqOh4rYAKfYY1eUVhDCY/ZSKBwXkvU5BQ=="
-}
+ewogICJ2ZXJzaW9uIjogIjEuMy4yIiwKICAidXJsIjogImh0dHBzOi8vcmF3LmdpdGh1YnVzZXJjb250ZW50LmNvbS9sYXB0b3B0b29sYm94LWRldi9sYXB0b3B0b29sYm94LXJlbGVhc2VzL21haW4vTGFwdG9wVG9vbGJveC5leGUiLAogICJzaGEyNTYiOiAiOWYzZDk2YmE5Y2U2NGZhMWVhODY5ZDkyNGJjNTZhOGI4YWY3NjI3MWYxMWE5NzY0OTcyMDA5NjE0ZWZmNjE4ZiIsCiAgInNpemUiOiA4OTUyMzIwLAogICJpc3N1ZWQiOiAiMjAyNi0xMi0wOFQxODozODowNloiLAogICJleHBpcmVzIjogIjIwMjctMDEtMDJUMTg6Mzg6MDZaIiwKICAibm90ZXMiOiAi2YbYs9iu2KkgMS4zLjI6INil2LXZhNin2K0g2LHYs9in2KbZhCDYp9mE2K7Yt9ijINin2YTYudix2KjZitipINmB2Yog2YPZhCDYqtin2Kgg2YjZg9mEINij2YXYsdiMINmI2YXZhti5INin2YbZgti32KfYuSDYp9mE2KfYqti12KfZhCDYo9ir2YbYp9ihINiq2YbZgdmK2LAg2KfZhNij2YjYp9mF2LEuIiwKICAic2lnIjogInkxUi90NTNwSVdpckVZOWFpZ0FDN0ozL2FzR0pzZGFTNnA0MXBrUmI5amVCdkpDWk5Ebmh2VHFPaDRyWUFLZllZMWVVVmhEQ1kvWlNLQndYa3ZVNUJRPT0iCn0K
