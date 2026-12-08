@@ -1,10 +1,10 @@
 {
   "version": "1.3.2",
   "url": "https://raw.githubusercontent.com/laptoptoolbox-dev/laptoptoolbox-releases/main/LaptopToolbox.exe",
-  "sha256": "65db95efa680111ae69bccff898e7e5606383d53026e5b9c396d285140c897a4",
+  "sha256": "9f3d96ba9ce64fa1ea869d924bc56a8b8af76271f11a9764972009614eff618f",
   "size": 8952320,
-  "issued": "2026-12-08T18:31:53Z",
-  "expires": "2027-01-02T18:31:53Z",
+  "issued": "2026-12-08T18:38:06Z",
+  "expires": "2027-01-02T18:38:06Z",
   "notes": "نسخة 1.3.2: إصلاح رسائل الخطأ العربية في كل تاب وكل أمر، ومنع انقطاع الاتصال أثناء تنفيذ الأوامر.",
-  "sig": "8L0d9bTUmM4vouHLekzG8ariqzJXheFQK+1+D3GWXT3ucfCrfRhhxsYliZ0mqMHvOlVLJZRHz+oJ+sPWFGEOBA=="
+  "sig": "y1R/t53pIWirEY9aigAC7J3/asGJsdaS6p41pkRb9jeBvJCZNDnhvTqOh4rYAKfYY1eUVhDCY/ZSKBwXkvU5BQ=="
 }
