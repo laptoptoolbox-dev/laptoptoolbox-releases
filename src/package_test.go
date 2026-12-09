@@ -48,12 +48,14 @@ func TestMain(m *testing.M) {
 }
 
 // ممنوع يرجع أي كود رفع صلاحيات أو تشغيل ابن بصلاحية مدير.
-func TestNoElevationCode(t *testing.T) {
-	bad := []string{"--clean-admin", "adminChild", "-Verb RunAs", "ShellExecute", "runas"}
+// 1.3.17: رفع الصلاحية بقى مسموح، لكن بشروط: مفيش رفع تلقائي، والرفع بيحصل
+// بضغطة المستخدم على زر واحد بس، وبواجهة ويندوز الرسمية (runas).
+func TestElevationOnlyThroughUserClick(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
+	callers := 0
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") {
 			continue
@@ -63,10 +65,28 @@ func TestNoElevationCode(t *testing.T) {
 			t.Fatal(err)
 		}
 		src := string(b)
-		for _, pat := range bad {
+		for _, pat := range []string{"-Verb RunAs", "adminChild", "--clean-admin"} {
 			if strings.Contains(src, pat) {
-				t.Fatalf("%s فيه كود رفع صلاحيات: %q", f, pat)
+				t.Fatalf("%s بيرفع الصلاحية بطريقة تانية غير runas: %q", f, pat)
 			}
 		}
+		callers += strings.Count(src, "return relaunchElevated(")
+	}
+	if callers != 1 {
+		t.Fatalf("عدد أماكن استدعاء رفع الصلاحية %d، لازم 1 (جوه elevateSelf)", callers)
+	}
+	reg, err := os.ReadFile("startup_register.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(reg), `"/api/elevate"`) || !strings.Contains(string(reg), "elevateSelf()") {
+		t.Fatal("زرار الرفع مش موصول بهاندلر /api/elevate")
+	}
+	mainSrc, err := os.ReadFile("main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(mainSrc), "elevateSelf()") {
+		t.Fatal("البرنامج بيرفع نفسه تلقائي عند بدء التشغيل — لازم ضغطة المستخدم")
 	}
 }

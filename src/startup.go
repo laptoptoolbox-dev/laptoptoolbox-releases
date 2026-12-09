@@ -92,3 +92,13 @@ func reportNotReadyMsg() string {
 	return "مفيش تقرير لسه، لأن مفيش فحص اتعمل من أول ما البرنامج فتح.\n\n" +
 		"افتح اللوحة، اضغط «افحص الجهاز»، ولما الفحص يخلص اضغط «احفظ التقرير» تاني.\n"
 }
+
+// portBusyMsg: بدل «فيه حاجة ماسكة البرنامج»، الرسالة بتقول مين ماسك بأي رقم عملية.
+func portBusyMsg(pid int, port int) string {
+	who := "نسخة تانية من LaptopToolbox"
+	if pid > 0 {
+		who = "نسخة تانية من LaptopToolbox (رقم العملية " + strconv.Itoa(pid) + ")"
+	}
+	return who + " ماسكة البورت " + strconv.Itoa(port) + " ومش بترد على طلب فتح اللوحة.\n\n" +
+		"الحل: افتح «إدارة المهام»، واقفل كل LaptopToolbox.exe، وبعدها شغّل البرنامج مرة واحدة."
+}

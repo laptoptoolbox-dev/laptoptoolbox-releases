@@ -217,12 +217,11 @@ func runItem(it cleanItem) (freed int64, left int, err error) {
 		if l < "A" || l > "Z" {
 			return 0, 0, os.ErrInvalid
 		}
-		before, _, _ := dirSize(drive+`\$Recycle.Bin`, 30*time.Second)
-		_, ok := runPS2("recycle", l, 120*time.Second)
-		after, _, _ := dirSize(drive+`\$Recycle.Bin`, 30*time.Second)
-		if !ok {
-			return 0, 0, os.ErrInvalid
+		before, _, _ := recycleBinQuery(l)
+		if err := recycleBinEmpty(l); err != nil {
+			return 0, 0, err // السبب الحقيقي من ويندوز، مش «فشل» مبهمة
 		}
+		after, _, _ := recycleBinQuery(l)
 		if before > after {
 			freed = before - after
 		}
@@ -290,10 +289,12 @@ func registerClean(mux *http.ServeMux) {
 			x := row{ID: it.ID, Name: it.Name, Note: it.Note, Admin: it.Admin, Strong: it.Strong}
 			switch {
 			case it.Special == "recycle":
-				b, part, ok := dirSize(drive+`\$Recycle.Bin`, 25*time.Second)
-				x.Bytes, x.Partial, x.Known, x.Exists = b, part, ok, ok
-				if part {
-					x.Why = partialWhy
+				b, _, qerr := recycleBinQuery(strings.ToUpper(drive[:1]))
+				if qerr != nil {
+					x.Known, x.Exists = false, true
+					x.Why = qerr.Error()
+				} else {
+					x.Bytes, x.Known, x.Exists = b, true, true
 				}
 			case it.Special == "delivopt":
 				x.Known, x.Exists = false, true

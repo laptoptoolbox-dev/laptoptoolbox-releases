@@ -811,7 +811,7 @@ func handleChannelMessage(envID, msg string, now time.Time) {
 		publishResult(&c, map[string]any{"pending": true}, true, "")
 		return
 	}
-	sum, err := runCommandBounded(&c, cmdExecMax)
+	sum, err := runCommandBounded(&c, cmdDeadline(&c))
 	ok := err == nil
 	why := ""
 	if err != nil {
@@ -826,6 +826,15 @@ var startedAt = time.Now()
 // cmdExecMax: أقصى مدة لأي أمر على القناة. أمر بيتعلّق بيتساب وبيتبلّغ فشل،
 // والسحب بيكمّل — قبل كده أمر واحد متعلّق كان بيوقف القناة كلها في صمت.
 var cmdExecMax = 120 * time.Second
+
+// cmdDeadline: التشخيص الكامل بياخد أكتر من المهلة العامة، وكان بيعدّيها
+// ويرجع «فشل» من غير نتيجة. ليه مهلته الخاصة بدل ما يتساب.
+func cmdDeadline(c *command) time.Duration {
+	if c.Cmd == "diag" {
+		return 300 * time.Second
+	}
+	return cmdExecMax
+}
 
 // opsRunCommand: مآخذ الاختبار.
 var opsRunCommand = func(c *command) (map[string]any, error) { return runCommand(c) }
@@ -1586,16 +1595,67 @@ func waitNewInstance(prevPid, tries int, pause func()) error {
 	return errors.New("النسخة الجديدة ما ردّتش بعد إعادة التشغيل، والنسخة القديمة لسه شغالة — اقفل البرنامج وافتحه بإيدك")
 }
 
+// restartOps: خطوات إعادة التشغيل/الرفع، مفصولة عشان تتختبر بالترتيب الصح.
+type restartOps struct {
+	release func()
+	remove  func()
+	spawn   func() error
+	acquire func()
+	wait    func(prev int) error
+}
+
+// restartOrElevate: الترتيب اللي بيحل الحالة: نحرر القفل ونمسح ملف النسخة الأول،
+// بعدها نفتح النسخة الجديدة، بعدها نستنى الجديدة ترد فعلاً، وبعدها نقفل.
+// لو أي خطوة فشلت، بنرجع القفل ومابنخرجش.
+func restartOrElevate(prev int, o restartOps) error {
+	o.release()
+	o.remove()
+	if err := o.spawn(); err != nil {
+		o.acquire()
+		return err
+	}
+	if err := o.wait(prev); err != nil {
+		o.acquire()
+		return err
+	}
+	return nil
+}
+
 var restartSelf = func() error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
 	prev := os.Getpid()
-	if _, err := spawnDetached(exe); err != nil {
+	err = restartOrElevate(prev, restartOps{
+		release: releaseSingle,
+		remove:  func() { os.Remove(instPath()) },
+		spawn:   func() error { _, e := spawnDetached(exe); return e },
+		acquire: func() { acquireSingle() },
+		wait:    func(p int) error { return waitNewInstance(p, 50, func() { time.Sleep(500 * time.Millisecond) }) },
+	})
+	if err != nil {
 		return err
 	}
-	if err := waitNewInstance(prev, 50, func() { time.Sleep(500 * time.Millisecond) }); err != nil {
+	go func() { time.Sleep(300 * time.Millisecond); os.Exit(0) }()
+	return nil
+}
+
+// elevateSelf: نفس الترتيب لكن النسخة الجديدة مرفوعة بUAC.
+func elevateSelf() error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	prev := os.Getpid()
+	err = restartOrElevate(prev, restartOps{
+		release: releaseSingle,
+		remove:  func() { os.Remove(instPath()) },
+		spawn:   func() error { return relaunchElevated(exe, os.Args[1:]) },
+		acquire: func() { acquireSingle() },
+		wait:    func(p int) error { return waitNewInstance(p, 60, func() { time.Sleep(500 * time.Millisecond) }) },
+	})
+	if err != nil {
 		return err
 	}
 	go func() { time.Sleep(300 * time.Millisecond); os.Exit(0) }()

@@ -734,3 +734,26 @@ async function checkConfigHealth() {
   }
 }
 checkConfigHealth();
+
+// 1.3.17: رفع الصلاحية وتسجيل بدء التشغيل — بضغطة من المستخدم، ونتيجة صريحة.
+const belev = $('#belev');
+if (belev) belev.addEventListener('click', async () => {
+  const box = $('#elevbox'); box.hidden = false; box.textContent = 'بفتح نسخة بصلاحية مدير…';
+  belev.disabled = true;
+  try {
+    const r = await fetch('/api/elevate', { method: 'POST' }).then((x) => x.json());
+    if (r.ok) { box.textContent = 'اتفتحت نسخة بصلاحية مدير. لو النافذة ما ظهرتش، شوف شريط المهام.'; return; }
+    box.textContent = r.why || 'مش قادر أفتح نسخة بصلاحية مدير.';
+  } catch (e) { box.textContent = 'مش قادر أكلّم البرنامج: ' + ((e && e.message) || 'الشبكة ما ردّتش'); }
+  belev.disabled = false;
+});
+const bstartup = $('#bstartup');
+if (bstartup) bstartup.addEventListener('click', async () => {
+  const box = $('#elevbox'); box.hidden = false; box.textContent = 'بسجّل البرنامج مع بدء ويندوز…';
+  bstartup.disabled = true;
+  try {
+    const r = await fetch('/api/startup/register', { method: 'POST' }).then((x) => x.json());
+    box.textContent = r.ok ? 'اتسجّل فعلًا، وقرأت المفتاح بعد الكتابة ولقيته موجود.' : (r.why || 'التسجيل ما ثبتش.');
+  } catch (e) { box.textContent = 'مش قادر أكلّم البرنامج: ' + ((e && e.message) || 'الشبكة ما ردّتش'); }
+  bstartup.disabled = false;
+});

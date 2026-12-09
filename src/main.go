@@ -26,7 +26,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.3.16"
+const version = "1.3.17"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1373,8 +1373,11 @@ func main() {
 			return
 		default:
 			logEv("app-second-copy-silent", nil)
-			fatalBox("نسخة تانية من البرنامج شغالة بالفعل على الجهاز، لكنها مش بترد على البورت " +
-				strconv.Itoa(prefPort) + ".\n\nالحل: افتح «إدارة المهام»، واقفل أي LaptopToolbox.exe موجود، ثم شغّل البرنامج مرة واحدة.")
+			holder := 0
+			if in := readInstance(); in != nil {
+				holder = in.Pid
+			}
+			fatalBox(portBusyMsg(holder, prefPort))
 			return
 		}
 	}
@@ -1591,6 +1594,7 @@ func newMux(port int) *http.ServeMux {
 	registerClean(mux)
 	registerRemotePanel(mux)
 	registerReopen(mux)
+	registerStartupHandlers(mux)
 	registerInstall(mux)
 	registerBackup(mux)
 	registerAutoReport(mux)
