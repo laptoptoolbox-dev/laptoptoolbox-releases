@@ -406,6 +406,10 @@ func speedListPayload(now time.Time) (map[string]any, error) {
 	}, nil
 }
 
+// channelBlockedClean: بنود مابتخرجش على القناة أبدًا، حتى لو اتشال عنها Strong
+// يومًا في المستقبل. هي اللي بتستخدم takeown وicacls وrd /s /q.
+var channelBlockedClean = map[string]bool{"windowsold": true, "bt": true}
+
 func cleanListPayload(now time.Time) map[string]any {
 	issueReset()
 	_, drive := sysVars()
@@ -429,12 +433,14 @@ func cleanListPayload(now time.Time) map[string]any {
 				b, _, known = dirSize(it.Root, 15*time.Second)
 			}
 		}
-		can := !it.Strong && (!it.Admin || elev)
+		can := !it.Strong && !channelBlockedClean[it.ID] && (!it.Admin || elev)
 		if can {
 			applies++
 		}
 		why := ""
-		if it.Strong {
+		if channelBlockedClean[it.ID] {
+			why = "مش بيتنفّذ من القناة نهائيًا: بيتطلب من داخل البرنامج بضغطة"
+		} else if it.Strong {
 			why = "غير قابل للتراجع: يحتاج موافقة داخل البرنامج"
 		} else if it.Admin && !elev {
 			why = "يحتاج صلاحية مدير، والبرنامج مش شغال كمسؤول"
@@ -516,6 +522,9 @@ func cleanApply(arg string, now time.Time) (map[string]any, error) {
 		it, ok := findItem(t.Key)
 		if !ok {
 			return nil, errors.New("البند مش موجود في الجدول الثابت")
+		}
+		if channelBlockedClean[it.ID] {
+			return nil, errors.New("بند («" + it.Name + "») مش بيتنفّذ من القناة نهائيًا: بيتطلب من داخل البرنامج بضغطة")
 		}
 		if it.Strong {
 			return nil, errors.New("بند غير قابل للتراجع («" + it.Name + "»): يحتاج موافقة داخل البرنامج، ومش بيتنفّذ من القناة")

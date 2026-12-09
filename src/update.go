@@ -335,7 +335,8 @@ func setUpdateFloor(v string) {
 	_ = os.WriteFile(updateFloorPath(), []byte(v+"\n"), 0o600)
 }
 
-// updateClient: مفيش redirect خالص، وTLS 1.2 على الأقل.
+// updateClient: TLS 1.2 على الأقل، والتحويل مسموح بس لمضيف داخل القائمة الثابتة
+// وبحد أقصى ٥ تحويلات (شوف CheckRedirect تحت)، وأي مضيف تاني بيترفض.
 var updateClient = &http.Client{
 	Timeout: 45 * time.Second,
 	Transport: &http.Transport{

@@ -25,7 +25,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.3.11"
+const version = "1.3.12"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1058,6 +1058,26 @@ func logLineForUser(l string) string {
 	return hhmm + " · " + e.Msg
 }
 
+// registerUpdateURL: اللوحة تعرض بصراحة إن البناء ده مش فيه عنوان تحديث مدمج.
+// العيب ده حصل فعلًا في 1.3.9 و1.3.10، وخلّى التحديث الذاتي مستحيل.
+var updateURLLogged bool
+
+func registerUpdateURL(mux *http.ServeMux) {
+	mux.HandleFunc("/api/update/urlcheck", guard(func(w http.ResponseWriter, r *http.Request) {
+		u := strings.TrimSpace(updateManifestURL())
+		set := u != ""
+		msg := "عنوان التحديث المدمج: " + u
+		if !set {
+			msg = "لا يوجد عنوان تحديث في هذا البناء — التحديث الذاتي مش شغال، وده عيب في البناء نفسه مش في جهازك."
+			if !updateURLLogged {
+				updateURLLogged = true
+				logEv("update-url-missing", map[string]any{"msg": msg})
+			}
+		}
+		js(w, map[string]any{"ok": true, "set": set, "url": u, "msg": msg})
+	}))
+}
+
 func cfgPath() string { return filepath.Join(dataDirPath(), "config.json") }
 
 // defaultUpdateManifest: عنوان المانيفست الافتراضي، بيتحدد وقت البناء
@@ -1259,6 +1279,7 @@ func newMux(port int) *http.ServeMux {
 	}))
 	mux.HandleFunc("/api/actions", guard(func(w http.ResponseWriter, r *http.Request) { js(w, actionList) }))
 	registerLog(mux)
+	registerUpdateURL(mux)
 	mux.HandleFunc("/api/diag", guard(func(w http.ResponseWriter, r *http.Request) {
 		js(w, map[string]any{
 			"version": version, "platform": runtime.GOOS, "port": port, "lan": lanIP(),

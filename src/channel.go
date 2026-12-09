@@ -458,6 +458,9 @@ func markSeenIfNew(id string) bool {
 
 // chanHeartbeat: بيقول للمراقبة إن الحلقة لسه شغالة وهي جوه أمر طويل،
 // عشان الحارس مايعتبرهاش واقفة ويبدأ حلقة تانية.
+// chanHeartbeatEvery: كل قد إيه الحلقة بتبعت نبضة وهي جوه أمر طويل.
+var chanHeartbeatEvery = 5 * time.Second
+
 func chanHeartbeat() {
 	chanMu.Lock()
 	chanLastAt = time.Now()
@@ -818,7 +821,7 @@ func runCommandBounded(c *command, d time.Duration) (map[string]any, error) {
 	done := make(chan struct{})
 	// نبضة كل ٥ ثواني: المراقبة مابتحسبش الحلقة واقفة وهي بتنفّذ أمرًا طويلًا.
 	go func() {
-		t := time.NewTicker(5 * time.Second)
+		t := time.NewTicker(chanHeartbeatEvery)
 		defer t.Stop()
 		for {
 			select {

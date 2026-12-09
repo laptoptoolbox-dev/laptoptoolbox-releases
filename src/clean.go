@@ -90,8 +90,23 @@ func rootAllowed(root string) bool {
 	}
 	for _, c := range cleanItems() {
 		if c.Root != "" && strings.EqualFold(filepath.Clean(c.Root), clean) {
-			if c.ID == "usertemp" && !strings.EqualFold(filepath.Base(clean), "temp") {
-				return false // TEMP pointing at something unexpected
+			if c.ID == "usertemp" {
+				// المسار الثابت هو %LOCALAPPDATA%\Temp. أي مسار تاني — حتى لو
+				// متغيّر TEMP بيشاور عليه — بيترفض، عشان متغيّر معدّل مايودّيناش
+				// لمجلد تاني خالص.
+				lad := strings.TrimSpace(os.Getenv("LOCALAPPDATA"))
+				if lad == "" {
+					if up := strings.TrimSpace(os.Getenv("USERPROFILE")); up != "" {
+						lad = filepath.Join(up, "AppData", "Local")
+					}
+				}
+				if lad == "" {
+					return false
+				}
+				want := filepath.Join(lad, "Temp")
+				if !strings.EqualFold(clean, filepath.Clean(want)) {
+					return false
+				}
 			}
 			return true
 		}

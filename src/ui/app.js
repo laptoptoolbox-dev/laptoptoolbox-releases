@@ -615,14 +615,14 @@ async function aaLoad() {
       box.appendChild(card);
     });
   } catch (e) {
-    txt('#aainfo', 'مش قادر أقرأ حالة المساعد: ' + e.message);
+    txt('#aainfo', 'مش قادر أقرأ حالة التشخيص التلقائي: ' + e.message);
   }
 }
 const aaSw = $('#aaswitch');
 if (aaSw) aaSw.addEventListener('change', async () => {
   try {
     const r = await post('/api/autoagent/toggle', { on: aaSw.checked });
-    txt('#aainfo', 'المساعد المستقل بقى ' + (r && r.enabled ? 'مفتوح' : 'مقفول') + '.');
+    txt('#aainfo', 'التشخيص التلقائي بقى ' + (r && r.enabled ? 'مفتوح' : 'مقفول') + '.');
   } catch (e) { txt('#aainfo', 'مش قادر أغيّر الإعداد: ' + e.message); }
 });
 const aaRun = $('#aarun');
@@ -631,3 +631,19 @@ if (aaRun) aaRun.addEventListener('click', async () => {
   try { await post('/api/autoagent/run'); } catch (e) { txt('#aainfo', 'الفحص مافشلش يوصل للبرنامج: ' + e.message); return; }
   aaLoad();
 });
+
+// — عنوان التحديث: لو البناء مش فيه عنوان مدمج، اللوحة تقول ده بصراحة —
+async function checkUpdateURL() {
+  const b = $('#updbanner');
+  if (!b) return;
+  try {
+    const r = await fetch('/api/update/urlcheck').then((x) => x.json());
+    if (!r || r.set) return;
+    b.hidden = false;
+    b.textContent = r.msg;
+  } catch (e) {
+    b.hidden = false;
+    b.textContent = 'مش قادر أتأكد من عنوان التحديث: ' + e.message;
+  }
+}
+checkUpdateURL();
