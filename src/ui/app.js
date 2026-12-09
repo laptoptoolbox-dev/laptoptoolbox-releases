@@ -494,8 +494,8 @@ $('#bthreats').addEventListener('click', async () => {
           const no = el('button', 'btn ghost', 'إلغاء');
           yes.addEventListener('click', async () => {
             box.remove(); b.disabled = true;
-            txt('#threatsbox', 'بدأت الإزالة…');
-            const res = await postWithTimeout('/api/threats/remove', { threatId: t.threatId, confirmed: true }, 60000);
+            txt('#threatsbox', 'بفتح جلسة صلاحية مؤقتة… لو ظهرت نافذة صلاحيات وافق عليها، وبعدها الإزالة بتنفّذ بأمر موقّع.');
+            const res = await postWithTimeout('/api/threats/remove', { threatId: t.threatId, confirmed: true }, 150000);
             if (!res || res.netError) { txt('#threatsbox', 'الطلب ما وصلش: ' + ((res && res.why) || 'سبب غير معروف') + ' — مش معروف إذا الإزالة حصلت. اقرا السجل تاني.'); b.disabled = false; return; }
             if (res.needAdmin) { txt('#threatsbox', res.why || 'محتاج صلاحية مدير، ومفيش حاجة اتغيرت.'); b.disabled = false; return; }
             txt('#threatsbox', res.ok ? (res.msg || 'اتشال.') : (res.why || 'الإزالة مانجحتش.'));

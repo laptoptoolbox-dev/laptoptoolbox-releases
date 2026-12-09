@@ -16,6 +16,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -57,6 +58,40 @@ func signHelperCmd(key []byte, item string, now time.Time, nonce string) helperC
 	return helperCmd{Item: item, At: at, Nonce: nonce, Sig: helperSig(key, item, at, nonce)}
 }
 
+// helperThreatPrefix: نوع أمر «إزالة تهديد» (1.3.29). رقم التهديد جزء من النص
+// الموقّع، فأي تغيير في الرقم بعد التوقيع = رفض الأمر قبل أي تنفيذ.
+const helperThreatPrefix = "threat:"
+
+// helperThreatItem: صياغة أمر إزالة تهديد برقمه.
+func helperThreatItem(id int64) string {
+	return helperThreatPrefix + strconv.FormatInt(id, 10)
+}
+
+// parseHelperItem: بيفصل الأمر لنوعه ورقمه. قائمة الأنواع ثابتة: بنود التنظيف
+// المعروفة، أو إزالة تهديد برقم صحيح موجب. أي حاجة تانية مرفوضة.
+func parseHelperItem(item string) (kind string, id int64, ok bool) {
+	if strings.HasPrefix(item, helperThreatPrefix) {
+		rest := item[len(helperThreatPrefix):]
+		if rest == "" || len(rest) > 18 {
+			return "", 0, false
+		}
+		for i := 0; i < len(rest); i++ {
+			if rest[i] < '0' || rest[i] > '9' {
+				return "", 0, false
+			}
+		}
+		n, err := strconv.ParseInt(rest, 10, 64)
+		if err != nil || n <= 0 {
+			return "", 0, false
+		}
+		return "threat", n, true
+	}
+	if _, found := findItem(item); found {
+		return "clean", 0, true
+	}
+	return "", 0, false
+}
+
 // errHelperCmd: أسباب الرفض بالعربي، عشان تتسجل وتتعرض من غير لبس.
 var (
 	errHelperSig    = errors.New("أمر الجلسة المرفوعة مش موقّع صح، فاترفض قبل أي تنفيذ")
@@ -78,7 +113,7 @@ func verifyHelperCmd(key []byte, c helperCmd, now time.Time, seen func(nonce str
 	if d := now.Sub(time.Unix(c.At, 0)); d > helperTTL || d < -helperTTL {
 		return errHelperStale
 	}
-	if _, ok := findItem(c.Item); !ok {
+	if _, _, ok := parseHelperItem(c.Item); !ok {
 		return errHelperItem
 	}
 	if seen != nil && seen(c.Nonce) {

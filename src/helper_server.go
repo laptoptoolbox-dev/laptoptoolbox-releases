@@ -17,12 +17,14 @@ import (
 
 // helperDeps: اللي السيرفر محتاجه من البرنامج، عشان الاختبار يبدّله.
 type helperDeps struct {
-	Key   []byte
-	Now   func() time.Time
-	Run   func(cleanItem) *cleanJob
-	Job   func() map[string]any
-	Log   func(ev string, extra map[string]any)
-	Close func() // بتنفّذ القفل الفوري للجلسة
+	Key []byte
+	Now func() time.Time
+	Run func(cleanItem) *cleanJob
+	// RemoveThreat: إزالة تهديد برقمه — بتنفّذ في الجلسة المرفوعة بس.
+	RemoveThreat func(int64) map[string]any
+	Job          func() map[string]any
+	Log          func(ev string, extra map[string]any)
+	Close        func() // بتنفّذ القفل الفوري للجلسة
 }
 
 // helperState: حالة السيرفر المشتركة.
@@ -91,7 +93,23 @@ func helperHandler(st *helperState, d helperDeps) http.Handler {
 		}
 		it, ok := findItem(c.Item)
 		if !ok {
-			deny(w, "البند مش معروف")
+			// 1.3.29: نوع أمر تاني — إزالة تهديد برقمه. الرقم جزء من الأمر الموقّع.
+			kind, tid, pok := parseHelperItem(c.Item)
+			if !pok || kind != "threat" {
+				deny(w, "البند مش معروف")
+				return
+			}
+			if d.RemoveThreat == nil {
+				deny(w, "إزالة التهديد مش متاحة في الجلسة دي")
+				return
+			}
+			res := d.RemoveThreat(tid)
+			st.sess.Touch(d.Now())
+			if d.Log != nil {
+				d.Log("helper-threat-remove", map[string]any{"threatId": tid, "ok": res["ok"]})
+			}
+			// الأمر اتنفّذ فعلًا، فالرد 200 — والنتيجة الحقيقية جوه result.
+			js(w, map[string]any{"ok": true, "kind": "threat", "threatId": tid, "result": res})
 			return
 		}
 		j := d.Run(it)

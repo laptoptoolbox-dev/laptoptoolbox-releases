@@ -177,8 +177,14 @@ func TestThreatRemovePathIsHonest(t *testing.T) {
 	if !strings.Contains(src, "/api/threats/remove") {
 		t.Fatal("مفيش endpoint للإزالة")
 	}
-	if !strings.Contains(src, "needAdmin") || !strings.Contains(src, "in.ThreatID <= 0 || !in.Confirmed") {
-		t.Fatal("حماية الإزالة ناقصة (موافقة صريحة + صلاحية)")
+	// 1.3.29: الصلاحية بقت بتمشي على جلسة المساعدة بأمر موقّع (اختباراتها في
+	// tests_1329)، لكن الموافقة الصريحة شرط في المسار نفسه.
+	route := readFileOrFail(t, "threat_remove_route.go")
+	if !strings.Contains(route, "in.ThreatID <= 0 || !in.Confirmed") {
+		t.Fatal("حماية الإزالة ناقصة (موافقة صريحة)")
+	}
+	if !strings.Contains(route, "if !isElevated()") || !strings.Contains(route, "helperRemoveThreat(") {
+		t.Fatal("الإزالة من غير صلاحية لازم تمشي على جلسة موقّعة")
 	}
 	rm := readFileOrFail(t, "threats_remove_windows.go")
 	if !strings.Contains(rm, "readThreatHistory(now)") {

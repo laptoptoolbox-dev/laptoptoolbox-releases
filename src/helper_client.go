@@ -100,6 +100,21 @@ func helperRunItem(info helperSessionInfo, key []byte, item string, now time.Tim
 	return helperPost(info, "/run", cmd, 15*time.Second)
 }
 
+// helperRemoveThreat: بيوقّع أمر إزالة تهديد برقمه ويبعته للجلسة.
+// رقم التهديد بيدخل في النص الموقّع، فلو اتغير بعد التوقيع الجلسة بترفضه.
+func helperRemoveThreat(info helperSessionInfo, key []byte, threatID int64, now time.Time) (map[string]any, error) {
+	if threatID <= 0 {
+		return nil, errors.New("معرّف التهديد غلط، فمفيش أمر اتبعت")
+	}
+	nonce, err := newHelperNonce()
+	if err != nil {
+		return nil, err
+	}
+	cmd := signHelperCmd(key, helperThreatItem(threatID), now, nonce)
+	// الإزالة الحقيقية بترجع تقرا سجل Defender تاني، فالمهلة أطول من بند تنظيف.
+	return helperPost(info, "/run", cmd, 60*time.Second)
+}
+
 // helperAsk: حالة الجلسة (الوقت الفاضل وعدد البنود).
 func helperAsk(info helperSessionInfo) (map[string]any, error) {
 	return helperPost(info, "/state", nil, 5*time.Second)

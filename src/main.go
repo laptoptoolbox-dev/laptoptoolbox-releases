@@ -26,7 +26,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.3.28"
+const version = "1.3.29"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1622,32 +1622,9 @@ func newMux(port int) *http.ServeMux {
 	}))
 	// 1.3.27: «امسحه» — إزالة تهديد سجّله Defender. بيحتاج صلاحية مدير، وبيتحقق
 	// من النتيجة من السجل بعد الأمر مش من نجاح الأمر.
-	mux.HandleFunc("/api/threats/remove", guard(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "POST" {
-			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
-			return
-		}
-		var in struct {
-			ThreatID  int64 `json:"threatId"`
-			Confirmed bool  `json:"confirmed"`
-		}
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&in); err != nil {
-			jerr(w, http.StatusBadRequest, "الطلب غير مفهوم")
-			return
-		}
-		if in.ThreatID <= 0 || !in.Confirmed {
-			js(w, map[string]any{"ok": false, "why": "مرفوض: لازم معرّف تهديد صحيح وموافقة صريحة من الشاشة."})
-			return
-		}
-		if !isElevated() {
-			logEv("threat-remove-needadmin", map[string]any{"threatId": in.ThreatID})
-			js(w, map[string]any{"ok": false, "needAdmin": true, "threatId": in.ThreatID,
-				"why": "إزالة التهديد بتحتاج صلاحية مدير، والبرنامج مش شغال كمسؤول. مفيش حاجة اتغيرت."})
-			return
-		}
-		logEv("threat-remove", map[string]any{"threatId": in.ThreatID})
-		js(w, removeThreatFromDevice(in.ThreatID, time.Now()))
-	}))
+	// 1.3.29: «امسحه» — إزالة تهديد. لو البرنامج مش مرفوع، الأمر بيمشي على جلسة المساعدة
+	// بأمر موقّع (توقيع + مهلة ٦٠ ثانية + منع تكرار + قائمة أنواع ثابتة).
+	mux.HandleFunc("/api/threats/remove", guard(threatRemoveHandler))
 	mux.HandleFunc("/api/scan", guard(func(w http.ResponseWriter, r *http.Request) {
 		// بوابة الفحص: قفل الفحص بس، مش القفل العام — الفحص الطويل مبيعلّقش باقي اللوحة.
 		select {

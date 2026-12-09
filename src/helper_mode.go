@@ -54,6 +54,13 @@ func readHelperInfo() (helperSessionInfo, bool) {
 
 func clearHelperInfo() { _ = os.Remove(helperInfoPath()) }
 
+// helperRemoveThreatOnDevice: اللي الجلسة المرفوعة بتنفّذه على أمر موقّع بإزالة تهديد.
+// بينادي نفس دالة الإزالة اللي بتقرا السجل بعد الأمر عشان النتيجة تبقى من
+// الجهاز، مش من نجاح الأمر بس.
+func helperRemoveThreatOnDevice(id int64) map[string]any {
+	return removeThreatFromDevice(id, time.Now())
+}
+
 // runHelperSession: بتحط السيرفر، بتكتب ملف الجلسة، وبتقعد لحد ما تقفل.
 // مفيش لوحة ومفيش متصفح ومفيش أي اتصال خارجي.
 func runHelperSession(now time.Time) {
@@ -83,6 +90,8 @@ func runHelperSession(now time.Time) {
 		Run: startCleanJob,
 		Job: jobSnapshot,
 		Log: logEv,
+		// 1.3.29: «امسحه» بيمشي على نفس الجلسة بأمر موقّع.
+		RemoveThreat: helperRemoveThreatOnDevice,
 		Close: func() {
 			logEv("helper-close-requested", nil)
 			closeOnce()
