@@ -32,7 +32,9 @@ func planStartup(gotLock bool, reopen func() (bool, string, bool), weElevated fu
 	if ver == "" {
 		return actExitOlderRunning
 	}
-	if weElevated() != theirElev {
+	// الصلاحية لو «مجهولة» مالناش حق نقول إن فيه اختلاف — بنسكت عن المقارنة
+	// بدل ما نطلع رسالة اتهام غلط.
+	if elevKnownFn() && weElevated() != theirElev {
 		return actExitPrivMismatch
 	}
 	return actExitFocused
@@ -54,7 +56,7 @@ func privMismatchMsg(weElevated bool) string {
 			"الحل: افتح «إدارة المهام»، واقفل كل LaptopToolbox.exe، ثم كليك يمين على الملف ← «تشغيل كمسؤول» مرة واحدة."
 	}
 	return "فيه نسخة شغالة كمسؤول وهي اللي بتخدم اللوحة، والنسخة اللي فتحتها دلوقتي من غير صلاحية مدير فقفلت نفسها.\n\n" +
-		"استخدم اللوحة المفتوحة بالفعل، أو اقفل كل LaptopToolbox.exe وابدأ من جديد."
+		"الحل: افتح «إدارة المهام»، واقفل كل LaptopToolbox.exe، ثم كليك يمين على الملف ← «تشغيل كمسؤول» مرة واحدة."
 }
 
 // openPanel: نقطة الاستبدال في الاختبار — الفتح الحقيقي هو openWindow.
@@ -72,5 +74,21 @@ func panelOpenFailureMsg(port int) string {
 // أو للقناة. الاختبار بيحقنها عشان يقيس «مجهول» مش «false».
 var elevState = elevationReport
 
+// elevKnownFn: هل صلاحيتنا معروفة؟ منفصلة عن elevState عشان planStartup يفضل
+// بلا أثر جانبي ويتختبر بحقن.
+var elevKnownFn = func() bool { _, k, _ := elevState(); return k }
+
 func elevBool() bool  { b, _, _ := elevState(); return b }
 func elevKnown() bool { _, k, _ := elevState(); return k }
+
+// adminRefuseUnknown: بند محتاج مدير + صلاحيتنا مجهولة = رفض، مش تجربة على أمل.
+func adminRefuseUnknown() bool {
+	_, known, _ := elevState()
+	return !known
+}
+
+// reportNotReadyMsg: بدل صفحة 404 خام لما المستخدم يضغط «احفظ التقرير» قبل أول فحص.
+func reportNotReadyMsg() string {
+	return "مفيش تقرير لسه، لأن مفيش فحص اتعمل من أول ما البرنامج فتح.\n\n" +
+		"افتح اللوحة، اضغط «افحص الجهاز»، ولما الفحص يخلص اضغط «احفظ التقرير» تاني.\n"
+}

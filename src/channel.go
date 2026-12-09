@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -1143,7 +1144,22 @@ func summaryText(c *command, sum map[string]any, ok bool, why string) string {
 	}
 	switch c.Cmd {
 	case "ping":
-		return "القناة تعمل، النسخة " + version
+		s := "القناة تعمل، النسخة " + version
+		if sum != nil {
+			if known, ok := sum["elevKnown"].(bool); ok && !known {
+				s += "، الصلاحية: مش قادر أقراها"
+			} else if el, ok := sum["elevated"].(bool); ok {
+				if el {
+					s += "، الصلاحية: مسؤول"
+				} else {
+					s += "، الصلاحية: مش مسؤول"
+				}
+			}
+			if pid := n("pid"); pid > 0 {
+				s += "، العملية " + strconv.Itoa(pid)
+			}
+		}
+		return s
 	case "scan":
 		partial := sum != nil && sum["partial"] == true
 		head := "فحص كامل: "
@@ -1543,14 +1559,45 @@ func sealResult(resPubB64 string, plain []byte, cmdID, dev string) ([]byte, erro
 }
 
 // restartSelf: إعادة تشغيل البرنامج. متغيّر عشان الاختبارات تستبدله بدل ما تشغّل عملية حقيقية.
+// newInstanceServing: هل فيه نسخة جديدة (غير اللي شغالة دلوقتي) بتسمع على البورت؟
+var newInstanceServing = func(prevPid int) bool {
+	in := readInstance()
+	if in == nil || in.Port <= 0 || in.Pid == prevPid || !procAlive(in.Pid) {
+		return false
+	}
+	d := net.Dialer{Timeout: 700 * time.Millisecond}
+	conn, err := d.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", in.Port))
+	if err != nil {
+		return false
+	}
+	conn.Close()
+	return true
+}
+
+// waitNewInstance: بنستنى النسخة الجديدة تبقى هي اللي بترد فعلاً قبل ما نقول إن
+// إعادة التشغيل نجحت. لو ما ردّتش، فشل صريح — مش "restarting" كدبة.
+func waitNewInstance(prevPid, tries int, pause func()) error {
+	for i := 0; i < tries; i++ {
+		if newInstanceServing(prevPid) {
+			return nil
+		}
+		pause()
+	}
+	return errors.New("النسخة الجديدة ما ردّتش بعد إعادة التشغيل، والنسخة القديمة لسه شغالة — اقفل البرنامج وافتحه بإيدك")
+}
+
 var restartSelf = func() error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
+	prev := os.Getpid()
 	if _, err := spawnDetached(exe); err != nil {
 		return err
 	}
-	go func() { time.Sleep(1200 * time.Millisecond); os.Exit(0) }()
+	if err := waitNewInstance(prev, 50, func() { time.Sleep(500 * time.Millisecond) }); err != nil {
+		return err
+	}
+	go func() { time.Sleep(300 * time.Millisecond); os.Exit(0) }()
 	return nil
 }

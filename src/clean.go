@@ -347,6 +347,14 @@ func registerClean(mux *http.ServeMux) {
 			js(w, map[string]any{"ok": false, "reason": "مرفوض: تلزم موافقة صريحة، ويجب أن يكون البند واحدًا من البنود المحددة فقط."})
 			return
 		}
+		if it.Admin && adminRefuseUnknown() {
+			_, _, why := elevState()
+			logEv("clean-admin-unknown", map[string]any{"item": it.ID})
+			js(w, map[string]any{"ok": false, "needAdmin": true, "elevUnknown": true, "item": it.ID,
+				"why":         "مش قادر أتأكد من صلاحية البرنامج (" + why + ")، فمش هعدّي بند محتاج مدير على أمل إنه ينجح.",
+				"instruction": "أغلق البرنامج، ثم كليك يمين على LaptopToolbox.exe واختر «تشغيل كمسؤول»، وبعدها ارجع جرّب البند تاني."})
+			return
+		}
 		if it.Admin && !isElevated() {
 			// مفيش رفع صلاحيات جوه البرنامج خالص: المستخدم هو اللي بيعيد تشغيله كمسؤول.
 			js(w, map[string]any{"ok": false, "needAdmin": true, "item": it.ID,

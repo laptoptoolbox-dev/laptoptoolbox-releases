@@ -25,12 +25,12 @@ async function loadUndo() {
           const r = await fetch('/api/undo/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ID: it.id, Confirmed: true }) }).then((x) => x.json());
           if (!r.ok) { box.appendChild(el('div', 'note', 'التراجع ماحصلش: ' + (r.why || 'دون سبب'))); b.disabled = false; return; }
           await loadUndo();
-        } catch (e) { b.disabled = false; }
+        } catch (e) { box.appendChild(el('div', 'note', 'التراجع ماحصلش: الشبكة ما ردّتش (' + ((e && e.message) || 'دون تفاصيل') + ')')); b.disabled = false; }
       });
       row.appendChild(b);
       box.appendChild(row);
     });
-  } catch (e) {}
+  } catch (e) { box.textContent = 'مش قادر أقرأ قائمة التراجع: ' + ((e && e.message) || 'الشبكة ما ردّتش') + ' — حدّث الصفحة وجرّب تاني.'; }
 }
 // 1.3.1: تقدّم ظاهر أثناء الفحص — اسم القياس اللي شغال دلوقتي
 let scanPoll = null;
@@ -192,7 +192,7 @@ if (chanRegen) chanRegen.addEventListener('click', async () => {
   try {
     const r = await fetch('/api/channel/regentopic', { method: 'POST' }).then((x) => x.json());
     if (box) { box.hidden = false; box.textContent = r && r.ok ? 'اتولّد رمز قناة جديد، والرمز القديم بقى ميت.' : ('لم يتغيّر الرمز: ' + ((r && r.why) || 'سبب غير معروف')); }
-  } catch (e) {}
+  } catch (e) { if (box) { box.hidden = false; box.textContent = 'مش قادر أولّد رمز جديد: ' + (e && e.message ? e.message : 'الشبكة ما ردّتش'); } }
   chanRegen.disabled = false;
   loadChan();
 });

@@ -1357,7 +1357,7 @@ func main() {
 	gotLock := acquireSingle()
 	defer releaseSingle()
 	if !hasPortArg(os.Args) {
-		switch planStartup(gotLock, reopenRunningInstance, isElevated) {
+		switch planStartup(gotLock, reopenRunningInstance, elevBool) {
 		case actServe:
 			os.Remove(instPath()) // ملف قديم من نسخة اتقفلت غلط
 		case actExitFocused:
@@ -1568,7 +1568,9 @@ func newMux(port int) *http.ServeMux {
 	}))
 	mux.HandleFunc("/report.txt", guard(func(w http.ResponseWriter, r *http.Request) {
 		if lastRep == nil {
-			http.Error(w, "no scan", 404)
+			logEv("report-before-scan", nil)
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			w.Write([]byte(reportNotReadyMsg()))
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")

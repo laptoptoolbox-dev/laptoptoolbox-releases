@@ -92,8 +92,14 @@ func reopenRunningInstance() (ok bool, ver string, elevated bool) {
 	var r struct {
 		Version  string
 		Elevated bool
+		Pid      int
+		Exe      string
 	}
 	json.NewDecoder(io.LimitReader(resp.Body, 1024)).Decode(&r)
+	if !responderMatches(*in, r.Pid, r.Exe, procAlive) {
+		logEv("reopen-foreign-responder", map[string]any{"pid": r.Pid})
+		return false, "", false // اللي رد مش نسختنا — نتعامل معاه كإن محدش رد
+	}
 	return true, strings.TrimSpace(r.Version), r.Elevated
 }
 
@@ -138,6 +144,8 @@ func registerReopen(mux *http.ServeMux) {
 		}
 		logEv("panel-reopen", nil)
 		exe, _ := os.Executable()
-		js(w, map[string]any{"ok": true, "version": version, "elevated": isElevated(), "pid": os.Getpid(), "exe": exe})
+		el, known, why := elevState()
+		js(w, map[string]any{"ok": true, "version": version, "elevated": el,
+			"elevKnown": known, "elevWhy": why, "pid": os.Getpid(), "exe": exe})
 	})
 }
