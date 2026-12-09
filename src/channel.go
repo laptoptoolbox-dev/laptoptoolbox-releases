@@ -62,8 +62,34 @@ var allowedCmds = map[string]string{
 	"update":      "تحديث ذاتي: قراءة المانيفست والتحقق منه وتنزيل النسخة الجديدة وتجهيز المساعد",
 }
 
-// mutating: أوامر بتغيّر حاجة — ممنوع تتنفّذ من غير موافقة المستخدم جوه البرنامج.
-var mutating = map[string]bool{"restart": true}
+// readOnly: أوامر قراءة فقط، مابتغيّرش حاجة على الجهاز ولا على البرنامج.
+// أي أمر تاني في allowedCmds لازم يمر على موافقة المستخدم على الشاشة قبل التنفيذ،
+// ومفيش استثناء. وTestEveryChannelCommandIsReadOnlyOrApproved بيفشل لو اتضاف أمر
+// في allowedCmds وهو مش في readOnly ولا في approvalCmds.
+var readOnly = map[string]bool{
+	"ping": true, "scan": true, "scan-detail": true, "log": true,
+	"diag": true, "detail": true, "speed-list": true, "clean-list": true,
+}
+
+// approvalCmds: أوامر بتغيّر حاجة — كلها بتمر على مسار الموافقة على الشاشة.
+var approvalCmds = map[string]bool{
+	"restart": true, "speed-apply": true, "clean-apply": true, "update": true,
+}
+
+// cmdNeedsApproval: كل أمر مش في readOnly محتاج موافقة، حتى لو محدش صنّفه.
+func cmdNeedsApproval(cmd string) bool { return !readOnly[cmd] }
+
+// mutating: مشتقة من readOnly — أي أمر مش قراءة. محفوظة باسمها عشان
+// الاختبارات والقراء يلاقوا نفس الاسم، ومابتتكتبش بإيد لوحدها.
+var mutating = func() map[string]bool {
+	m := map[string]bool{}
+	for k := range allowedCmds {
+		if !readOnly[k] {
+			m[k] = true
+		}
+	}
+	return m
+}()
 
 var (
 	pendMu    sync.Mutex
@@ -143,11 +169,37 @@ func takePending(id string) *command {
 	return c
 }
 
-// pendingPreview: الأمر بالحرف + الملف + فرق التغيير لو ممكن.
+// pendingItemNames: أسماء البنود اللي الأمر هيمسّها، من المعرّفات الصادرة على الجهاز نفسه.
+// ده للعرض على شاشته بس؛ الاسم مابيطلعش على القناة.
+func pendingItemNames(c *command) []string {
+	ids, err := parseApplyIDs(c.Arg, reApplyID)
+	if err != nil || len(ids) == 0 {
+		return []string{"(بدون بنود محددة)"}
+	}
+	now := time.Now()
+	out := []string{}
+	for _, id := range ids {
+		t, ok := issueGet(id, now)
+		if !ok {
+			out = append(out, "بند غير معروف أو انتهت صلاحيته ("+id+")")
+			continue
+		}
+		out = append(out, t.Label)
+	}
+	return out
+}
+
+// pendingPreview: البنود بالاسم اللي هيتمسّها، وكارت الموافقة بيعرض ده.
 func pendingPreview(c *command) string {
 	switch c.Cmd {
 	case "restart":
 		return "إعادة تشغيل البرنامج. أي عمل جارٍ سيتوقف لحظة."
+	case "speed-apply":
+		return "بنود بدء التشغيل: " + strings.Join(pendingItemNames(c), "، ")
+	case "clean-apply":
+		return "حذف نهائي ومش بيرجع: " + strings.Join(pendingItemNames(c), "، ")
+	case "update":
+		return "تحديث البرنامج: قراءة المانيفست والتحقق من توقيعه، وتنزيل النسخة الجديدة، وتجهيز المساعد."
 	}
 	return c.Cmd
 }
@@ -157,6 +209,12 @@ func pendingContent(c *command) string {
 	switch c.Cmd {
 	case "restart":
 		return "إعادة تشغيل البرنامج (الأمر: restart)"
+	case "speed-apply":
+		return "هتتغيّر حالة البنود دي في بدء التشغيل (إيقاف/تشغيل): " + strings.Join(pendingItemNames(c), "، ") + ". والتغيير قابل للتراجع من تاب «تسريع الجهاز»."
+	case "clean-apply":
+		return "هتتحذف ملفات البنود دي نهائيًا من القرص: " + strings.Join(pendingItemNames(c), "، ") + ". الحذف نهائي ومش بيرجع للسلة، ومفيش استرجاع من البرنامج."
+	case "update":
+		return "تحديث البرنامج (الأمر: update): تحقق من توقيع المانيفست، تنزيل النسخة، تجهيز المساعد."
 	}
 	return c.Cmd
 }
@@ -272,7 +330,7 @@ func verifyCommand(c *command, now time.Time) error {
 	// أ٣ (مراجعة أنيسة): معرّف الجهاز إلزامي في كل أمر، مش أوامر التغيير بس.
 	// قبل كده أمر قراءة موقّع واحد كان بيمشي على أي جهاز لمدة ١٠ دقايق.
 	if c.Dev == "" {
-		if mutating[c.Cmd] {
+		if cmdNeedsApproval(c.Cmd) {
 			return errors.New("أمر تغيير دون معرّف الجهاز، مرفوض")
 		}
 		return errors.New("أمر دون معرّف الجهاز، مرفوض")
@@ -377,10 +435,62 @@ func rememberSeen(id string) {
 	}
 }
 
+// markSeenIfNew: الفحص والتسجيل في نفس القفل. قبل كده كانوا قفلين منفصلين،
+// فحلقتين سحب كانوا ممكن ينفّذوا نفس الأمر مرتين.
+func markSeenIfNew(id string) bool {
+	chanMu.Lock()
+	defer chanMu.Unlock()
+	if chanSeen[id] {
+		return false
+	}
+	chanSeen[id] = true
+	chanSeenOrder = append(chanSeenOrder, id)
+	for len(chanSeenOrder) > 500 {
+		old := chanSeenOrder[0]
+		chanSeenOrder = chanSeenOrder[1:]
+		delete(chanSeen, old)
+	}
+	if b, err := json.Marshal(chanSeenOrder); err == nil {
+		_ = os.WriteFile(seenPath(), b, 0o600)
+	}
+	return true
+}
+
+// chanHeartbeat: بيقول للمراقبة إن الحلقة لسه شغالة وهي جوه أمر طويل،
+// عشان الحارس مايعتبرهاش واقفة ويبدأ حلقة تانية.
+func chanHeartbeat() {
+	chanMu.Lock()
+	chanLastAt = time.Now()
+	chanMu.Unlock()
+}
+
 func isSeen(id string) bool {
 	chanMu.Lock()
 	defer chanMu.Unlock()
 	return chanSeen[id]
+}
+
+func unfinishedCmdPath() string { return filepath.Join(dataDirPath(), "unfinished-cmd.txt") }
+
+// markUnfinishedCmd / clearUnfinishedCmd: علامة على القرص إن أمرًا بدأ وماخلصش.
+func markUnfinishedCmd(id string) {
+	if strings.TrimSpace(id) == "" {
+		return
+	}
+	_ = os.WriteFile(unfinishedCmdPath(), []byte(id), 0o600)
+}
+
+func clearUnfinishedCmd() { _ = os.Remove(unfinishedCmdPath()) }
+
+// noteUnfinishedCmd: بيتنادى عند التشغيل — لو فيه أمر ماخلصش، بيتسجل مرة واحدة.
+func noteUnfinishedCmd() {
+	b, err := os.ReadFile(unfinishedCmdPath())
+	if err != nil {
+		return
+	}
+	id := strings.TrimSpace(string(b))
+	logEv("cmd-unfinished", map[string]any{"msg": "أمر على القناة بدأ وماخلصش قبل قفل البرنامج، ومحتاج مراجعة.", "id": id})
+	clearUnfinishedCmd()
 }
 
 func setCursor(id string) {
@@ -598,51 +708,81 @@ func pollChannelOnceInner(now time.Time) error {
 		if json.Unmarshal([]byte(line), &env) != nil {
 			continue
 		}
+		if env.Event != "message" || strings.TrimSpace(env.Message) == "" {
+			if env.ID != "" {
+				setCursor(env.ID)
+			}
+			continue
+		}
+		// الكورسور مابيتحركش غير بعد ما النتيجة تتنشر: أمر يموت في النص
+		// بيتلاقى تاني، ومحفوظ في علامة عشان يبان في السجل.
+		markUnfinishedCmd(env.ID)
+		handleChannelMessage(env.ID, env.Message, now)
+		clearUnfinishedCmd()
 		if env.ID != "" {
 			setCursor(env.ID)
 		}
-		if env.Event != "message" || strings.TrimSpace(env.Message) == "" {
-			continue
-		}
-		handleChannelMessage(env.ID, env.Message, now)
 	}
 	return nil
+}
+
+// precheckApproval: تحقق مبكر من معرّفات أمر التنفيذ، قبل ما يتعرض على المستخدم.
+func precheckApproval(c *command, now time.Time) string {
+	switch c.Cmd {
+	case "speed-apply", "clean-apply":
+		ids, err := parseApplyIDs(c.Arg, reApplyID)
+		if err != nil {
+			return firstN(err.Error(), 160)
+		}
+		for _, id := range ids {
+			if _, ok := issueGet(id, now); !ok {
+				return "معرّف غير صادر من قائمة على هذا الجهاز أو انتهت صلاحيته"
+			}
+		}
+	}
+	return ""
 }
 
 func handleChannelMessage(envID, msg string, now time.Time) {
 	if !commandChannelBuildEnabled {
 		// أي رسالة من برّه بتتسجل كسطر محايد: مفيش نص، ومفيش أي شكل يشبه رسايلنا.
-		logEv("external-msg-ignored", nil)
+		logEv("external-msg-ignored", map[string]any{"reason": "channel-not-in-build"})
 		return
 	}
 	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(msg))
 	if err != nil {
-		logEv("external-msg-rejected", nil)
+		logEv("external-msg-rejected", map[string]any{"reason": "not-base64"})
 		return
 	}
 	var c command
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&c); err != nil {
-		logEv("external-msg-rejected", nil)
+		logEv("external-msg-rejected", map[string]any{"reason": "bad-json"})
 		return
 	}
 	if err := verifyCommand(&c, now); err != nil {
-		logEv("external-msg-rejected", nil)
+		logEv("external-msg-rejected", map[string]any{"reason": "verify-failed"})
 		return
 	}
-	if isSeen(c.ID) {
-		logEv("external-msg-rejected", nil)
+	if !markSeenIfNew(c.ID) {
+		logEv("external-msg-rejected", map[string]any{"reason": "duplicate"})
 		return
 	}
-	rememberSeen(c.ID)
 	// فلاج القناة بيتراجع تاني هنا: لو المستخدم قفلها في نفس اللحظة، الأمر مبيتنفّذش.
 	if !channelEnabled() {
-		logEv("external-msg-rejected", nil)
+		logEv("external-msg-rejected", map[string]any{"reason": "channel-off"})
 		return
 	}
 	// أوامر التغيير مستنية موافقة المستخدم جوه البرنامج — مفيش تنفيذ غير بعدها.
-	if mutating[c.Cmd] {
+	if cmdNeedsApproval(c.Cmd) {
+		// بنرفض المعرّفات الغلط قبل ما ندخل الأمر قائمة الموافقة: مفيش داعي
+		// يضيّع المستخدم ضغطة على أمر مش هينفع أصلًا.
+		if why := precheckApproval(&c, now); why != "" {
+			logEv("cmd-refused", map[string]any{"cmd": c.Cmd, "reason": "bad-arg"})
+			publishResult(&c, map[string]any{"refused": why}, false, why)
+			return
+		}
 		queueApproval(&c)
 		logEv("cmd-pending", map[string]any{"id": c.ID, "cmd": c.Cmd})
 		publishResult(&c, map[string]any{"pending": true}, true, "")
@@ -675,8 +815,29 @@ type cmdOutcome struct {
 // runCommandBounded: تنفيذ الأمر بمهلة، وأي panic جوه الأمر مبيوصلش للسحب.
 func runCommandBounded(c *command, d time.Duration) (map[string]any, error) {
 	ch := make(chan cmdOutcome, 1)
+	done := make(chan struct{})
+	// نبضة كل ٥ ثواني: المراقبة مابتحسبش الحلقة واقفة وهي بتنفّذ أمرًا طويلًا.
 	go func() {
-		defer func() { _ = recover() }()
+		t := time.NewTicker(5 * time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-t.C:
+				chanHeartbeat()
+			}
+		}
+	}()
+	defer close(done)
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				// قبل كده الـpanic كان بيتبلع والنتيجة مابتتبعتش، فالأمر يستنى
+				// المهلة كلها ويتبلّغ عنه «تعدّى المهلة» وهو غلط.
+				ch <- cmdOutcome{nil, errors.New("الأمر اتوقف بسبب خطأ داخلي، واتساب من غير إكمال")}
+			}
+		}()
 		s, e := opsRunCommand(c)
 		ch <- cmdOutcome{s, e}
 	}()

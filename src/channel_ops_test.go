@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -628,15 +629,40 @@ func stubSelfUpdate(t *testing.T, ver string, err error, calls *int) {
 	t.Cleanup(func() { opsSelfUpdate = oldUp; opsExit = oldExit; updateExitDelay = oldDelay })
 }
 
+// approveViaPanel: نفس المسار اللي زر الموافقة في اللوحة بيناديه.
+func approveViaPanel(t *testing.T, id string) map[string]any {
+	t.Helper()
+	mux := http.NewServeMux()
+	registerChannel(mux)
+	hash := pendingHashOf(id)
+	body := `{"ID":"` + id + `","Hash":"` + hash + `","Approve":true}`
+	r := httptest.NewRequest("POST", "/api/channel/decide", strings.NewReader(body))
+	r.RemoteAddr = "127.0.0.1:5555"
+	r.AddCookie(&http.Cookie{Name: "lc", Value: token})
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, r)
+	var out map[string]any
+	_ = json.Unmarshal(w.Body.Bytes(), &out)
+	return out
+}
+
 func TestUpdateCommandSignedReportsVersion(t *testing.T) {
 	rt, priv := withResChannel(t)
 	calls := 0
 	stubSelfUpdate(t, "1.3.99", nil, &calls)
 	c := runSigned(t, rt, "update", "")
 	res := openResult(t, priv, c.ID, deviceID(), lastPost(t, rt))
-	if calls != 1 {
-		t.Fatalf("التحديث اشتغل %d مرة بدل مرة", calls)
+	if calls != 0 {
+		t.Fatalf("التحديث اشتغل من غير موافقة على الشاشة (%d مرة)", calls)
 	}
+	if sm, _ := res["summary"].(string); !strings.Contains(sm, "بانتظار موافقة") {
+		t.Fatalf("أمر التحديث مامرّش على مسار الموافقة: %v", res)
+	}
+	approveViaPanel(t, c.ID)
+	if calls != 1 {
+		t.Fatalf("التحديث اشتغل %d مرة بعد الموافقة بدل مرة", calls)
+	}
+	res = openResult(t, priv, c.ID, deviceID(), lastPost(t, rt))
 	if res["ok"] != true {
 		t.Fatalf("النتيجة مش نجاح: %v", res)
 	}
@@ -650,6 +676,7 @@ func TestUpdateCommandFailureIsReported(t *testing.T) {
 	calls := 0
 	stubSelfUpdate(t, "", errors.New("المانيفست ليس أحدث من النسخة التي تعمل"), &calls)
 	c := runSigned(t, rt, "update", "")
+	approveViaPanel(t, c.ID)
 	res := openResult(t, priv, c.ID, deviceID(), lastPost(t, rt))
 	if res["ok"] == true {
 		t.Fatalf("فشل التحديث اتنشر كنجاح: %v", res)
@@ -694,9 +721,13 @@ func TestCleanApplyEndToEndThroughChannel(t *testing.T) {
 	stubElevated(t, true)
 	ids := cleanIDs(t)
 	c := runSigned(t, rt, "clean-apply", ids["ملفات مؤقتة (مجلد TEMP الخاص بك)"]+","+ids["ملفات مؤقتة لويندوز (Windows\\Temp)"])
+	if calls != 0 {
+		t.Fatalf("التنظيف اشتغل من غير موافقة على الشاشة (%d مرة)", calls)
+	}
+	approveViaPanel(t, c.ID)
 	res := openResult(t, priv, c.ID, deviceID(), lastPost(t, rt))
 	if res["ok"] != true {
-		t.Fatalf("التنفيذ رجع فشل: %v", res)
+		t.Fatalf("التنفيذ رجع فشل بعد الموافقة: %v", res)
 	}
 	if calls != 2 {
 		t.Fatalf("التنفيذ اشتغل %d مرة بدل مرتين", calls)

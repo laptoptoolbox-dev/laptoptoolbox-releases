@@ -53,8 +53,9 @@ async function showActs() {
 }
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', async () => {
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === b));
-  ['health', 'advisor', 'accel', 'clean', 'space', 'sec', 'tools', 'install', 'remote', 'log'].forEach((id) => { $('#' + id).hidden = id !== b.dataset.tab; });
+  ['health', 'advisor', 'autoagent', 'accel', 'clean', 'space', 'sec', 'tools', 'install', 'remote', 'log'].forEach((id) => { $('#' + id).hidden = id !== b.dataset.tab; });
   if (b.dataset.tab === 'accel') showActs();
+  if (b.dataset.tab === 'autoagent') aaLoad();
   if (b.dataset.tab === 'log') {
     try {
       const arr = await fetch('/api/log').then((r) => r.json());
@@ -558,4 +559,75 @@ if (badv) badv.addEventListener('click', async () => {
       $('#advcards').appendChild(card);
     });
   } catch (e) { txt('#advinfo', 'لم أستطع الوصول إلى البرنامج.'); }
+});
+
+// — المساعد المستقل —
+// يشخّص ويقترح فقط. كل بند بيتنفّذ بضغطة موافقة عليه لوحده، والتنفيذ بيتسجل بالمساحة قبل وبعد.
+async function aaLoad() {
+  const box = $('#aacards');
+  try {
+    const r = await fetch('/api/autoagent').then((x) => x.json());
+    const sw = $('#aaswitch');
+    if (sw) sw.checked = !!r.enabled;
+    let line = 'الحالة: ' + (r.enabled ? 'مفتوح' : 'مقفول');
+    line += ' — آخر دورة: ' + (r.lastRun ? new Date(r.lastRun).toLocaleString('ar-EG') : 'لسه مافيش');
+    line += ' — عدد الاقتراحات: ' + (r.count || 0);
+    if (r.stop) line += ' — ' + r.stop;
+    if (r.reason) line += ' — ' + r.reason;
+    line += ' — السقف: ٥٠٠ ميجابايت للبند، و٦٠ ثانية للفحص.';
+    txt('#aainfo', line);
+    box.textContent = '';
+    if (!r.count) {
+      box.appendChild(el('div', 'note', 'مفيش اقتراحات دلوقتي. اضغط «افحص الآن» لو عايز فحصًا فوريًا.'));
+      return;
+    }
+    r.proposals.forEach((p) => {
+      const card = el('div', 'advcard');
+      card.appendChild(el('strong', '', p.title));
+      card.appendChild(el('p', 'advp', 'ما وجدته: ' + p.found));
+      card.appendChild(el('p', 'advp', 'هيتغيّر إيه: ' + p.change));
+      card.appendChild(el('p', 'advp', 'المتوقع: ' + p.gain));
+      card.appendChild(el('p', 'advp', 'الحالة: ' + p.state + (p.why ? ' — ' + p.why : '')));
+      const row = el('div', 'row');
+      if (p.state === 'مقترح' || p.state === 'مرفوض') {
+        const ok = el('button', 'btn sm', 'موافق، نفّذ البند ده');
+        ok.addEventListener('click', async () => {
+          const yes = window.confirm('هيتنفّذ البند ده بس:\n' + p.title + '\n' + p.change + '\nالمتوقع: ' + p.gain + '\n\nموافق؟');
+          if (!yes) return;
+          ok.disabled = true;
+          try {
+            const res = await post('/api/autoagent/approve', { id: p.id, confirmed: true });
+            if (!res || !res.ok) { txt('#aainfo', 'ماتنفّذش: ' + ((res && res.reason) || 'سبب غير معروف')); ok.disabled = false; return; }
+            txt('#aainfo', res.msg || 'اتنفّذ.');
+          } catch (e) { txt('#aainfo', 'مش قادر أوصل للبرنامج: ' + e.message); ok.disabled = false; return; }
+          aaLoad();
+        });
+        row.appendChild(ok);
+        const no = el('button', 'btn ghost sm', 'مش عايز');
+        no.addEventListener('click', async () => {
+          no.disabled = true;
+          try { await post('/api/autoagent/reject', { id: p.id }); } catch (e) { txt('#aainfo', 'مش قادر أسجّل الرفض: ' + e.message); }
+          aaLoad();
+        });
+        row.appendChild(no);
+      }
+      card.appendChild(row);
+      box.appendChild(card);
+    });
+  } catch (e) {
+    txt('#aainfo', 'مش قادر أقرأ حالة المساعد: ' + e.message);
+  }
+}
+const aaSw = $('#aaswitch');
+if (aaSw) aaSw.addEventListener('change', async () => {
+  try {
+    const r = await post('/api/autoagent/toggle', { on: aaSw.checked });
+    txt('#aainfo', 'المساعد المستقل بقى ' + (r && r.enabled ? 'مفتوح' : 'مقفول') + '.');
+  } catch (e) { txt('#aainfo', 'مش قادر أغيّر الإعداد: ' + e.message); }
+});
+const aaRun = $('#aarun');
+if (aaRun) aaRun.addEventListener('click', async () => {
+  txt('#aainfo', 'جارٍ الفحص…');
+  try { await post('/api/autoagent/run'); } catch (e) { txt('#aainfo', 'الفحص مافشلش يوصل للبرنامج: ' + e.message); return; }
+  aaLoad();
 });

@@ -1009,6 +1009,9 @@ type config struct {
 	UpdateManifest string `json:"updateManifest,omitempty"`
 	// ChannelOn: قناة أوامر أنيس. مقفولة افتراضيًا، والفتح بقرار المستخدم من الواجهة.
 	ChannelOn bool `json:"channelOn,omitempty"`
+	// AutoAgentOn: المساعد المستقل. مقفول افتراضيًا، والفتح بقرار المستخدم من الواجهة.
+	// وهو بيشخّص ويقترح بس: مفيش تنفيذ من غير موافقة المستخدم على البند نفسه.
+	AutoAgentOn bool `json:"autoAgentOn,omitempty"`
 }
 
 // registerLog: تاب السجل — أول سطرين نسخة البرنامج وعنوان التحديث الحالي.
@@ -1022,9 +1025,10 @@ func registerLog(mux *http.ServeMux) {
 		out := []string{"نسخة البرنامج: " + version, "عنوان التحديث: " + u}
 		if b, err := os.ReadFile(filepath.Join(dataDirPath(), "app.log")); err == nil {
 			for _, l := range strings.Split(string(b), "\n") {
-				if l != "" {
-					out = append(out, l)
+				if l == "" {
+					continue
 				}
+				out = append(out, logLineForUser(l))
 			}
 		}
 		if len(out) > 150 {
@@ -1032,6 +1036,26 @@ func registerLog(mux *http.ServeMux) {
 		}
 		js(w, out)
 	}))
+}
+
+// logLineForUser: لو السطر فيه جملة عربية جاهزة (msg) بنعرضها زي ما هي بالساعة،
+// عشان تاب السجل يبقى مقروء لصاحبه. غير كده بنسيب السطر الخام.
+func logLineForUser(l string) string {
+	var e struct {
+		T   string `json:"t"`
+		Msg string `json:"msg"`
+	}
+	if err := json.Unmarshal([]byte(l), &e); err != nil || strings.TrimSpace(e.Msg) == "" {
+		return l
+	}
+	hhmm := ""
+	if t, err := time.Parse(time.RFC3339, e.T); err == nil {
+		hhmm = t.Format("01-02 15:04")
+	}
+	if hhmm == "" {
+		return e.Msg
+	}
+	return hhmm + " · " + e.Msg
 }
 
 func cfgPath() string { return filepath.Join(dataDirPath(), "config.json") }
@@ -1286,6 +1310,7 @@ func newMux(port int) *http.ServeMux {
 	registerUpdateResult(mux)
 	registerDiag(mux)
 	registerAdvisor(mux)
+	registerAutoAgent(mux)
 	registerShare(mux)
 	registerSec(mux)
 	registerSpace(mux)
@@ -1296,6 +1321,7 @@ func newMux(port int) *http.ServeMux {
 	registerBackup(mux)
 	registerAutoReport(mux)
 	loadChannelState()
+	noteUnfinishedCmd()
 	registerChannel(mux)
 	return mux
 }

@@ -575,7 +575,7 @@ func TestReadCommandsNeedDevice(t *testing.T) {
 	skipIfChannelClosed(t)
 	resetChannelState(t)
 	for cmd := range allowedCmds {
-		if mutating[cmd] {
+		if !readOnly[cmd] {
 			continue
 		}
 		c := signedCmd(t, cmd, "", "", "", 0)

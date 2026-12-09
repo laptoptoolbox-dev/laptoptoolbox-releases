@@ -16,7 +16,7 @@
 <div id="updbanner" class="note" hidden></div>
 <div id="chanbanner" class="note" hidden></div>
 <div id="chanresult" class="note" hidden></div>
-<nav><button class="tab on" data-tab="health">صحة الجهاز</button><button class="tab" data-tab="advisor">المستشار</button><button class="tab" data-tab="accel">تسريع الجهاز</button><button class="tab" data-tab="space">المساحة</button><button class="tab" data-tab="clean">تنظيف</button><button class="tab" data-tab="sec">الأمان</button><button class="tab" data-tab="tools">التحديثات والفحص</button><button class="tab" data-tab="install">تثبيت ويندوز</button><button class="tab" data-tab="remote">التحكم من الهاتف</button><button class="tab" data-tab="log">السجل</button></nav>
+<nav><button class="tab on" data-tab="health">صحة الجهاز</button><button class="tab" data-tab="advisor">المستشار</button><button class="tab" data-tab="accel">تسريع الجهاز</button><button class="tab" data-tab="space">المساحة</button><button class="tab" data-tab="clean">تنظيف</button><button class="tab" data-tab="sec">الأمان</button><button class="tab" data-tab="tools">التحديثات والفحص</button><button class="tab" data-tab="install">تثبيت ويندوز</button><button class="tab" data-tab="remote">التحكم من الهاتف</button><button class="tab" data-tab="autoagent">المساعد المستقل</button><button class="tab" data-tab="log">السجل</button></nav>
 <main>
 <section id="health">
   <div class="card" id="firstcheck">
@@ -50,6 +50,17 @@
   <div class="row"><button id="badv" class="btn">افحص واقترح</button></div>
   <div id="advinfo" class="note"></div>
   <div id="advcards"></div>
+</section>
+
+<section id="autoagent" hidden>
+  <h2>المساعد المستقل</h2>
+  <div class="note">يشخّص على جهازك من غير إنترنت، ويقترح فقط. لا ينفّذ أي شيء إلا بعد موافقتك على البند نفسه، وكل تنفيذ يُسجَّل بالمساحة الحرة قبل وبعد. مقفول افتراضيًا، ودورته كل ٦ ساعات، ولا يعمل إلا والجهاز سايب والكهرباء موصولة. السقف: ٥٠٠ ميجابايت للبند الواحد، و٦٠ ثانية للفحص.</div>
+  <div class="row">
+    <label class="chk"><input type="checkbox" id="aaswitch"> تشغيل المساعد المستقل</label>
+    <button id="aarun" class="btn">افحص الآن</button>
+  </div>
+  <div id="aainfo" class="note">جارٍ قراءة الحالة…</div>
+  <div id="aacards"></div>
 </section>
 
 <section id="space" hidden>
