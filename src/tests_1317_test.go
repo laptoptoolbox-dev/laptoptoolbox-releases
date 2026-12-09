@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -104,7 +105,36 @@ func TestPortBusyMsgShowsPid(t *testing.T) {
 	if !strings.Contains(m, "16060") || !strings.Contains(m, "8099") {
 		t.Fatalf("الرسالة مش بتقول مين ماسك البورت: %q", m)
 	}
-	if !strings.Contains(m, "إدارة المهام") {
+	if !strings.Contains(m, "ريستارت") && !strings.Contains(m, "تخرج بنفسها") {
 		t.Fatalf("الرسالة مش بتقول يعمل إيه: %q", m)
+	}
+}
+
+// 1.3.18 (قرار أمني): التحديث الذاتي مرفوض والبرنامج مرفوع، والرسالة بتوجّه
+// لزرار «اقفل وحدّث».
+func TestUpdateRefusedWhenElevatedWithClearMessage(t *testing.T) {
+	b, err := os.ReadFile("update.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(b)
+	if strings.Count(src, "if isElevated() {") < 2 {
+		t.Fatal("مانع التحديث وهو مرفوع مش موجود في المسارين")
+	}
+	if !strings.Contains(src, "اقفل وحدّث") {
+		t.Fatal("رسالة الرفض مش بتوجّه لزرار «اقفل وحدّث»")
+	}
+}
+
+// 1.3.18: ممنوع أي رسالة تطلب من المستخدم يفتح إدارة المهام.
+func TestNoMessageSendsUserToTaskManager(t *testing.T) {
+	for _, f := range []string{"startup.go", "main.go", "clean.go", "instance.go", "update.go"} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), "إدارة المهام") {
+			t.Fatalf("%s لسه بيبعت المستخدم لإدارة المهام", f)
+		}
 	}
 }

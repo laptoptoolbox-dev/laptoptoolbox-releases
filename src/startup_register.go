@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"runtime"
 	"strings"
+	"time"
 )
 
 // اسم القيمة اللي بنكتبها في Run. ثابت عشان نقدر نتأكد إن الكتابة وقعت فعلًا.
@@ -111,6 +112,44 @@ func registerStartupHandlers(mux *http.ServeMux) {
 			return
 		}
 		js(w, map[string]any{"ok": true})
+	}))
+	mux.HandleFunc("/api/close-and-update", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
+			return
+		}
+		if !elevBool() {
+			js(w, map[string]any{"ok": false, "why": "النسخة دي مش مرفوعة، فالتحديث بيتم عادي: اضغط «ابحث عن تحديث» وبعدها «حمّل وثبّت»."})
+			return
+		}
+		if busy, why := appBusy(); busy {
+			js(w, map[string]any{"ok": false, "why": "مش هقفل دلوقتي: " + why + ". جرّب بعد ما يخلص."})
+			return
+		}
+		exe, err := os.Executable()
+		if err != nil {
+			jerr(w, http.StatusInternalServerError, "مش قادر أعرف مسار البرنامج")
+			return
+		}
+		prev := os.Getpid()
+		err = closeAndUpdateSteps(
+			func() error { return relaunchDeElevated(exe) },
+			func() bool {
+				return waitForNormalInstance(panelPort, prev, 40, func() { time.Sleep(500 * time.Millisecond) })
+			},
+		)
+		if err != nil {
+			logEv("close-and-update-failed", nil)
+			js(w, map[string]any{"ok": false, "why": err.Error()})
+			return
+		}
+		logEv("close-and-update", nil)
+		js(w, map[string]any{"ok": true})
+		go func() {
+			time.Sleep(300 * time.Millisecond)
+			rStop("close-and-update")
+			os.Exit(0)
+		}()
 	}))
 	mux.HandleFunc("/api/elevate", guard(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {

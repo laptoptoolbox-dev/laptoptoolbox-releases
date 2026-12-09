@@ -94,7 +94,7 @@ func TestPrivMismatchMessageActionable(t *testing.T) {
 		t.Fatal("الاتجاهين بيدّوا نفس الرسالة أو رسالة فاضية")
 	}
 	for _, m := range []string{up, down} {
-		if !strings.Contains(m, "إدارة المهام") || !strings.Contains(m, "LaptopToolbox.exe") {
+		if !strings.Contains(m, "اقفل وحدّث") && !strings.Contains(m, "شغّلني كمسؤول") && !strings.Contains(m, "اللوحة المفتوحة") {
 			t.Fatalf("الرسالة مش بتقول للمستخدم يعمل إيه: %q", m)
 		}
 	}

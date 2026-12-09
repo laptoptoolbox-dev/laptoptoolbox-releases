@@ -353,14 +353,14 @@ func registerClean(mux *http.ServeMux) {
 			logEv("clean-admin-unknown", map[string]any{"item": it.ID})
 			js(w, map[string]any{"ok": false, "needAdmin": true, "elevUnknown": true, "item": it.ID,
 				"why":         "مش قادر أتأكد من صلاحية البرنامج (" + why + ")، فمش هعدّي بند محتاج مدير على أمل إنه ينجح.",
-				"instruction": "أغلق البرنامج، ثم كليك يمين على LaptopToolbox.exe واختر «تشغيل كمسؤول»، وبعدها ارجع جرّب البند تاني."})
+				"instruction": "اضغط زرار «شغّلني كمسؤول» في اللوحة (تشغيل كمسؤول)، وبعدها ارجع جرّب البند تاني."})
 			return
 		}
 		if it.Admin && !isElevated() {
 			// مفيش رفع صلاحيات جوه البرنامج خالص: المستخدم هو اللي بيعيد تشغيله كمسؤول.
 			js(w, map[string]any{"ok": false, "needAdmin": true, "item": it.ID,
 				"why":         "هذا البند يحتاج صلاحية مدير، والبرنامج لا يعمل كمسؤول.",
-				"instruction": "أغلق البرنامج، ثم انقر بزر الفأرة الأيمن على LaptopToolbox.exe واختر «تشغيل كمسؤول»، ثم عُد واحذف هذا البند."})
+				"instruction": "اضغط زرار «شغّلني كمسؤول» في اللوحة (تشغيل كمسؤول)، وبعدها ارجع للبند ده ونفّذه."})
 			return
 		}
 		if runtime.GOOS != "windows" {
