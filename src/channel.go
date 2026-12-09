@@ -968,7 +968,7 @@ func runCommand(c *command) (map[string]any, error) {
 		return scanDetail(raw), nil
 	case "recycle-probe":
 		rep := recycleProbe(recycleRoots(), currentUserSID(), openForDeleteWindows)
-		return map[string]any{"sid_match": rep.Match, "summary": rep.Summary, "drives": rep.Drives}, nil
+		return probePayload(rep), nil
 	case "clean-last":
 		if r, ok := readCleanLast(); ok {
 			return map[string]any{"ok": r.OK, "item": r.Item, "freed": r.Freed, "deleted": r.Deleted,

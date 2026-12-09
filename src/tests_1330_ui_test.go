@@ -60,8 +60,20 @@ func TestElevateButtonAlwaysVisibleInClean(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(js), "wireCleanElevate") || !strings.Contains(string(js), "post('/api/elevate')") {
-		t.Fatal("زرار الرفع مش موصّل بنقطة الرفع")
+	// 1.3.28: الزرار بقى بيفتح جلسة مساعدة مؤقتة بدل ما يرفع البرنامج نفسه.
+	// (كان بيمسك post('/api/elevate')، والبرنامج كان بيرتفع كله ويفضل مرفوع.)
+	if !strings.Contains(string(js), "wireCleanElevate") || !strings.Contains(string(js), "post('/api/helper/start'") {
+		t.Fatal("زرار الرفع مش موصّل بجلسة الصلاحية")
+	}
+	// 1.3.28: /api/elevate بقى احتياطي بس، ومخفي في الصفحة، وبيظهر لو الجلسة
+	// الجديدة مانجحتش. ممنوع يبقى المسار الأساسي.
+	iStart := strings.Index(string(js), "post('/api/helper/start'")
+	iOld := strings.Index(string(js), "post('/api/elevate')")
+	if iOld >= 0 && (iStart < 0 || iOld < iStart) {
+		t.Fatal("الطريقة القديمة للرفع لسه المسار الأساسي")
+	}
+	if !strings.Contains(string(html), `id="belevold"`) || !strings.Contains(string(html), "الطريقة القديمة: شغّلني كمسؤول") {
+		t.Fatal("مفيش زرار احتياطي واضح للطريقة القديمة")
 	}
 	// وفي حالة «مرفوض رغم أخذ الملكية» ما يظهرش تاني.
 	if !strings.Contains(string(js), "er.hidden = afterTakeown") {

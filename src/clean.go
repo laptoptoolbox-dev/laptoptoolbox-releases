@@ -152,7 +152,7 @@ func resetDeleted() {
 
 // writeManifest: بيسجل مسارات الملفات اللي اتمسحت في ملف (لحد delLogCap مسار)،
 // وبيرجّع العدد الحقيقي للملفات اللي اتمسحت — مش طول السجل.
-func writeManifest(id string) (string, int) {
+func writeManifest(id string) (string, int, int, bool) {
 	delMu.Lock()
 	paths := append([]string(nil), delPaths...)
 	total := delTotal
@@ -163,9 +163,9 @@ func writeManifest(id string) (string, int) {
 	b, _ := json.MarshalIndent(m, "", " ")
 	p := filepath.Join(dataDirPath(), "deleted-"+time.Now().Format("20060102-150405")+"-"+id+".json")
 	if err := os.WriteFile(p, b, 0o600); err != nil {
-		return "", int(total)
+		return "", int(total), len(paths), truncated
 	}
-	return p, int(total)
+	return p, int(total), len(paths), truncated
 }
 
 // ageAllows: الملف قديم كفاية للمسح؟ minAge صفر يعني الكل مسموح.
@@ -579,7 +579,27 @@ func registerClean(mux *http.ServeMux) {
 			return
 		}
 		if it.Admin && !isElevated() {
-			// مفيش رفع صلاحيات جوه البرنامج خالص: المستخدم هو اللي بيعيد تشغيله كمسؤول.
+			// 1.3.28: لو فيه جلسة مساعدة مرفوعة شغالة، البند بيتنفّذ فيها — واللوحة
+			// نفسها تفضل غير مرفوعة. الجلسة بتتحقق من توقيع الأمر قبل أي تنفيذ.
+			if info, ok := readHelperInfo(); ok && helperLive(info, time.Now()) {
+				key, kok := pendingKey()
+				if !kok {
+					js(w, map[string]any{"ok": false, "why": "مفتاح التوقيع المحلي مش متاح، فمش هبعت أمر للجلسة."})
+					return
+				}
+				res, err := helperRunItem(info, key, it.ID, time.Now())
+				if err != nil {
+					logEv("clean-via-helper-fail", map[string]any{"item": it.ID, "why": err.Error()})
+					js(w, map[string]any{"ok": false, "needAdmin": true, "item": it.ID,
+						"why":         "الجلسة المرفوعة رفضت الأمر أو مش متاحة: " + err.Error(),
+						"instruction": "افتح جلسة صلاحية جديدة من زرار «شغّلني كمسؤول»، وبعدها جرّب البند تاني."})
+					return
+				}
+				logEv("clean-via-helper", map[string]any{"item": it.ID})
+				js(w, map[string]any{"ok": true, "started": true, "viaHelper": true, "item": it.ID,
+					"id": res["id"], "msg": "بدأت العملية في جلسة الصلاحية المرفوعة. البرنامج نفسه لسه غير مرفوع."})
+				return
+			}
 			js(w, map[string]any{"ok": false, "needAdmin": true, "item": it.ID,
 				"why":         "هذا البند يحتاج صلاحية مدير، والبرنامج لا يعمل كمسؤول.",
 				"instruction": "اضغط زرار «شغّلني كمسؤول» في اللوحة (تشغيل كمسؤول)، وبعدها ارجع للبند ده ونفّذه."})
@@ -667,6 +687,10 @@ type cleanRunOut struct {
 	NeedAdmin  bool              `json:"needAdmin"`
 	Cancelled  bool              `json:"cancelled,omitempty"`
 	Skipped    []string          `json:"skipped,omitempty"`
+	// 1.3.28: السجل بيتقفل عند ٥٠٠٠ مسار، والعدد المنفّذ مش مربوط بيه. الحقلين
+	// دول بيقولوا للمستخدم بالظبط كام اسم اتسجل وكام اتمسح فعلًا.
+	Logged       int  `json:"logged,omitempty"`
+	LogTruncated bool `json:"logTruncated,omitempty"`
 }
 
 // needAdminFromFails: أي فشل سببه صلاحية معناه إن البند محتاج صلاحية مدير،
@@ -908,7 +932,7 @@ func runCleanItem(it cleanItem) cleanRunOut {
 	if errors.Is(e, errFolderMissing) {
 		out.NotExists = true
 	}
-	out.Manifest, out.Deleted = writeManifest(it.ID)
+	out.Manifest, out.Deleted, out.Logged, out.LogTruncated = writeManifest(it.ID)
 	if it.Special == "recycle" {
 		if d := lastRecycleDeleted(); d > out.Deleted {
 			out.Deleted = d

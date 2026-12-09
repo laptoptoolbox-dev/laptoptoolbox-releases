@@ -16,9 +16,12 @@ func TestDeletedCountIsRealNotLogLength(t *testing.T) {
 	for i := 0; i < 6000; i++ {
 		recordDeleted("/x/file" + itoa(i) + ".tmp")
 	}
-	p, n := writeManifest("usertemp")
+	p, n, logged, trunc := writeManifest("usertemp")
 	if n != 6000 {
 		t.Fatalf("العدد اللي رجع %d بدل ٦٠٠٠", n)
+	}
+	if logged != 5000 || !trunc {
+		t.Fatalf("السجل: logged=%d truncated=%v", logged, trunc)
 	}
 	b, err := os.ReadFile(p)
 	if err != nil {
@@ -44,7 +47,7 @@ func TestDeletedCountIsRealNotLogLength(t *testing.T) {
 	}
 	// بعد التصفير العدد يبدأ من صفر — مفيش عدّاد بيسرب من بند لبند.
 	resetDeleted()
-	if _, n2 := writeManifest("usertemp"); n2 != 0 {
+	if _, n2, _, _ := writeManifest("usertemp"); n2 != 0 {
 		t.Fatalf("بعد التصفير العدد %d بدل صفر", n2)
 	}
 }

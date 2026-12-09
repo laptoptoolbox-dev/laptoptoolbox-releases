@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	neturl "net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -55,7 +56,32 @@ func downloadsDir() string {
 	return home
 }
 
+// allowedOpenHosts: النطاقات المسموح بفتحها في المتصفح من البرنامج. القائمة
+// ثابتة في الكود، مش جاية من أي ريكوست.
+var allowedOpenHosts = []string{"microsoft.com", "aka.ms", "support.microsoft.com"}
+
+// safeExternalURL: https بس، ونطاق من القائمة (أو نطاق فرعي منه). أي حاجة تانية
+// بترجع false — يعني مفيش file:// ولا http:// ولا مسار محلي يتفتح.
+func safeExternalURL(u string) bool {
+	p, err := neturl.Parse(u)
+	if err != nil || p.Scheme != "https" || p.Host == "" {
+		return false
+	}
+	host := strings.ToLower(p.Hostname())
+	for _, d := range allowedOpenHosts {
+		if host == d || strings.HasSuffix(host, "."+d) {
+			return true
+		}
+	}
+	return false
+}
+
 func openExternal(url string) {
+	// 1.3.27: أي عنوان مش https على نطاق مسموح بيترفض ويتسجل، ومش بيتفتح.
+	if !safeExternalURL(url) {
+		logEv("open-external-rejected", map[string]any{"url": firstN(url, 120)})
+		return
+	}
 	if runtime.GOOS == "windows" {
 		exec.Command("rundll32", "url.dll,FileProtocolHandler", url).Start()
 		return

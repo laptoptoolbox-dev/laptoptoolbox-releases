@@ -455,6 +455,66 @@ $('#bfile').addEventListener('click', async () => {
 });
 
 const yn = (v, good) => v === null || v === undefined ? 'غير معروف' : ((v === good || v === true && good === undefined) ? 'تمام' : 'تحذير');
+// 1.3.27: سجل التهديدات. قراءة فقط، وكل حقل إما جاي من Defender أو مكتوب
+// عليه «غير مسجل». مفيش أي حكم من البرنامج زي «آمن».
+$('#bthreats').addEventListener('click', async () => {
+  txt('#threatsbox', 'بقرأ سجل Defender…');
+  $('#threatslist').textContent = '';
+  try {
+    const r = await fetch('/api/threats').then((x) => x.json());
+    if (!r || r.ok !== true) { txt('#threatsbox', (r && r.why) || 'مش قادر أقرا السجل.'); return; }
+    txt('#threatsbox', r.count ? ('عدد التهديدات المسجلة: ' + r.count + ' · منها نشط: ' + r.active) : 'مفيش تهديدات مسجلة في سجل Defender.');
+    (r.rows || []).forEach((t) => {
+      const card = el('div', 'advcard');
+      card.appendChild(el('strong', '', t.name || 'اسم غير مسجل'));
+      card.appendChild(el('p', 'advp', 'الخطورة: ' + t.severity + ' (كود ' + t.severityId + ') · الحالة: ' + t.status + (t.statusId >= 0 ? ' (كود ' + t.statusId + ')' : '')));
+      if (t.detectedAt) card.appendChild(el('p', 'advp', 'وقت الكشف: ' + t.detectedAt));
+      card.appendChild(el('p', 'advp', 'الإجراء: ' + (t.action || 'غير مسجل')));
+      const paths = (t.paths || []);
+      card.appendChild(el('p', 'advp', paths.length ? ('المسار: ' + paths.join(' · ')) : 'المسار: غير مسجل'));
+      card.appendChild(el('p', 'advp', 'المصدر: ' + (t.source || 'المصدر غير مسجل') + (t.sourceNote ? ' — ' + t.sourceNote : '')));
+      // 1.3.27: «امسحه» بيظهر بس لو الملف لسه موجود على القرص، والتأكيد جوه
+      // الصفحة (مفيش أي دايالوج من المتصفح في أي مسار حذف).
+      if (t.exists) {
+        const brow = el('div', 'row');
+        const b = el('button', 'btn sm', 'امسحه');
+        b.addEventListener('click', () => {
+          const oldBox = card.querySelector('.cfbox');
+          if (oldBox) { oldBox.remove(); b.disabled = false; txt('#threatsbox', 'اتلغى التأكيد. مفيش حاجة اتشالت.'); return; }
+          const box = el('div', 'cfbox');
+          box.style.border = '2px solid #ff8a80';
+          box.style.borderRadius = '8px';
+          box.style.padding = '10px';
+          box.style.margin = '8px 0';
+          box.appendChild(el('b', '', 'تأكيد إزالة التهديد: ' + (t.name || '')));
+          box.appendChild(el('div', 'note', 'المسار: ' + ((t.paths || []).join(' · ') || 'غير مسجل')));
+          box.appendChild(el('div', 'note', 'الإجراء نهائي من هنا: Defender هيشيل التهديد، ومفيش تراجع في البرنامج. وبيسجّل في سجل البرنامج إنك طلبت الإزالة.'));
+          const r2 = el('div', 'row');
+          const yes = el('button', 'btn', 'نعم، امسحه');
+          const no = el('button', 'btn ghost', 'إلغاء');
+          yes.addEventListener('click', async () => {
+            box.remove(); b.disabled = true;
+            txt('#threatsbox', 'بدأت الإزالة…');
+            const res = await postWithTimeout('/api/threats/remove', { threatId: t.threatId, confirmed: true }, 60000);
+            if (!res || res.netError) { txt('#threatsbox', 'الطلب ما وصلش: ' + ((res && res.why) || 'سبب غير معروف') + ' — مش معروف إذا الإزالة حصلت. اقرا السجل تاني.'); b.disabled = false; return; }
+            if (res.needAdmin) { txt('#threatsbox', res.why || 'محتاج صلاحية مدير، ومفيش حاجة اتغيرت.'); b.disabled = false; return; }
+            txt('#threatsbox', res.ok ? (res.msg || 'اتشال.') : (res.why || 'الإزالة مانجحتش.'));
+            b.disabled = false;
+            if (res.ok) { $('#bthreats').click(); }
+          });
+          no.addEventListener('click', () => { box.remove(); b.disabled = false; txt('#threatsbox', 'اتلغى التأكيد. مفيش حاجة اتشالت.'); });
+          r2.appendChild(yes); r2.appendChild(no); box.appendChild(r2);
+          card.appendChild(box);
+        });
+        brow.appendChild(b);
+        card.appendChild(brow);
+      }
+      $('#threatslist').appendChild(card);
+    });
+  } catch (e) {
+    txt('#threatsbox', 'مش قادر أوصل للبرنامج: ' + e.message);
+  }
+});
 $('#bsec').addEventListener('click', async () => {
   txt('#secbox', 'جارٍ الفحص…');
   try {
@@ -620,7 +680,13 @@ function drawClean(r) {
         box.style.margin = '8px 0';
         box.appendChild(el('b', '', 'تأكيد الحذف النهائي: ' + it.name));
         box.appendChild(el('div', 'note', (it.path ? 'الموقع: ' + it.path + ' · ' : '') + amount + (nfiles ? ' · ' + nfiles : '')));
-        box.appendChild(el('div', 'note', noUndo + ' وسيُسجَّل ملف بأسماء ما حُذف في مجلد بيانات البرنامج.'));
+        // 1.3.28: نص السجل دقيق: السجل بيتقفل عند ٥٠٠٠ اسم، فلو العدد المتوقع
+        // أكبر بنقوله بالأرقام بدل الوعد المطلق «بأسماء ما حُذف».
+        const nAll = (it.table && it.table.length) ? it.table.reduce((a, x) => a + (x.files || 0), 0) : 0;
+        const logLine = nAll > 5000
+          ? ('السجل فيه أول ٥٠٠٠ اسم من أصل ' + nAll + '.')
+          : (nAll > 0 ? ('السجل هيسجّل أسماء كل الملفات اللي هتتشال (' + nAll + ').') : 'السجل هيسجّل أسماء الملفات اللي هتتشال، لحد ٥٠٠٠ اسم.');
+        box.appendChild(el('div', 'note', noUndo + ' ' + logLine));
         const row2 = el('div', 'row');
         const yes = el('button', 'btn', 'نعم، امسح نهائيًا');
         const no = el('button', 'btn ghost', 'إلغاء');
@@ -784,6 +850,7 @@ async function showAutoClean() {
     let line = 'نتيجة آخر عملية — ' + name + ': ' + head;
     if (r.ok) line += ' · أُفرغ ' + fmtG(r.freed || 0) + ' (' + (r.deleted || 0) + ' ملف)';
     if (r.failed) line += ' · فشل ' + r.failed + ' ملف';
+    if (r.logTruncated) line += ' · السجل فيه أول ' + (r.logged || 5000) + ' اسم من أصل ' + (r.deleted || 0);
     if (r.reason) line += ' · السبب: ' + r.reason;
     if (r.fails && r.fails.length) line += ' · ' + r.fails.slice(0, 4).join('؛ ');
     line += ' · المساحة قبل ' + fmtG(r.freeBefore) + ' وبعد ' + fmtG(r.freeAfter);
@@ -803,24 +870,84 @@ setTimeout(() => { post('/api/clean/scan').then(drawClean).catch(() => {}); }, 3
 async function wireCleanElevate() {
   const b = document.getElementById('belevcl');
   const n = document.getElementById('elevnote');
+  const hb = document.getElementById('helperbox');
+  const hc = document.getElementById('bhelperclose');
   if (!b) return;
-  if (ELEV) { b.textContent = 'البرنامج شغال كمسؤول'; b.disabled = true; if (n) { n.hidden = false; n.textContent = 'الصلاحية مرفوعة، فبنود التنظيف المحتاجة مدير هتشتغل.'; } return; }
-  b.textContent = 'شغّلني كمسؤول';
-  if (n) { n.hidden = false; n.textContent = 'بنود كتير محتاجة صلاحية مدير. دوس هنا مرة واحدة، ووافق على نافذة ويندوز، والبرنامج هيفتح نفسه مسؤول.'; }
+  if (ELEV) {
+    // النسخة دي اتفتحت مرفوعة من المستخدم نفسه (مش البرنامج). بنقولها زي ما هي.
+    b.textContent = 'البرنامج شغال كمسؤول';
+    b.disabled = true;
+    if (n) { n.hidden = false; n.textContent = 'البرنامج مفتوح كمسؤول، فبنود التنظيف المحتاجة مدير هتشتغل مباشرة.'; }
+    return;
+  }
+  // 1.3.28: مفيش رفع للبرنامج نفسه. اللي بيترفع جلسة مؤقتة بتقفل لوحدها،
+  // واللوحة تفضل غير مرفوعة.
+  b.textContent = 'افتح جلسة صلاحية مؤقتة';
+  if (n) { n.hidden = false; n.textContent = 'بنود كتير محتاجة صلاحية مدير. دوس هنا مرة واحدة ووافق على نافذة ويندوز: البرنامج بيفتح جلسة مساعدة مؤقتة تقفل لوحدها بعد ١٠ دقايق من غير شغل، واللوحة نفسها تفضل غير مرفوعة.'; }
+  const refreshHelper = async () => {
+    if (!hb) return;
+    try {
+      const st = await fetch('/api/helper/state').then((x) => x.json());
+      if (!st || !st.active) { hb.hidden = true; if (hc) hc.hidden = true; b.textContent = 'افتح جلسة صلاحية مؤقتة'; b.disabled = false; return; }
+      hb.hidden = false;
+      const sec = st.remaining_sec || 0;
+      const mm = Math.floor(sec / 60), ss = sec % 60;
+      const end = new Date(Date.now() + sec * 1000);
+      const hh = String(end.getHours()).padStart(2, '0'), mi = String(end.getMinutes()).padStart(2, '0');
+      hb.textContent = 'الصلاحية شغالة لحد ' + hh + ':' + mi + ' (فاضل ' + mm + ':' + String(ss).padStart(2, '0') + ') · البنود اللي اتنفّذت فيها: ' + (st.items || 0);
+      if (hc) hc.hidden = false;
+      b.textContent = 'جلسة الصلاحية شغالة';
+      b.disabled = true;
+      setTimeout(refreshHelper, 5000);
+    } catch (e) { hb.hidden = true; }
+  };
+  if (hc) {
+    hc.addEventListener('click', async () => {
+      hc.disabled = true;
+      try {
+        const r = await post('/api/helper/close');
+        clStatus(r && r.ok ? 'اتقفلت الصلاحية.' : ('مش قادر أقفلها: ' + ((r && r.why) || 'سبب غير معروف')), r && r.ok ? 'ok' : 'bad');
+      } catch (e) { clStatus('مش قادر أقفلها: ' + e.message, 'bad'); }
+      hc.disabled = false;
+      refreshHelper();
+    });
+  }
   b.addEventListener('click', async () => {
     if (b.disabled) return;
-    b.disabled = true; b.textContent = 'جارٍ فتح نافذة الصلاحيات…';
-    clStatus('بدأت العملية: رفع الصلاحية…', 'run');
+    b.disabled = true; b.textContent = 'بانتظار موافقتك على نافذة ويندوز…';
+    clStatus('بدأت العملية: فتح جلسة صلاحية مؤقتة…', 'run');
     try {
-      const r = await post('/api/elevate');
-      if (r.already) { b.textContent = 'البرنامج شغال كمسؤول'; return; }
-      if (!r.ok) { b.disabled = false; b.textContent = 'شغّلني كمسؤول'; clStatus('الرفع فشل: ' + (r.why || 'سبب غير مسجّل'), 'bad'); return; }
-      clStatus('اترفعت الصلاحية. البرنامج هيفتح نفسه مسؤول، واللوحة الجديدة هتظهر لوحدها.', 'ok');
+      const r = await post('/api/helper/start', { single: false });
+      if (!r || !r.ok) {
+        b.disabled = false; b.textContent = 'افتح جلسة صلاحية مؤقتة';
+        clStatus('الجلسة ماقامتش: ' + ((r && r.why) || 'سبب غير مسجّل'), 'bad');
+        // 1.3.28: لو الجلسة الجديدة مانجحتش، الطريق القديم يفضل متاح — مفيش
+        // مستخدم يتقفل عليه باب التنظيف المحتاج مدير.
+        const old = document.getElementById('belevold');
+        if (old) old.hidden = false;
+        return;
+      }
+      clStatus(r.msg || 'الصلاحية شغالة.', 'ok');
+      refreshHelper();
     } catch (e) {
-      b.disabled = false; b.textContent = 'شغّلني كمسؤول';
-      clStatus('الرفع فشل: ' + ((e && e.message) || 'سبب غير معروف'), 'bad');
+      b.disabled = false; b.textContent = 'افتح جلسة صلاحية مؤقتة';
+      clStatus('الجلسة ماقامتش: ' + ((e && e.message) || 'سبب غير معروف'), 'bad');
     }
   });
+  const oldBtn = document.getElementById('belevold');
+  if (oldBtn) {
+    oldBtn.addEventListener('click', async () => {
+      oldBtn.disabled = true;
+      clStatus('بدأت العملية: رفع الصلاحية بالطريقة القديمة…', 'run');
+      try {
+        const r = await post('/api/elevate');
+        if (r && r.already) { clStatus('البرنامج شغال كمسؤول بالفعل.', 'ok'); return; }
+        if (!r || !r.ok) { oldBtn.disabled = false; clStatus('الرفع فشل: ' + ((r && r.why) || 'سبب غير مسجّل'), 'bad'); return; }
+        clStatus('اترفعت الصلاحية بالطريقة القديمة. البرنامج هيفتح نفسه مسؤول.', 'ok');
+      } catch (e) { oldBtn.disabled = false; clStatus('الرفع فشل: ' + e.message, 'bad'); }
+    });
+  }
+  refreshHelper();
 }
 setTimeout(wireCleanElevate, 900);
 setTimeout(wireCleanElevate, 2500);

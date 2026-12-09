@@ -124,3 +124,13 @@ func recycleProbeSummary(rep recycleProbeReport) string {
 	}
 	return out
 }
+
+// probePayload: الحمولة اللي بتطلع من الجهاز بعد فحص السلة. 1.3.27: مسارات
+// فولدرات السلة ماتطلعش — حرف القرص والأرقام وأسباب الفشل بس.
+func probePayload(rep recycleProbeReport) map[string]any {
+	drives := []map[string]any{}
+	for _, d := range rep.Drives {
+		drives = append(drives, map[string]any{"drive": driveLetter(d.Root), "sids": d.SIDs, "err": d.Err})
+	}
+	return map[string]any{"sid_match": rep.Match, "summary": rep.Summary, "drives": drives}
+}

@@ -26,7 +26,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.3.27"
+const version = "1.3.28"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1349,6 +1349,12 @@ func main() {
 		_ = runUpdateStage(time.Now(), version)
 		return
 	}
+	// 1.3.28: وضع جلسة المساعدة. لازم يبقى قبل قفل النسخة الواحدة، لأن الجلسة
+	// عملية تانية بجانب اللوحة — لو خدت القفل هتقفل اللوحة الأصلية.
+	if hasArg(helperFlag) {
+		runHelperSession(time.Now())
+		return
+	}
 	// R5: نضّف ملفات المساعد من التشغيل اللي فات — من غير ما نلمس plan.json
 	// (النسخة الجديدة بتقراه عشان تكتب علامة النجاح) ولا helper-started.txt.
 	cleanupUpdateBinaries()
@@ -1556,6 +1562,92 @@ func newMux(port int) *http.ServeMux {
 	sub, _ := fs.Sub(uiFS, "ui")
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", guard(http.FileServer(http.FS(sub)).ServeHTTP))
+	// 1.3.27: سجل Defender المحلي — قراءة فقط. المستخدم يشوف اللي اتسجل على جهازه
+	// بأسمائه ومساره وحالته، ولو حقل مش مسجّل بيقولها بدل ما يخمّن.
+	mux.HandleFunc("/api/threats", guard(func(w http.ResponseWriter, r *http.Request) {
+		js(w, readThreatHistory(time.Now()))
+	}))
+	// 1.3.28: جلسة المساعدة. اللوحة نفسها مابتترفعش؛ اللي بيترفع جلسة مؤقتة
+	// بتخدم البنود اللي محتاجة مدير، وبتقفل لوحدها أو بأمر من هنا.
+	mux.HandleFunc("/api/helper/start", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
+			return
+		}
+		var in struct {
+			Single bool `json:"single"`
+		}
+		_ = json.NewDecoder(http.MaxBytesReader(w, r.Body, 512)).Decode(&in)
+		info, err := helperStart(in.Single, 25*time.Second)
+		if err != nil {
+			logEv("helper-start-fail", map[string]any{"why": err.Error()})
+			js(w, map[string]any{"ok": false, "why": err.Error()})
+			return
+		}
+		js(w, map[string]any{"ok": true, "port": info.Port, "idleSec": info.Idle, "single": in.Single,
+			"msg": "الصلاحية شغالة. هتقفل لوحدها بعد ١٠ دقايق من غير شغل، أو بأمرك."})
+	}))
+	mux.HandleFunc("/api/helper/state", guard(func(w http.ResponseWriter, r *http.Request) {
+		info, ok := readHelperInfo()
+		if !ok || !helperLive(info, time.Now()) {
+			js(w, map[string]any{"ok": true, "active": false})
+			return
+		}
+		st, err := helperAsk(info)
+		if err != nil {
+			js(w, map[string]any{"ok": true, "active": false, "why": err.Error()})
+			return
+		}
+		st["ok"] = true
+		st["active"] = true
+		js(w, st)
+	}))
+	mux.HandleFunc("/api/helper/close", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
+			return
+		}
+		info, ok := readHelperInfo()
+		if !ok {
+			js(w, map[string]any{"ok": true, "msg": "مفيش جلسة شغالة أصلًا."})
+			return
+		}
+		if err := helperClose(info); err != nil {
+			logEv("helper-close-fail", map[string]any{"why": err.Error()})
+			js(w, map[string]any{"ok": false, "why": "مش قادر أقفل الجلسة: " + err.Error()})
+			return
+		}
+		logEv("helper-close", nil)
+		js(w, map[string]any{"ok": true, "msg": "اتقفلت الصلاحية."})
+	}))
+	// 1.3.27: «امسحه» — إزالة تهديد سجّله Defender. بيحتاج صلاحية مدير، وبيتحقق
+	// من النتيجة من السجل بعد الأمر مش من نجاح الأمر.
+	mux.HandleFunc("/api/threats/remove", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
+			return
+		}
+		var in struct {
+			ThreatID  int64 `json:"threatId"`
+			Confirmed bool  `json:"confirmed"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&in); err != nil {
+			jerr(w, http.StatusBadRequest, "الطلب غير مفهوم")
+			return
+		}
+		if in.ThreatID <= 0 || !in.Confirmed {
+			js(w, map[string]any{"ok": false, "why": "مرفوض: لازم معرّف تهديد صحيح وموافقة صريحة من الشاشة."})
+			return
+		}
+		if !isElevated() {
+			logEv("threat-remove-needadmin", map[string]any{"threatId": in.ThreatID})
+			js(w, map[string]any{"ok": false, "needAdmin": true, "threatId": in.ThreatID,
+				"why": "إزالة التهديد بتحتاج صلاحية مدير، والبرنامج مش شغال كمسؤول. مفيش حاجة اتغيرت."})
+			return
+		}
+		logEv("threat-remove", map[string]any{"threatId": in.ThreatID})
+		js(w, removeThreatFromDevice(in.ThreatID, time.Now()))
+	}))
 	mux.HandleFunc("/api/scan", guard(func(w http.ResponseWriter, r *http.Request) {
 		// بوابة الفحص: قفل الفحص بس، مش القفل العام — الفحص الطويل مبيعلّقش باقي اللوحة.
 		select {

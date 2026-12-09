@@ -41,13 +41,32 @@ func recycleEmptyResult(r uintptr) error {
 func recycleDrivesLine(drives []recycleDriveScanResult) string {
 	parts := []string{}
 	for _, d := range drives {
+		// 1.3.27: اللي بيطلع من الجهاز هو حرف القرص بس (C:)، مش مسار فولدر.
+		root := driveLetter(d.Root)
+		if root == "" {
+			root = "قرص"
+		}
 		if d.Err != "" {
-			parts = append(parts, d.Root+" غير مقروء: "+d.Err)
+			parts = append(parts, root+" غير مقروء: "+d.Err)
 			continue
 		}
-		parts = append(parts, fmt.Sprintf("%s %d ملف %s", d.Root, d.Files, fmtMb(d.Bytes)))
+		parts = append(parts, fmt.Sprintf("%s %d ملف %s", root, d.Files, fmtMb(d.Bytes)))
 	}
 	return strings.Join(parts, " · ")
+}
+
+// driveLetter: "C:\\$Recycle.Bin\\" → "C:". أي مسار مش مطلق بيرجّع "".
+// ده الحد الوحيد المسموح بيه في أي حمولة بتطلع من الجهاز: حرف القرص.
+func driveLetter(p string) string {
+	v := strings.TrimSpace(p)
+	if len(v) < 2 || v[1] != ':' {
+		return ""
+	}
+	c := v[0]
+	if (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') {
+		return strings.ToUpper(string(c)) + ":"
+	}
+	return ""
 }
 
 func fmtMb(b int64) string {

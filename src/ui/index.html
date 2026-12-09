@@ -36,6 +36,13 @@
   <h2>أكثر البرامج استهلاكًا للذاكرة</h2><div id="procs"></div>
   <div class="row"><button id="rescan" class="btn">أعد الفحص</button><button id="save" class="btn ghost">احفظ التقرير (ملف نصي)</button><button id="share" class="btn ghost">أرسل التقرير إلى أنيس (واتساب)</button><button id="rfolder" class="btn ghost">افتح مجلد التقرير وانسخ المسار</button></div>
   <div id="sharebox" class="note" hidden></div>
+  <div class="card" id="threatscard">
+    <h2>التهديدات اللي Windows Defender سجّلها على الجهاز</h2>
+    <div class="note">قراءة من سجل Defender المحلي على الجهاز ده بس: بدون إنترنت، وبدون تغيير أو تعطيل أي حماية. اللي Defender ما سجّلوش بيظهر «غير مسجل»، مش تخمين.</div>
+    <div class="row"><button id="bthreats" class="btn">اقرأ سجل التهديدات</button></div>
+    <div id="threatsbox" class="note">لسه ما قريتش السجل.</div>
+    <div id="threatslist"></div>
+  </div>
 </section>
 <section id="accel" hidden>
   <div class="note">بنود تسريع الجهاز بتتطبّق بموافقتك، وكل بند بيترجع من كارت التراجع اللي تحت. ولا يوجد «تحرير ذاكرة» ولا تنظيف للسجل.</div>
@@ -48,7 +55,8 @@
   <div class="row" id="clcancelrow" hidden><button id="clcancel" class="btn ghost">إلغاء العملية</button></div>
   <div id="clfree" class="note">اضغط «اعرض البنود».</div>
   <div id="clitems"></div>
-  <div class="row"><button id="bclscan" class="btn">اعرض البنود وأحجامها</button><button id="belevcl" class="btn">شغّلني كمسؤول</button></div>
+  <div class="row"><button id="bclscan" class="btn">اعرض البنود وأحجامها</button><button id="belevcl" class="btn">افتح جلسة صلاحية مؤقتة</button><button id="bhelperclose" class="btn ghost" hidden>اقفل الصلاحية</button><button id="belevold" class="btn ghost" hidden>الطريقة القديمة: شغّلني كمسؤول</button></div>
+  <div id="helperbox" class="note" hidden></div>
   <div id="elevnote" class="note" hidden></div>
   <div id="clres" class="note"></div>
 </section>
