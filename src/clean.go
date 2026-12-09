@@ -172,6 +172,9 @@ func cleanDir(root string, minAge time.Duration, wholeDir bool) (freed int64, le
 	}
 	var dirs []string
 	now := time.Now()
+	// 1.3.26: العدّاد لكل بنود التنظيف، مش للسلة بس. بنعدّ الملفات المرشحة
+	// الأول عشان الشاشة تعرف «كام من كام»، وبعدين بنعدّ اللي بيتعالج واحد واحد.
+	progSetTotal(countEligibleFiles(root, minAge, now))
 	filepath.WalkDir(root, func(p string, d fs.DirEntry, e error) error {
 		if e != nil {
 			left++
@@ -199,12 +202,20 @@ func cleanDir(root string, minAge time.Duration, wholeDir bool) (freed int64, le
 			left++
 			return nil
 		}
+		// 1.3.26: الإلغاء بيتحقق في وقت التنفيذ لكل بند. لو اتحقق هنا بنعلّم
+		// إن الوقفة حصلت فعلًا، والنتيجة بعدها تقول «اتلغى» وهي صادقة.
+		if progCancelRequested() {
+			progMarkCancel()
+			return fs.SkipAll
+		}
+		progSetFile(filepath.Base(p))
 		if os.Remove(p) == nil {
 			freed += info.Size()
 			recordDeleted(p)
 		} else {
 			left++
 		}
+		progAdd(1)
 		return nil
 	})
 	sort.Slice(dirs, func(i, j int) bool { return len(dirs[i]) > len(dirs[j]) })
@@ -214,6 +225,31 @@ func cleanDir(root string, minAge time.Duration, wholeDir bool) (freed int64, le
 		}
 	}
 	return freed, left, nil
+}
+
+// countEligibleFiles: كام ملف في الشجرة دي مرشح للحذف فعلًا (نفس شروط cleanDir).
+// عدّ قراءة بس، بيتعمل قبل التنفيذ عشان العدّاد يبقى «X من Y» من الأول.
+func countEligibleFiles(root string, minAge time.Duration, now time.Time) int {
+	n := 0
+	filepath.WalkDir(root, func(p string, d fs.DirEntry, e error) error {
+		if e != nil || p == root {
+			return nil
+		}
+		if !inside(root, p) {
+			return filepath.SkipDir
+		}
+		if d.IsDir() {
+			return nil
+		}
+		if d.Type()&(fs.ModeSymlink|fs.ModeIrregular|fs.ModeDevice|fs.ModeNamedPipe|fs.ModeSocket) != 0 {
+			return nil
+		}
+		if info, e2 := d.Info(); e2 == nil && ageAllows(minAge, now, info.ModTime()) {
+			n++
+		}
+		return nil
+	})
+	return n
 }
 
 func hidden(name string, args ...string) error {
@@ -362,6 +398,7 @@ func runItemDetail(it cleanItem) (freed int64, left int, fails []string, err err
 	case "delivopt":
 		// 1.3.19: كان بيرجّع نجاح دايمًا وصفر مساحة. دلوقتي بيتقاس قبل وبعد،
 		// ولو ما اتشالش حاجة بنقولها صريح.
+		progSetFolder("DeliveryOptimization")
 		before, known := delivoptSize()
 		if _, ok := runPS2("delivopt", "", 120*time.Second); !ok {
 			return 0, 0, nil, os.ErrInvalid
@@ -378,6 +415,9 @@ func runItemDetail(it cleanItem) (freed int64, left int, fails []string, err err
 		if _, e := os.Stat(root); e != nil {
 			return 0, 0, nil, errFolderMissing
 		}
+		// 1.3.26: بند الفولدر الكامل بيتشال بأمر واحد (rd /s /q)، فمفيش عدّاد
+		// ملف ملف. بنعرض اسم الفولدر والوقت اللي فات بدل ما نخترع عدّاد كاذب.
+		progSetFolder(filepath.Base(root))
 		before, _, _ := dirSize(root, 60*time.Second)
 		hidden("takeown.exe", "/F", root, "/R", "/A", "/D", "Y")
 		hidden("icacls.exe", root, "/grant", "*S-1-5-32-544:(OI)(CI)F", "/T", "/C", "/Q")
@@ -639,10 +679,14 @@ var (
 	progFile    string
 	progSkipped int
 	cleanCancel atomic.Bool
+	// progCancelHit: بيتعلّم بس لما الإلغاء يوقف حلقة تنفيذ فعلًا. النتيجة
+	// بتقرا ده مش العلم العام، عشان «اتلغى» تطلع لما الحذف يوقف بجد.
+	progCancelHit atomic.Bool
 )
 
 func progStart(item string) {
 	cleanCancel.Store(false)
+	progCancelHit.Store(false)
 	progMu.Lock()
 	progRunning, progItem, progDone, progTotal, progFolder, progFile, progSkipped = true, item, 0, 0, "", "", 0
 	progMu.Unlock()
@@ -667,6 +711,12 @@ func progSkip()                 { progMu.Lock(); progSkipped++; progMu.Unlock() 
 // progCancelRequested: بيتراجع عنه في حلقة الحذف — الإلغاء بيوقف عند أقرب ملف.
 func progCancelRequested() bool { return cleanCancel.Load() }
 
+// progMarkCancel: بتتنادى من جوه الحلقة نفسها لما الإلغاء يوقفها.
+func progMarkCancel() { progCancelHit.Store(true) }
+
+// progCancelStopped: هل الإلغاء وقف تنفيذ فعلًا؟
+func progCancelStopped() bool { return progCancelHit.Load() }
+
 func progSnapshot() map[string]any {
 	progMu.Lock()
 	defer progMu.Unlock()
@@ -683,9 +733,14 @@ type cleanJob struct {
 	Item    string       `json:"item"`
 	State   string       `json:"state"` // running | done
 	Started string       `json:"started"`
+	Beat    string       `json:"beat,omitempty"` // نبضة حياة كل ٣ ثواني
 	Ended   string       `json:"ended,omitempty"`
 	Result  *cleanRunOut `json:"result,omitempty"`
 }
+
+// jobStaleAfter: لو العملية «جارية» والقرص ما اتحدّثش من المدة دي، يبقى
+// البرنامج اتقفل وهو شغال — الحالة على القرص مالهاش معنى بعدها.
+const jobStaleAfter = 45 * time.Second
 
 var (
 	jobMu  sync.Mutex
@@ -726,15 +781,36 @@ func newJobID() string {
 // startCleanJob: بيبدأ التنفيذ في الخلفية ويرجّع فورًا بالمعرّف. الطلب نفسه
 // ما بيستناش التنفيذ، فمفيش شاشة معلّقة على شبكة.
 func startCleanJob(it cleanItem) *cleanJob {
-	j := &cleanJob{ID: newJobID(), Item: it.ID, State: "running", Started: time.Now().Format(time.RFC3339)}
+	now := time.Now()
+	j := &cleanJob{ID: newJobID(), Item: it.ID, State: "running", Started: now.Format(time.RFC3339), Beat: now.Format(time.RFC3339)}
 	jobMu.Lock()
 	curJob = j
 	jobMu.Unlock()
 	saveJob(j)
 	logEv("clean-job-start", map[string]any{"id": j.ID, "item": it.ID})
 	go func() {
+		// نبضة حياة: الشاشة تفرّق بين «شغالة فعلًا» و«اتقفل البرنامج وهي شغالة».
+		stop := make(chan struct{})
+		go func() {
+			t := time.NewTicker(3 * time.Second)
+			defer t.Stop()
+			for {
+				select {
+				case <-stop:
+					return
+				case <-t.C:
+					jobMu.Lock()
+					if curJob != nil && curJob.ID == j.ID && curJob.State == "running" {
+						curJob.Beat = time.Now().Format(time.RFC3339)
+						saveJob(curJob)
+					}
+					jobMu.Unlock()
+				}
+			}
+		}()
 		out := runCleanItem(it)
-		done := &cleanJob{ID: j.ID, Item: it.ID, State: "done", Started: j.Started, Ended: time.Now().Format(time.RFC3339), Result: &out}
+		close(stop)
+		done := &cleanJob{ID: j.ID, Item: it.ID, State: "done", Started: j.Started, Beat: time.Now().Format(time.RFC3339), Ended: time.Now().Format(time.RFC3339), Result: &out}
 		jobMu.Lock()
 		curJob = done
 		jobMu.Unlock()
@@ -766,9 +842,27 @@ func jobSnapshot() map[string]any {
 		}
 		elapsed = int(end.Sub(ts).Seconds())
 	}
+	// 1.3.26: عملية «جارية» على القرص من غير نبضة حديثة = البرنامج اتقفل
+	// وهي شغالة. منقولش إنها شغالة ولا نخترع نتيجة: بنقول وقفت.
+	state := j.State
+	stale := false
+	if state == "running" && j.Result == nil {
+		last := j.Beat
+		if last == "" {
+			last = j.Started
+		}
+		if ts, err := time.Parse(time.RFC3339, last); err == nil && time.Since(ts) > jobStaleAfter {
+			state = "interrupted"
+			stale = true
+		}
+	}
 	snap := progSnapshot()
-	out := map[string]any{"id": j.ID, "item": j.Item, "state": j.State, "started": j.Started,
+	out := map[string]any{"id": j.ID, "item": j.Item, "state": state, "started": j.Started,
 		"elapsed": elapsed, "progress": snap}
+	if stale {
+		out["stale"] = true
+		out["why"] = "البرنامج اتقفل والعملية كانت شغالة، فمفيش نتيجة محفوظة. ابدأ البند من الأول."
+	}
 	if j.Result != nil {
 		out["result"] = j.Result
 	}
@@ -811,7 +905,7 @@ func runCleanItem(it cleanItem) cleanRunOut {
 	out.FreeAfter = after
 	logEv("clean-done", map[string]any{"item": it.ID, "ok": out.OK, "freed": out.Freed, "left": out.Left, "freeAfter": after})
 	out.Table, out.Failed = lastRecycleTable()
-	out.Cancelled = cleanCancel.Load()
+	out.Cancelled = progCancelStopped()
 	out.Skipped = lastRecycleSkipped()
 	// ملفات اتخطت ومفيش أي حاجة اتمسحت = مش نجاح، لازم تتقال.
 	if out.OK && len(out.Skipped) > 0 && out.Deleted == 0 {

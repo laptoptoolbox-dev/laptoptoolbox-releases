@@ -55,7 +55,7 @@ func resetAuto(t *testing.T) {
 func sampleProposal(id string, mb int64) autoProposal {
 	return autoProposal{
 		ID: id, Kind: "تنظيف", Title: "بند " + id,
-		Found: "الحجم المقيس: " + ftoa(float64(mb), 1) + " ميجابايت.",
+		Found:  "الحجم المقيس: " + ftoa(float64(mb), 1) + " ميجابايت.",
 		Change: "حذف ملفات مؤقتة أقدم من يومين.",
 		Gain:   "تحرير حتى " + ftoa(float64(mb), 1) + " ميجابايت.",
 		Bytes:  mb << 20, State: autoStateProposed,
@@ -244,24 +244,26 @@ func TestAutoAgentNeverAppliesWithoutApproval(t *testing.T) {
 	if autoApplyCalls != 0 {
 		t.Fatalf("نفّذ بند مش مقترح: %d", autoApplyCalls)
 	}
-	// موافقة صريحة على بند موجود ← ينفّذ مرة واحدة بالظبط.
+	// 1.3.26: حتى الموافقة الصريحة على بند موجود مابتنفّذش من هنا. كان بينفّذ
+	// runItem متزامن جوه الطلب (تعليق بلا عدّاد ولا إلغاء). المسار الوحيد بقى
+	// قسم التنظيف، والتاب بيوجّه له.
 	autoApplyHook = func(p autoProposal) (int64, int64, error) {
 		rig.applied = append(rig.applied, p.ID)
 		return 1000 << 20, 1300 << 20, nil
 	}
 	res, err := autoAgentApprove("usertemp", true)
-	if err != nil {
-		t.Fatalf("الموافقة الصريحة فشلت: %v", err)
+	if err == nil {
+		t.Fatalf("موافقة على بند تنظيف نفّذت من التاب: %v", res)
 	}
-	if autoApplyCalls != 1 || len(rig.applied) != 1 {
-		t.Fatalf("عدد التنفيذات: %d / %d", autoApplyCalls, len(rig.applied))
+	if !strings.Contains(err.Error(), "تنظيف") {
+		t.Fatalf("الرسالة مش بتوجّه لقسم التنظيف: %q", err)
 	}
-	if res["gainMB"] != "300.0" {
-		t.Fatalf("الفرق مش محسوب: %v", res["gainMB"])
+	if autoApplyCalls != 0 || len(rig.applied) != 0 {
+		t.Fatalf("عدد التنفيذات من التاب: %d / %d", autoApplyCalls, len(rig.applied))
 	}
 	st := readAutoState()
-	if len(st.Proposals) != 1 || st.Proposals[0].State != autoStateApplied {
-		t.Fatalf("حالة البند بعد التنفيذ: %+v", st.Proposals)
+	if len(st.Proposals) != 1 || st.Proposals[0].State == autoStateApplied {
+		t.Fatalf("البند اتسجّل كمنفّذ وهو مانفّذش: %+v", st.Proposals)
 	}
 }
 

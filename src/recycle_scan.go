@@ -215,6 +215,7 @@ func recycleDriveEmpty(root string, official func(string) error, remove func(str
 		for _, p := range paths {
 			if progCancelRequested() {
 				out.Cancelled = true
+				progMarkCancel()
 				logEv("recycle-cancelled", map[string]any{"sid": e.Name(), "deleted": delN, "failed": failN})
 				break
 			}

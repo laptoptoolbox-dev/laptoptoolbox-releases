@@ -366,6 +366,10 @@ async function waitCleanJob(id, name) {
     const secs = Math.round((Date.now() - t0) / 1000);
     let s = null;
     try { s = await post('/api/clean/job'); } catch (e) { s = null; }
+    if (s && s.state === 'interrupted') {
+      clStatus('العملية وقفت: ' + (s.why || 'البرنامج اتقفل وهي شغالة، فمفيش نتيجة محفوظة.'), 'bad');
+      return null;
+    }
     if (s && s.state === 'done' && s.result) return s.result;
     let line = 'بدأت العملية: ' + name + ' … ' + secs + ' ثانية';
     const pr = (s && s.progress) || {};
@@ -757,6 +761,12 @@ async function showAutoClean() {
     const s = await fetch('/api/clean/job').then((x) => x.json()).catch(() => null);
     if (!s || s.none) return false;
     const nm = (clState && (clState.items || []).find((x) => x.id === s.item) || {}).name || s.item;
+    if (s.state === 'interrupted') {
+      // 1.3.26: العملية اللي على القرص «جارية» من غير نبضة = البرنامج اتقفل وهي
+      // شغالة. منقولش إنها شغالة ولا نخترع نتيجة.
+      clStatus('العملية اللي كانت شغالة وقفت: ' + (s.why || 'البرنامج اتقفل وهي شغالة، فمفيش نتيجة محفوظة.'), 'bad');
+      return false;
+    }
     if (s.state === 'running') {
       const pr = s.progress || {};
       let line = 'بدأت العملية: ' + nm + ' … ' + (s.elapsed || 0) + ' ثانية';
@@ -983,17 +993,13 @@ async function aaLoad() {
       card.appendChild(el('p', 'advp', 'الحالة: ' + p.state + (p.why ? ' — ' + p.why : '')));
       const row = el('div', 'row');
       if (p.state === 'مقترح' || p.state === 'مرفوض') {
-        const ok = el('button', 'btn sm', 'موافق، نفّذ البند ده');
-        ok.addEventListener('click', async () => {
-          const yes = window.confirm('هيتنفّذ البند ده بس:\n' + p.title + '\n' + p.change + '\nالمتوقع: ' + p.gain + '\n\nموافق؟');
-          if (!yes) return;
-          ok.disabled = true;
-          try {
-            const res = await post('/api/autoagent/approve', { id: p.id, confirmed: true });
-            if (!res || !res.ok) { txt('#aainfo', 'ماتنفّذش: ' + ((res && res.reason) || 'سبب غير معروف')); ok.disabled = false; return; }
-            txt('#aainfo', res.msg || 'اتنفّذ.');
-          } catch (e) { txt('#aainfo', 'مش قادر أوصل للبرنامج: ' + e.message); ok.disabled = false; return; }
-          aaLoad();
+        // 1.3.26: مفيش تنفيذ من هنا. البند بيتنفّذ من قسم «تنظيف» بمسار واحد:
+        // تأكيد جوه الصفحة + عملية بمعرّف + عدّاد + إلغاء.
+        const ok = el('button', 'btn sm', 'افتحه في قسم التنظيف');
+        ok.addEventListener('click', () => {
+          const t = document.querySelector('.tab[data-tab="clean"]');
+          if (t) t.click();
+          txt('#aainfo', '«' + p.title + '» بيتنفّذ من قسم التنظيف — فيه التأكيد والعدّاد وزرار الإلغاء.');
         });
         row.appendChild(ok);
         const no = el('button', 'btn ghost sm', 'مش عايز');

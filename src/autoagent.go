@@ -284,6 +284,9 @@ func autoRunNow(now time.Time) agentState {
 }
 
 // autoApply: المسار الوحيد اللي بيغيّر حاجة على القرص. مابيتنادى إلا من autoAgentApprove.
+// autoApply: بقت غير مستخدمة من مسار الموافقة (1.3.26). سايبينها موجودة
+// لأنها بتستخدم في الاختبارات كعدّاد يثبت إن مفيش تنفيذ حصل، وممنوع أي
+// مسار جديد بينادي عليها من غير مسار العملية الواحد في قسم التنظيف.
 func autoApply(p autoProposal) (before, after int64, err error) {
 	autoApplyCalls++
 	if autoApplyHook != nil {
@@ -310,9 +313,10 @@ type autoErr string
 func (e autoErr) Error() string { return string(e) }
 
 const (
-	errAutoItemUnknown = autoErr("البند مش من القائمة الثابتة")
-	errAutoNoApproval  = autoErr("مفيش موافقة صريحة على البند ده")
-	errAutoNeedAdmin   = autoErr("البند ده بيطلب صلاحية مدير، والبرنامج مش شغال كمسؤول")
+	errAutoItemUnknown  = autoErr("البند مش من القائمة الثابتة")
+	errAutoNoApproval   = autoErr("مفيش موافقة صريحة على البند ده")
+	errAutoNeedAdmin    = autoErr("البند ده بيطلب صلاحية مدير، والبرنامج مش شغال كمسؤول")
+	errAutoMovedToClean = autoErr("الحذف من تبويب «تشخيص تلقائي» اتشال في 1.3.26. افتح البند من قسم «تنظيف» عشان تشوف العدّاد وتقدر تلغي في أي لحظة.")
 )
 
 // autoAgentApprove: بينفّذ بندًا واحدًا بعد موافقة صريحة على الشاشة.
@@ -339,38 +343,9 @@ func autoAgentApprove(id string, confirmed bool) (map[string]any, error) {
 	if it.Admin && !isElevated() {
 		return nil, errAutoNeedAdmin
 	}
-	st.Proposals[idx].State = autoStateApproved
-	_ = writeAutoState(st)
-
-	before, after, err := autoApply(p)
-	now := time.Now().Format("2006-01-02 15:04")
-	if err != nil {
-		st.Proposals[idx].State = autoStateRefused
-		st.Proposals[idx].Why = err.Error()
-		_ = writeAutoState(st)
-		logEv("autoagent-apply-failed", map[string]any{
-			"msg":  "محاولة تنفيذ «" + p.Title + "» فشلت: " + err.Error() + ".",
-			"item": p.ID,
-		})
-		return nil, err
-	}
-	st.Proposals[idx].State = autoStateApplied
-	st.Proposals[idx].At = now
-	_ = writeAutoState(st)
-	gainMB := mbText(after - before)
-	if after < before {
-		gainMB = "0.0"
-	}
-	logEv("autoagent-apply", map[string]any{
-		"msg":    "نفّذت «" + p.Title + "» بموافقتك: المساحة الحرة قبل " + mbText(before) + " ميجابايت، وبعد " + mbText(after) + " ميجابايت.",
-		"item":   p.ID,
-		"before": before,
-		"after":  after,
-	})
-	return map[string]any{
-		"ok": true, "item": p.ID, "title": p.Title,
-		"before": before, "after": after, "gainMB": gainMB,
-		"msg": "اتنفّذ «" + p.Title + "»: المساحة الحرة قبل " + mbText(before) + " ميجابايت، وبعد " + mbText(after) + " ميجابايت.",
-	}, nil
+	// 1.3.26: الحذف من تبويب «تشخيص تلقائي» اتشال بالكامل. كان بينفّذ runItem
+	// متزامن جوه الطلب: الشاشة تتعلّق، مفيش معرّف ولا عدّاد ولا إلغاء، ولو
+	// البند محتاج صلاحية بيرجّع رسالة بلا زرار رفع. مسار التنفيذ بقى واحد بس:
+	// قسم «تنظيف» (تأكيد جوه الصفحة + عملية بمعرّف + عدّاد + إلغاء).
+	return nil, errAutoMovedToClean
 }
-
