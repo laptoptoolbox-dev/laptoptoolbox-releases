@@ -266,6 +266,9 @@ func init() {
 	ps2["delivopt"] = `Delete-DeliveryOptimizationCache -Force -ErrorAction Stop; 'ok'`
 }
 
+// partialWhy: السبب لما القياس يتوقف قبل ما يخلص — الرقم بيبقى «على الأقل»، مش صفر.
+const partialWhy = "القياس اتوقف قبل ما يخلص (المجلد كبير)، فالرقم على الأقل وليس الحجم الكامل"
+
 var cleanMu sync.Mutex
 
 func psq(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
@@ -277,6 +280,8 @@ func registerClean(mux *http.ServeMux) {
 			ID, Name, Note string
 			Bytes          int64
 			Known, Exists  bool
+			Partial        bool
+			Why            string
 			Admin, Strong  bool
 		}
 		rows := []row{}
@@ -285,14 +290,31 @@ func registerClean(mux *http.ServeMux) {
 			x := row{ID: it.ID, Name: it.Name, Note: it.Note, Admin: it.Admin, Strong: it.Strong}
 			switch {
 			case it.Special == "recycle":
-				b, _, ok := dirSize(drive+`\$Recycle.Bin`, 20*time.Second)
-				x.Bytes, x.Known, x.Exists = b, ok, ok
+				b, part, ok := dirSize(drive+`\$Recycle.Bin`, 25*time.Second)
+				x.Bytes, x.Partial, x.Known, x.Exists = b, part, ok, ok
+				if part {
+					x.Why = partialWhy
+				}
 			case it.Special == "delivopt":
 				x.Known, x.Exists = false, true
+				x.Why = "الحجم مش مقروء: البند بيتنفّذ بأمر ويندوز الرسمي، ومفيش أمر رسمي بيرجّع حجمه قبل التنفيذ"
 			default:
 				if rootAllowed(it.Root) {
-					b, _, ok := dirSize(it.Root, 20*time.Second)
-					x.Bytes, x.Known, x.Exists = b, ok, ok
+					b, part, ok := dirSize(it.Root, 25*time.Second)
+					x.Bytes, x.Partial, x.Known, x.Exists = b, part, ok, ok
+					if part {
+						x.Why = partialWhy
+					}
+				} else if _, e := os.Stat(it.Root); e == nil {
+					x.Exists = true
+					x.Why = "الحجم مش مقروء: مسار هذا البند على الجهاز مختلف عن المسار القياسي اللي البرنامج بيقيسه ويحذفه، فمش بيلمسه"
+				}
+			}
+			if !x.Known && x.Why == "" {
+				if x.Exists {
+					x.Why = "تعذّر قياس الحجم على الجهاز"
+				} else {
+					x.Why = "المجلد مش موجود على الجهاز، فمفيش حجم يتقاس"
 				}
 			}
 			rows = append(rows, x)
@@ -310,7 +332,7 @@ func registerClean(mux *http.ServeMux) {
 			}
 		}
 		for _, x := range rows {
-			out = append(out, map[string]any{"id": x.ID, "name": x.Name, "note": x.Note, "bytes": x.Bytes, "known": x.Known, "exists": x.Exists, "admin": x.Admin, "strong": x.Strong, "path": paths[x.ID]})
+			out = append(out, map[string]any{"id": x.ID, "name": x.Name, "note": x.Note, "bytes": x.Bytes, "known": x.Known, "exists": x.Exists, "partial": x.Partial, "why_unknown": x.Why, "admin": x.Admin, "strong": x.Strong, "path": paths[x.ID]})
 		}
 		js(w, map[string]any{"platform": runtime.GOOS, "items": out, "free": f, "total": t, "freeOk": ok})
 	}))

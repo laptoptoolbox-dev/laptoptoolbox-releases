@@ -54,20 +54,30 @@ func TestBindUsesRequestedPortExactly(t *testing.T) {
 
 // ٣) قرار بدء التشغيل: القفل هو الفاصل، مش ملف ممكن يكون قديم.
 func TestPlanStartup(t *testing.T) {
-	yes := func() bool { return true }
-	no := func() bool { return false }
+	yes := func() (bool, string, bool) { return true, version, false }
+	no := func() (bool, string, bool) { return false, "", false }
+	// نسخة قديمة مابتقولش رقمها في الرد — وده اللي كان بيخلي الجديدة تخرج في صمت.
+	oldOne := func() (bool, string, bool) { return true, "", false }
+	// نسخة شغالة بنفس الإصدار بس من غير صلاحية مدير، وإحنا مرفوعين.
+	otherPriv := func() (bool, string, bool) { return true, version, false }
+	elevYes := func() bool { return true }
+	elevNo := func() bool { return false }
 	cases := []struct {
 		lock   bool
-		reopen func() bool
+		reopen func() (bool, string, bool)
+		weElev func() bool
 		want   startAction
 	}{
-		{true, no, actServe},  // مفيش نسخة تانية: نخدم
-		{true, yes, actServe}, // حتى لو فيه ملف قديم بيرد، القفل معانا يعني إحنا الوحيدة
-		{false, yes, actExitFocused},
-		{false, no, actExitOtherRunning},
+		{true, no, elevNo, actServe},  // مفيش نسخة تانية: نخدم
+		{true, yes, elevNo, actServe}, // حتى لو فيه ملف قديم بيرد، القفل معانا يعني إحنا الوحيدة
+		{false, yes, elevNo, actExitFocused},
+		{false, no, elevNo, actExitOtherRunning},
+		{false, oldOne, elevNo, actExitOlderRunning},     // نسخة أقدم شغالة: مالناش حق نسكت
+		{false, otherPriv, elevYes, actExitPrivMismatch}, // شغّلناها كمسؤول والشغالة مش مسؤول
+		{false, yes, elevYes, actExitPrivMismatch},
 	}
 	for i, c := range cases {
-		if got := planStartup(c.lock, c.reopen); got != c.want {
+		if got := planStartup(c.lock, c.reopen, c.weElev); got != c.want {
 			t.Fatalf("حالة %d: النتيجة %v مش %v", i, got, c.want)
 		}
 	}
@@ -136,8 +146,13 @@ func TestPanelDeclaresDeadCopy(t *testing.T) {
 			t.Fatalf("النبضة ناقصة: %q مش موجود في app.js", need)
 		}
 	}
-	// البانر لازم يتفتح في مسار الفشل، مش في النجاح بس.
-	if !strings.Contains(s, "b.hidden = false") {
-		t.Fatal("مفيش إظهار للبانر لما النبضة تفشل")
+	// QA 1.3.15: البحث عن «b.hidden = false» لوحده كان بيمرّي الاختبار وهو مش بيثبت
+	// حاجة، لأن السطر ده موجود في أماكن تانية. بنطالب بالسطر كامل في مسار الفشل.
+	failLine := "if (!dead) { dead = true; const b = $('#deadbanner'); if (b) b.hidden = false; }"
+	if !strings.Contains(s, failLine) {
+		t.Fatal("مسار فشل النبضة مش موجود بالكامل — البانر مش مضمون")
+	}
+	if !strings.Contains(s, "beat();") {
+		t.Fatal("النبضة معرّفة ومش بتتنادى")
 	}
 }

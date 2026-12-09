@@ -910,7 +910,8 @@ func runDiagText() (string, bool) {
 func runCommand(c *command) (map[string]any, error) {
 	switch c.Cmd {
 	case "ping":
-		return map[string]any{"version": version, "up": int(time.Since(startedAt).Seconds())}, nil
+		return map[string]any{"version": version, "up": int(time.Since(startedAt).Seconds()),
+			"elevated": elevBool(), "elevKnown": elevKnown(), "pid": os.Getpid()}, nil
 	case "scan":
 		select {
 		case scanGate <- struct{}{}:

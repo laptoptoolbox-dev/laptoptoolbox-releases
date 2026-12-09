@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -23,8 +24,11 @@ var (
 func instPath() string { return filepath.Join(dataDirPath(), "instance.json") }
 
 type instInfo struct {
-	Port   int    `json:"port"`
-	Secret string `json:"secret"`
+	Port     int    `json:"port"`
+	Secret   string `json:"secret"`
+	Pid      int    `json:"pid"`
+	Exe      string `json:"exe"`
+	Elevated bool   `json:"elevated"`
 }
 
 func writeInstance(port int) {
@@ -34,7 +38,8 @@ func writeInstance(port int) {
 			instSecret = fmt.Sprintf("%x", b)
 		}
 	}
-	b, err := json.Marshal(instInfo{Port: port, Secret: instSecret})
+	exe, _ := os.Executable()
+	b, err := json.Marshal(instInfo{Port: port, Secret: instSecret, Pid: os.Getpid(), Exe: exe, Elevated: isElevated()})
 	if err != nil {
 		return
 	}
@@ -66,23 +71,45 @@ func hasPortArg(args []string) bool {
 	return false
 }
 
-// reopenRunningInstance: لو فيه نسخة شغالة، بنطلب منها تفتح اللوحة. true = اتعمل، اقفل النسخة دي.
-func reopenRunningInstance() bool {
+// reopenRunningInstance: لو فيه نسخة شغالة، بنطلب منها تفتح اللوحة.
+// ok=true يعني النسخة دي فتحت تابها. ver هي نسختها لو قالتها؛ فاضية معناها
+// نسخة أقدم من اللي بتضيف الترقيم في الرد — وساعتها مالناش حق نسيب الجهاز لها في صمت.
+func reopenRunningInstance() (ok bool, ver string, elevated bool) {
 	in := readInstance()
 	if in == nil || in.Port <= 0 || in.Secret == "" {
-		return false
+		return false, "", false
 	}
 	c := &http.Client{Timeout: 3 * time.Second}
 	body := strings.NewReader(fmt.Sprintf(`{"secret":%q}`, in.Secret))
 	resp, err := c.Post(fmt.Sprintf("http://127.0.0.1:%d/api/reopen", in.Port), "application/json", body)
 	if err != nil {
-		return false
+		return false, "", false
 	}
 	defer resp.Body.Close()
-	return resp.StatusCode == http.StatusOK
+	if resp.StatusCode != http.StatusOK {
+		return false, "", false
+	}
+	var r struct {
+		Version  string
+		Elevated bool
+	}
+	json.NewDecoder(io.LimitReader(resp.Body, 1024)).Decode(&r)
+	return true, strings.TrimSpace(r.Version), r.Elevated
 }
 
 // registerReopen: فتح اللوحة من جديد بتوكن جديد — من اللوحة نفسها (كوكي) أو من نسخة تانية (سر الملف).
+// responderMatches: إثبات إن اللي رد على البورت هو نفس العملية اللي كتبت ملف
+// النسخة الشغالة (pid موجود وحي، ومسار الملف التنفيذي مطابق).
+func responderMatches(want instInfo, pid int, exe string, alive func(int) bool) bool {
+	if pid <= 0 || pid != want.Pid || !alive(pid) {
+		return false
+	}
+	if want.Exe != "" && exe != "" && !strings.EqualFold(filepath.Clean(exe), filepath.Clean(want.Exe)) {
+		return false
+	}
+	return true
+}
+
 func registerReopen(mux *http.ServeMux) {
 	mux.HandleFunc("/api/reopen", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" || !isLoopback(r) {
@@ -104,8 +131,13 @@ func registerReopen(mux *http.ServeMux) {
 			jerr(w, http.StatusForbidden, "الطلب مرفوض: مش من الجهاز نفسه")
 			return
 		}
-		openWindow(fmt.Sprintf("http://127.0.0.1:%d/t/%s", panelPort, newTicket()))
+		if !openPanel(fmt.Sprintf("http://127.0.0.1:%d/t/%s", panelPort, newTicket())) {
+			logEv("panel-open-failed", map[string]any{"port": panelPort})
+			js(w, map[string]any{"ok": false, "why": "مش قادر أفتح نافذة المتصفح", "port": panelPort})
+			return
+		}
 		logEv("panel-reopen", nil)
-		js(w, map[string]any{"ok": true})
+		exe, _ := os.Executable()
+		js(w, map[string]any{"ok": true, "version": version, "elevated": isElevated(), "pid": os.Getpid(), "exe": exe})
 	})
 }

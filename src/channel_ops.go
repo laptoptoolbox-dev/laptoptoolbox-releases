@@ -33,10 +33,10 @@ const (
 
 // مآخذ الاختبار: نفس المسار الحقيقي، والنظام هو اللي بيتبدّل.
 var (
-	opsPS2Why   = runPS2Why
-	opsCleanRun = func(it cleanItem) (int64, int, error) { return runItem(it) }
-	opsFree     = freeBytes
-	opsElevated = isElevated
+	opsPS2Why     = runPS2Why
+	opsCleanRun   = func(it cleanItem) (int64, int, error) { return runItem(it) }
+	opsFree       = freeBytes
+	opsElevated   = isElevated
 	opsDirSize    = dirSize
 	opsSelfUpdate = selfUpdate
 	opsExit       = func() { os.Exit(0) }
@@ -281,7 +281,7 @@ type startupRow struct {
 }
 
 func init() {
-	ps2["startuplist"] = `$ErrorActionPreference='SilentlyContinue'; $out=@(); foreach($h in @(@('HKCU','HKCU:\Software\Microsoft\Windows\CurrentVersion\Run','HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'),@('HKLM','HKLM:\Software\Microsoft\Windows\CurrentVersion\Run','HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'))){ $k=$h[1]; $ap=$h[2]; if(Test-Path $k){ $names=@((Get-Item $k).GetValueNames()); foreach($n in $names){ if([string]::IsNullOrWhiteSpace($n)){continue}; $st='on'; if(Test-Path $ap){ $v=(Get-ItemProperty -Path $ap -Name $n).$n; if($v -is [byte[]] -and $v.Length -ge 1 -and $v[0] -eq 3){$st='off'} }; $out+=[pscustomobject]@{Name=$n;State=$st;Hive=$h[0]} } } }; $out | ConvertTo-Json -Compress`
+	ps2["startuplist"] = `$ErrorActionPreference='SilentlyContinue'; $out=@(); foreach($h in @(@('HKCU','HKCU:\Software\Microsoft\Windows\CurrentVersion\Run','HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'),@('HKLM','HKLM:\Software\Microsoft\Windows\CurrentVersion\Run','HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'))){ $k=$h[1]; $ap=$h[2]; if(Test-Path $k){ $names=@((Get-Item $k).GetValueNames()); foreach($n in $names){ if([string]::IsNullOrWhiteSpace($n)){continue}; $st='on'; if(Test-Path $ap){ $v=(Get-ItemProperty -Path $ap -Name $n).$n; if($v -is [byte[]] -and $v.Length -ge 1 -and $v[0] -eq 3){$st='off'} }; $out+=[pscustomobject]@{Name=$n;State=$st;Hive=$h[0]} } } }; $sap='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder'; foreach($d in @("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Startup","$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Startup")){ if(Test-Path $d){ foreach($f in @(Get-ChildItem -LiteralPath $d -Filter *.lnk)){ $st='on'; if(Test-Path $sap){ $v=(Get-ItemProperty -Path $sap -Name $f.Name).$f.Name; if($v -is [byte[]] -and $v.Length -ge 1 -and $v[0] -eq 3){$st='off'} }; $out+=[pscustomobject]@{Name=$f.BaseName;State=$st;Hive='STARTUP'} } } }; $out | ConvertTo-Json -Compress`
 
 	ps2["startupset"] = `$ErrorActionPreference='Stop'; $p=$env:LC_PATH; if(-not $p){exit 2}; $i=$p.IndexOf("` + "`t" + `"); if($i -lt 1){exit 3}; $mode=$p.Substring(0,$i); $name=$p.Substring($i+1); if($name.Length -lt 1 -or $name.Length -gt 120){exit 4}; if($mode -ne 'off' -and $mode -ne 'on'){exit 5}; $run='HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'; if(-not (Test-Path $run)){exit 6}; $names=@((Get-Item $run).GetValueNames()); if($names -notcontains $name){exit 7}; $ap='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run'; if(-not (Test-Path $ap)){New-Item -Path $ap -Force | Out-Null}; if($mode -eq 'off'){ $b=[byte[]](3,0,0,0,0,0,0,0,0,0,0,0); Set-ItemProperty -Path $ap -Name $name -Value $b -Type Binary -Force } else { Remove-ItemProperty -Path $ap -Name $name -ErrorAction SilentlyContinue }; 'ok'`
 }
@@ -294,8 +294,23 @@ func validStartupName(s string) bool {
 }
 
 // startupList: قراءة بس — أسماء برامج بدء التشغيل وحالتها.
+// 1.3.16: المهلة القصيرة (30 ثانية) كانت بتخلي الأمر يفشل مرة وينجح مرة على نفس
+// الجهاز. المهلة بقت أطول، وفيه محاولة تانية، والسبب بيتسجل في السجل.
+var (
+	startupListTimeout  = 60 * time.Second
+	startupListAttempts = 2
+)
+
 func startupList() ([]startupRow, error) {
-	out, ok, why := opsPS2Why("startuplist", "", 30*time.Second)
+	var out, why string
+	var ok bool
+	for i := 0; i < startupListAttempts; i++ {
+		out, ok, why = opsPS2Why("startuplist", "", startupListTimeout)
+		if ok {
+			break
+		}
+		logEv("startup-list-retry", map[string]any{"attempt": i + 1})
+	}
 	if !ok {
 		return nil, errors.New("مش قادر أقرا برامج بدء التشغيل: " + why)
 	}
@@ -323,7 +338,7 @@ func startupList() ([]startupRow, error) {
 		if r.State != "off" {
 			r.State = "on"
 		}
-		if r.Hive != "HKCU" && r.Hive != "HKLM" {
+		if r.Hive != "HKCU" && r.Hive != "HKLM" && r.Hive != "STARTUP" {
 			continue
 		}
 		clean = append(clean, r)
@@ -382,6 +397,9 @@ func speedListPayload(now time.Time) (map[string]any, error) {
 		if can {
 			applies++
 		}
+		// بنود مجلد بدء التشغيل بتظهر للعلم بس: ويندوز هو اللي بيديرها، ومش بنعدّلها
+		// من هنا. كانت ناقصة، فالأرقام بين اللوحة والفحص كانت تختلف.
+		folder := r.Hive == "STARTUP"
 		// مفيش اسم برنامج على القناة: معرّف + ترتيب + خصائص ثابتة بس.
 		items = append(items, map[string]any{
 			"id":         id,
@@ -393,8 +411,10 @@ func speedListPayload(now time.Time) (map[string]any, error) {
 			"action":     action,
 			"applies":    can,
 			"changes":    "حالة تشغيل البرنامج مع بدء ويندوز",
-			"reversible": true,
-			"admin":      !can,
+			"reversible": !folder,
+			"admin":      r.Hive == "HKLM",
+			"editable":   !folder,
+			"why_not":    folderWhy(folder),
 		})
 	}
 	return map[string]any{
@@ -404,6 +424,14 @@ func speedListPayload(now time.Time) (map[string]any, error) {
 		"ttl_min": int(issuedTTL / time.Minute),
 		"note":    "قراءة فقط. التنفيذ بأمر منفصل بالمعرّفات، وكل بند قابل للتراجع.",
 	}, nil
+}
+
+// folderWhy: سبب إن بند مجلد بدء التشغيل مالوش تعديل من هنا.
+func folderWhy(folder bool) string {
+	if folder {
+		return "بيتعدّل من ويندوز نفسه (مدير المهام ← بدء التشغيل)، مش من هنا"
+	}
+	return ""
 }
 
 // channelBlockedClean: بنود مابتخرجش على القناة أبدًا، حتى لو اتشال عنها Strong
@@ -420,17 +448,31 @@ func cleanListPayload(now time.Time) map[string]any {
 	for _, it := range cleanItems() {
 		id := issuePut("clean", it.ID, it.Name, now)
 		var b int64
-		known := false
+		known, partial := false, false
+		whyUnknown := ""
 		root := it.Root
 		switch {
 		case it.Special == "recycle":
 			root = drive + `\$Recycle.Bin`
-			b, _, known = opsDirSize(root, 6*time.Second)
+			b, partial, known = opsDirSize(root, 10*time.Second)
 		case it.Special == "delivopt":
 			known = false
+			whyUnknown = "مفيش أمر ويندوز رسمي بيرجّع حجمه قبل التنفيذ"
 		default:
 			if rootAllowed(it.Root) {
-				b, _, known = dirSize(it.Root, 15*time.Second)
+				b, partial, known = dirSize(it.Root, 25*time.Second)
+			} else if _, e := os.Stat(it.Root); e == nil {
+				whyUnknown = "مسار البند على الجهاز مختلف عن المسار القياسي، فمش بيقيسه ومش بيحذفه"
+			}
+		}
+		if partial && whyUnknown == "" {
+			whyUnknown = "القياس اتوقف قبل ما يخلص: الرقم على الأقل"
+		}
+		if !known && whyUnknown == "" {
+			if _, e := os.Stat(root); e != nil {
+				whyUnknown = "المجلد مش موجود على الجهاز، فمفيش حجم يتقاس"
+			} else {
+				whyUnknown = "تعذّر قياس الحجم على الجهاز"
 			}
 		}
 		can := !it.Strong && !channelBlockedClean[it.ID] && (!it.Admin || elev)
@@ -446,16 +488,18 @@ func cleanListPayload(now time.Time) map[string]any {
 			why = "يحتاج صلاحية مدير، والبرنامج مش شغال كمسؤول"
 		}
 		items = append(items, map[string]any{
-			"id":         id,
-			"name":       it.Name,
-			"note":       it.Note,
-			"bytes":      b,
-			"known":      known,
-			"admin":      it.Admin,
-			"strong":     it.Strong,
-			"reversible": !it.Strong,
-			"applies":    can,
-			"why_not":    why,
+			"id":          id,
+			"name":        it.Name,
+			"note":        it.Note,
+			"bytes":       b,
+			"known":       known,
+			"partial":     partial,
+			"why_unknown": whyUnknown,
+			"admin":       it.Admin,
+			"strong":      it.Strong,
+			"reversible":  !it.Strong,
+			"applies":     can,
+			"why_not":     why,
 		})
 	}
 	return map[string]any{
@@ -565,10 +609,10 @@ func cleanApply(arg string, now time.Time) (map[string]any, error) {
 	}
 	after, _, _ := opsFree(drive + `\`)
 	return map[string]any{
-		"items":         results,
-		"n":             len(results),
-		"changed":       changed,
-		"freed_mb":      int(freed / MB),
+		"items":          results,
+		"n":              len(results),
+		"changed":        changed,
+		"freed_mb":       int(freed / MB),
 		"free_before_mb": int(before / MB),
 		"free_after_mb":  int(after / MB),
 	}, nil
@@ -631,6 +675,8 @@ func speedApply(arg string, now time.Time) (map[string]any, error) {
 		} else {
 			r["ok"] = true
 			changed++
+			// كارت تراجع: بنسجّل الحالة اللي كانت قبل التعديل، والمستخدم يرجّعها بضغطة.
+			r["undo_id"] = undoAddSpeed(name, "HKCU", b)
 		}
 		logEv("chan-speed-apply", map[string]any{"id": id, "ok": r["ok"], "mode": mode})
 		results = append(results, r)

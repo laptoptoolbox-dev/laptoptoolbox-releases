@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"io/fs"
 	"net"
-	"net/url"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -26,7 +26,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.3.15"
+const version = "1.3.16"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -624,6 +624,9 @@ type Report struct {
 	Items   []Item           `json:"items"`
 	Procs   []map[string]any `json:"procs"`
 	Missing []string         `json:"missing"` // اللي مش قادرين نقيسه — مش معناه إنه تمام
+	// Unsupported: مكوّن مش موجود على الجهاز أو مش مدعوم في نسخة ويندوز دي.
+	// ده مش فشل ومش قياس ناقص — بنقوله بصراحة ومابنحسبهوش ضد الجهاز.
+	Unsupported []string `json:"unsupported"`
 }
 
 // topProcs: أعلى ٣ برامج مستهلكة للذاكرة كنص مختصر
@@ -806,6 +809,11 @@ func analyze(r *Raw) *Report {
 			continue
 		}
 		why := probeReason(p.pr)
+		if p.pr.Unsupported {
+			rep.Unsupported = append(rep.Unsupported, p.name+" ("+why+")")
+			add("info", "unsupported", "مش مدعومة على هذا الجهاز: "+p.name, "السبب: "+why+". ده مش فشل ولا قياس ناقص — المكوّن نفسه مش موجود أو مش مدعوم في النسخة دي.")
+			continue
+		}
 		rep.Missing = append(rep.Missing, p.name+" ("+why+")")
 		add("mid", "unmeasured", "لا أستطيع القياس: "+p.name, "السبب: "+why+". هذا القياس ناقص في الفحص الحالي.")
 	}
@@ -1349,10 +1357,19 @@ func main() {
 	gotLock := acquireSingle()
 	defer releaseSingle()
 	if !hasPortArg(os.Args) {
-		switch planStartup(gotLock, reopenRunningInstance) {
+		switch planStartup(gotLock, reopenRunningInstance, isElevated) {
 		case actServe:
 			os.Remove(instPath()) // ملف قديم من نسخة اتقفلت غلط
 		case actExitFocused:
+			return
+		case actExitPrivMismatch:
+			logEv("priv-mismatch", map[string]any{"weElevated": isElevated()})
+			fatalBox(privMismatchMsg(isElevated()))
+			return
+		case actExitOlderRunning:
+			logEv("older-instance-running", nil)
+			fatalBox("فيه نسخة أقدم من LaptopToolbox شغالة على الجهاز وماسكة اللوحة.\n\n" +
+				"الحل: افتح «إدارة المهام»، واقفل كل LaptopToolbox.exe، ثم شغّل البرنامج مرة واحدة.")
 			return
 		default:
 			logEv("app-second-copy-silent", nil)
@@ -1376,8 +1393,19 @@ func main() {
 	rCode = rNewCode()
 	ln, port, err := bindLocal(prefPort)
 	if err != nil {
-		// البورت مشغول: يا إما نسختنا هي اللي ماسكاه (نفتح لوحتها)، يا إما برنامج تاني.
-		if reopenRunningInstance() {
+		// البورت مشغول: يا إما نسخة من برنامجنا هي اللي ماسكاه، يا إما برنامج تاني.
+		if ok, ver, theirElev := reopenRunningInstance(); ok {
+			if ver != "" && ver == version && isElevated() != theirElev {
+				logEv("priv-mismatch", map[string]any{"weElevated": isElevated()})
+				fatalBox(privMismatchMsg(isElevated()))
+				return
+			}
+			if ver == "" || ver != version {
+				logEv("port-held-by-older", map[string]any{"port": prefPort, "ver": ver})
+				fatalBox(fmt.Sprintf("البورت %d ماسكاه نسخة %s من LaptopToolbox وهي شغالة دلوقتي.\n\n"+
+					"الحل: افتح «إدارة المهام»، واقفل كل LaptopToolbox.exe، ثم شغّل النسخة الجديدة مرة واحدة.",
+					prefPort, olderLabel(ver)))
+			}
 			return
 		}
 		logEv("port-busy", map[string]any{"port": prefPort})
@@ -1389,6 +1417,7 @@ func main() {
 	writeInstance(port)
 	defer os.Remove(instPath())
 	logEv("app-start", map[string]any{"version": version, "port": port, "lan": lanIP()})
+	loadUndo()
 	mux := newMux(port)
 	go startChannel()
 	startChannelWatchdog()
@@ -1410,7 +1439,10 @@ func main() {
 	if res, ok := readResult(); ok && !res.OK {
 		logEv("update-result", map[string]any{"ok": false, "why": res.Why})
 	}
-	openWindow(fmt.Sprintf("http://127.0.0.1:%d/t/%s", port, newTicket()))
+	if !openPanel(fmt.Sprintf("http://127.0.0.1:%d/t/%s", port, newTicket())) {
+		logEv("panel-open-failed", map[string]any{"port": port})
+		fatalBox(panelOpenFailureMsg(port))
+	}
 	// علامة «النسخة الجديدة قامت» بتتكتب بعد ما اللوحة ترد على أول طلب فعلي،
 	// مش أول ما العملية تقوم (وإلا نسخة بتقع بعد ثانية هتعدّي).
 	writeStartupMarker(port)
@@ -1486,6 +1518,7 @@ func newMux(port int) *http.ServeMux {
 	}))
 	mux.HandleFunc("/api/actions", guard(func(w http.ResponseWriter, r *http.Request) { js(w, actionList) }))
 	registerLog(mux)
+	registerUndo(mux)
 	registerUpdateURL(mux)
 	registerConfigHealth(mux)
 	mux.HandleFunc("/api/diag", guard(func(w http.ResponseWriter, r *http.Request) {
@@ -1522,9 +1555,11 @@ func newMux(port int) *http.ServeMux {
 	// من أنا: البورت الفعلي وحالة الصلاحية والنسخة — عشان الصفحة تقول بصراحة
 	// أي نسخة هي، وتاب قديم ميبقاش شبه الحي.
 	mux.HandleFunc("/api/whoami", guard(func(w http.ResponseWriter, r *http.Request) {
+		el, known, why := elevState()
 		js(w, map[string]any{
-			"version": version, "port": port, "elevated": isElevated(),
-			"uptimeSec": int(time.Since(startAt).Seconds()),
+			"version": version, "port": port, "elevated": el,
+			"elevKnown": known, "elevWhy": why,
+			"uptimeSec": int(time.Since(startAt).Seconds()), "pid": os.Getpid(),
 		})
 	}))
 	mux.HandleFunc("/api/ping", guard(func(w http.ResponseWriter, r *http.Request) {

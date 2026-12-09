@@ -1,5 +1,7 @@
 package main
 
+import "strconv"
+
 // قرار بدء التشغيل، منفصل عن أي أثر جانبي عشان يتختبر من غير ما نشغّل نسخ
 // ولا نفتح بورتات. ده اللي بيمنع الحالة اللي حصلت: نسختين بيخدموا في نفس الوقت.
 
@@ -12,14 +14,63 @@ const (
 	actExitFocused
 	// actExitOtherRunning: فيه نسخة ماسكة القفل بس مش بترد — نقفل ونقول السبب على الشاشة.
 	actExitOtherRunning
+	// actExitOlderRunning: فيه نسخة شغالة بس أقدم مننا — مالناش حق نسيبها تخدم في صمت.
+	actExitOlderRunning
+	// actExitPrivMismatch: النسخة الشغالة بصلاحية مختلفة عن اللي شغّلناها دلوقتي.
+	actExitPrivMismatch
 )
 
-func planStartup(gotLock bool, reopen func() bool) startAction {
+// planStartup: القرار كله من غير أي أثر جانبي، عشان يتختبر لوحده.
+func planStartup(gotLock bool, reopen func() (bool, string, bool), weElevated func() bool) startAction {
 	if gotLock {
 		return actServe
 	}
-	if reopen() {
-		return actExitFocused
+	ok, ver, theirElev := reopen()
+	if !ok {
+		return actExitOtherRunning
 	}
-	return actExitOtherRunning
+	if ver == "" {
+		return actExitOlderRunning
+	}
+	if weElevated() != theirElev {
+		return actExitPrivMismatch
+	}
+	return actExitFocused
 }
+
+// olderLabel: وصف النسخة اللي بترد، من غير ما ندّعي رقم مش عارفينه.
+func olderLabel(ver string) string {
+	if ver == "" {
+		return "أقدم (مش بتقول رقمها)"
+	}
+	return ver
+}
+
+// privMismatchMsg: نص واضح لحالة اختلاف الصلاحية بين النسختين.
+func privMismatchMsg(weElevated bool) string {
+	if weElevated {
+		return "شغّلت النسخة كمسؤول، بس فيه نسخة تانية شغالة بالفعل من غير صلاحية مدير وهي اللي ماسكة اللوحة، " +
+			"فالنسخة الجديدة قفلت نفسها من غير ما تعمل حاجة.\n\n" +
+			"الحل: افتح «إدارة المهام»، واقفل كل LaptopToolbox.exe، ثم كليك يمين على الملف ← «تشغيل كمسؤول» مرة واحدة."
+	}
+	return "فيه نسخة شغالة كمسؤول وهي اللي بتخدم اللوحة، والنسخة اللي فتحتها دلوقتي من غير صلاحية مدير فقفلت نفسها.\n\n" +
+		"استخدم اللوحة المفتوحة بالفعل، أو اقفل كل LaptopToolbox.exe وابدأ من جديد."
+}
+
+// openPanel: نقطة الاستبدال في الاختبار — الفتح الحقيقي هو openWindow.
+var openPanel = openWindow
+
+// panelOpenFailureMsg: لما المتصفح نفسه مابيفتحش، الرابط هو الحل الوحيد،
+// وبيتقول صريح بدل ما البرنامج يفضل شغال من غير لوحة.
+func panelOpenFailureMsg(port int) string {
+	return "البرنامج شغال، بس مش قادر يفتح نافذة المتصفح تلقائيًا.\n\n" +
+		"افتح المتصفح والصق العنوان ده:\nhttp://127.0.0.1:" + strconv.Itoa(port) + "/\n\n" +
+		"ولو حصل تاني، شغّل البرنامج من جديد — هو بيولّد رابط دخول جديد كل مرة."
+}
+
+// elevState: نقطة الاستبدال الوحيدة لحالة الصلاحية في أي رد بيطلع للمستخدم
+// أو للقناة. الاختبار بيحقنها عشان يقيس «مجهول» مش «false».
+var elevState = elevationReport
+
+func elevBool() bool  { b, _, _ := elevState(); return b }
+func elevKnown() bool { _, k, _ := elevState(); return k }

@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"syscall"
 )
 
 var singlePath string
@@ -35,11 +34,12 @@ func acquireSingle() bool {
 			if pid == os.Getpid() {
 				return false // القفل معانا إحنا خلاص في نفس العملية
 			}
-			if syscall.Kill(pid, 0) == nil {
+			if procAlive(pid) {
 				return false // صاحبه حي
 			}
 		}
 	}
+	logEv("stale-lock-taken", map[string]any{"file": "panel.lock"})
 	os.Remove(p)
 	return own()
 }

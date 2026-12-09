@@ -2,6 +2,36 @@
 const $ = (s) => document.querySelector(s);
 const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
 let busy = false;
+// 1.3.16: حالة الصلاحية الفعلية. نص «محتاج مدير» بيتبعها، مش نوع البند.
+let ELEV = null;
+
+// كارت التراجع: كل بند سرعة اتعمل بيظهر هنا بزرار يرجّعه لحالته القديمة.
+async function loadUndo() {
+  const box = $('#undobox');
+  if (!box) return;
+  try {
+    const d = await fetch('/api/undo').then((r) => r.json());
+    const items = d.items || [];
+    box.textContent = '';
+    if (!items.length) { box.textContent = 'مفيش تغييرات محتاجة تراجع.'; return; }
+    items.forEach((it) => {
+      const row = el('div', 'row');
+      row.appendChild(el('span', '', it.text + ' (' + it.at + ')'));
+      const b = el('button', 'btn sm', 'تراجع');
+      b.addEventListener('click', async () => {
+        if (!confirm('هيرجع: ' + it.text + '\n\nهل توافق؟')) return;
+        b.disabled = true;
+        try {
+          const r = await fetch('/api/undo/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ID: it.id, Confirmed: true }) }).then((x) => x.json());
+          if (!r.ok) { box.appendChild(el('div', 'note', 'التراجع ماحصلش: ' + (r.why || 'دون سبب'))); b.disabled = false; return; }
+          await loadUndo();
+        } catch (e) { b.disabled = false; }
+      });
+      row.appendChild(b);
+      box.appendChild(row);
+    });
+  } catch (e) {}
+}
 // 1.3.1: تقدّم ظاهر أثناء الفحص — اسم القياس اللي شغال دلوقتي
 let scanPoll = null;
 function startScanPoll() {
@@ -248,6 +278,8 @@ beat();
 (async () => {
   try {
     const w = await fetch('/api/whoami').then((r) => r.json());
+    ELEV = !!w.elevated;
+    loadUndo();
     const b = $('#envbar');
     if (!b) return;
     b.hidden = false;
@@ -391,12 +423,14 @@ function drawClean(r) {
   (r.items || []).forEach((it) => {
     const d = el('div', 'it ' + (it.strong ? 'high' : 'mid'));
     d.appendChild(el('b', '', it.name));
-    d.appendChild(el('p', '', 'الحجم: ' + (it.exists ? (it.known ? fmtG(it.bytes) : 'غير معروف قبل التنفيذ') : 'المجلد غير موجود على الجهاز')));
+    d.appendChild(el('p', '', 'الحجم: ' + (it.exists ? (it.known ? (it.partial ? 'على الأقل ' + fmtG(it.bytes) + ' (القياس اتوقف قبل ما يخلص)' : fmtG(it.bytes)) : 'غير معروف قبل التنفيذ') : 'المجلد غير موجود على الجهاز')));
     if (it.path) d.appendChild(el('p', '', 'الموقع: ' + it.path));
     d.appendChild(el('p', '', it.note));
     if (it.exists) {
       const row = el('div', 'row');
-      const b = el('button', 'btn' + (it.strong ? '' : ' ghost'), 'احذف هذا البند (بموافقتي)' + (it.admin ? '، يحتاج تشغيل البرنامج كمسؤول' : ''));
+      // النص بيتبع حالة الصلاحية الفعلية: لو البرنامج مرفوع، مالناش حق نقول «محتاج مدير».
+      const needAdmin = it.admin && ELEV === false;
+      const b = el('button', 'btn' + (it.strong ? '' : ' ghost'), 'احذف هذا البند (بموافقتي)' + (needAdmin ? '، يحتاج تشغيل البرنامج كمسؤول' : ''));
       const c = el('span', 'note', '');
       b.addEventListener('click', async () => {
         if (b.disabled) return;
