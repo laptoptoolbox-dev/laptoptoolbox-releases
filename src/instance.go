@@ -7,8 +7,10 @@ package main
 import (
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,6 +20,7 @@ import (
 
 var (
 	panelPort  int
+	instNonce  string
 	instSecret string
 )
 
@@ -27,6 +30,7 @@ type instInfo struct {
 	Port     int    `json:"port"`
 	Secret   string `json:"secret"`
 	Pid      int    `json:"pid"`
+	Nonce    string `json:"nonce"`
 	Exe      string `json:"exe"`
 	Elevated bool   `json:"elevated"`
 }
@@ -39,7 +43,10 @@ func writeInstance(port int) {
 		}
 	}
 	exe, _ := os.Executable()
-	b, err := json.Marshal(instInfo{Port: port, Secret: instSecret, Pid: os.Getpid(), Exe: exe, Elevated: isElevated()})
+	nb := make([]byte, 12)
+	_, _ = rand.Read(nb)
+	instNonce = fmt.Sprintf("%x", nb)
+	b, err := json.Marshal(instInfo{Port: port, Secret: instSecret, Pid: os.Getpid(), Nonce: instNonce, Exe: exe, Elevated: isElevated()})
 	if err != nil {
 		return
 	}
@@ -116,6 +123,33 @@ func responderMatches(want instInfo, pid int, exe string, alive func(int) bool) 
 	return true
 }
 
+func registerQuit(mux *http.ServeMux) {
+	mux.HandleFunc("/api/exit", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" || !isLoopback(r) || !panelHostAllowed(r.Host) {
+			jerr(w, http.StatusForbidden, "الطلب مرفوض: مش من الجهاز نفسه")
+			return
+		}
+		if !constantTimeEq(r.Header.Get("X-LTB-Secret"), instSecret) || instSecret == "" {
+			jerr(w, http.StatusForbidden, "الطلب مرفوض: مش من الجهاز نفسه")
+			return
+		}
+		if busy, why := appBusy(); busy {
+			logEv("exit-refused-busy", nil)
+			w.WriteHeader(http.StatusConflict)
+			js(w, map[string]any{"ok": false, "why": why})
+			return
+		}
+		exe, _ := os.Executable()
+		logEv("exit-accepted", nil)
+		js(w, map[string]any{"ok": true, "nonce": instNonce, "pid": os.Getpid(), "exe": exe})
+		exitFn := exitByRequest
+		go func() {
+			time.Sleep(250 * time.Millisecond)
+			exitFn()
+		}()
+	})
+}
+
 func registerReopen(mux *http.ServeMux) {
 	mux.HandleFunc("/api/reopen", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" || !isLoopback(r) {
@@ -148,4 +182,126 @@ func registerReopen(mux *http.ServeMux) {
 		js(w, map[string]any{"ok": true, "version": version, "elevated": el,
 			"elevKnown": known, "elevWhy": why, "pid": os.Getpid(), "exe": exe})
 	})
+}
+
+// constantTimeEq: مقارنة ثابتة الزمن للسر.
+func constantTimeEq(a, b string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	var v byte
+	for i := 0; i < len(a); i++ {
+		v |= a[i] ^ b[i]
+	}
+	return v == 0
+}
+
+// appBusy: هل فيه شغل جوه البرنامج ما يصحش نقفل في نصه؟
+func appBusy() (bool, string) {
+	if updating.Load() {
+		return true, "فيه تحديث جاري"
+	}
+	if remoteBusy() {
+		return true, "فيه جلسة تحكم من الهاتف جارية"
+	}
+	if !cleanMu.TryLock() {
+		return true, "فيه تنظيف شغال"
+	}
+	cleanMu.Unlock()
+	return false, ""
+}
+
+// mismatchPlan: قاعدة ثابتة — المرفوعة هي اللي تكسب دايمًا. العادية عمرها ما
+// بتطلب خروج من مرفوعة ولا بتحاول تنهيها.
+type mismatchPlan int
+
+const (
+	planTerminateNormal mismatchPlan = iota // إحنا مرفوعين: ننهي العادية وناخد المكان
+	planTellUser                            // إحنا عادية: نقول للمستخدم يستخدم الزرار في اللوحة
+)
+
+func mismatchPlanFor(weElevated bool) mismatchPlan {
+	if weElevated {
+		return planTerminateNormal
+	}
+	return planTellUser
+}
+
+// closeAndUpdateSteps: المرفوعة تفتح نسخة عادية، وتستنى العادية ترد على البورت
+// فعلًا قبل ما تقفل نفسها. لو ما ردّتش، مابنقفلش — البرنامج يفضل شغال.
+func closeAndUpdateSteps(spawn func() error, waitNormal func() bool) error {
+	if err := spawn(); err != nil {
+		return err
+	}
+	if !waitNormal() {
+		return errors.New("النسخة العادية ما فتحتش في الوقت المتوقع، فالبرنامج هيفضل شغال زي ما هو. جرّب تاني، ولو ما فتحتش برضه اعمل ريستارت للجهاز.")
+	}
+	return nil
+}
+
+// waitForNormalInstance: بنستنى نسخة (غير نسختنا) تسمع على البورت فعلًا.
+func waitForNormalInstance(port int, prevPid int, tries int, pause func()) bool {
+	for i := 0; i < tries; i++ {
+		if in := readInstance(); in != nil && in.Pid != prevPid && procAlive(in.Pid) && in.Port == port && portAnswers(port) {
+			return true
+		}
+		pause()
+	}
+	return false
+}
+
+func portAnswers(port int) bool {
+	if port <= 0 {
+		return false
+	}
+	d := net.Dialer{Timeout: 700 * time.Millisecond}
+	c, err := d.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		return false
+	}
+	c.Close()
+	return true
+}
+
+// waitForInstanceFile: القفل ماسكاه نسخة والبورت لسه مش بيرد (لسه بتقوم).
+// بنستنى ملف النسخة يظهر بدل ما نسلّم على أول محاولة.
+func waitForInstanceFile(d time.Duration) *instInfo {
+	deadline := time.Now().Add(d)
+	for time.Now().Before(deadline) {
+		if in := readInstance(); in != nil && in.Pid > 0 && in.Pid != os.Getpid() && procAlive(in.Pid) {
+			return in
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	return nil
+}
+
+// waitForLock: بنحاول ناخد القفل لفترة قبل ما نستسلم.
+func waitForLock(acquire func() bool, tries int, pause func()) bool {
+	for i := 0; i < tries; i++ {
+		if acquire() {
+			return true
+		}
+		pause()
+	}
+	return false
+}
+
+// takeoverFlag: النسخة اللي فتحها زرار «اقفل وحدّث» لازم تستنى القفل يتحرر،
+// مش تعمل زي أي نسخة عادية وتخرج.
+const takeoverFlag = "--takeover-update"
+
+func hasTakeoverFlag(args []string) bool {
+	for _, a := range args {
+		if a == takeoverFlag {
+			return true
+		}
+	}
+	return false
+}
+
+// exitByRequest: الخروج الفعلي لطلب /api/exit. نقطة استبدال للاختبار.
+var exitByRequest = func() {
+	rStop("exit-request")
+	os.Exit(0)
 }

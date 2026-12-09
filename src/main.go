@@ -26,7 +26,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.3.17"
+const version = "1.3.18"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1357,7 +1357,59 @@ func main() {
 	gotLock := acquireSingle()
 	defer releaseSingle()
 	if !hasPortArg(os.Args) {
-		switch planStartup(gotLock, reopenRunningInstance, elevBool) {
+		// النسخة اللي فتحها زرار «اقفل وحدّث» بتستنى القفل يتحرر بدل ما تخرج.
+		if !gotLock && hasTakeoverFlag(os.Args) {
+			if waitForLock(acquireSingle, 60, func() { time.Sleep(500 * time.Millisecond) }) {
+				gotLock = true
+			}
+		}
+		act := planStartup(gotLock, reopenRunningInstance, elevBool)
+		// المرفوعة ما تسلّمش لو البورت لسه مش بيرد: بنستنى ملف النسخة وبعدها ننهيها.
+		if act == actExitOtherRunning && elevBool() {
+			if in := waitForInstanceFile(10 * time.Second); in != nil {
+				if err := terminateOtherInstance(in.Pid); err != nil {
+					logEv("terminate-hung-failed", map[string]any{"pid": in.Pid})
+				} else {
+					logEv("terminate-hung-ok", map[string]any{"pid": in.Pid})
+					if waitForLock(acquireSingle, 20, func() { time.Sleep(300 * time.Millisecond) }) {
+						gotLock = true
+						os.Remove(instPath())
+						act = actServe
+					}
+				}
+			}
+		}
+		// قاعدة ثابتة: النسخة العادية مابتقتلش المرفوعة ومابتطلبش منها تخرج.
+		// بتفتح لوحتها وتقول له إن البرنامج شغال كمسؤول بالفعل، والزرار هناك.
+		if act == actExitPrivMismatch {
+			logEv("priv-mismatch", map[string]any{"weElevated": elevBool()})
+			if mismatchPlanFor(elevBool()) == planTerminateNormal {
+				if in := readInstance(); in != nil {
+					if err := terminateOtherInstance(in.Pid); err != nil {
+						logEv("terminate-normal-failed", map[string]any{"pid": in.Pid})
+					} else {
+						logEv("terminate-normal-ok", map[string]any{"pid": in.Pid})
+					}
+				}
+				deadline := time.Now().Add(10 * time.Second)
+				for time.Now().Before(deadline) {
+					if acquireSingle() {
+						gotLock = true
+						break
+					}
+					time.Sleep(300 * time.Millisecond)
+				}
+				if gotLock {
+					os.Remove(instPath())
+					act = actServe
+				}
+			} else {
+				_, _, _ = reopenRunningInstance()
+				fatalBox(privMismatchMsg(false))
+				return
+			}
+		}
+		switch act {
 		case actServe:
 			os.Remove(instPath()) // ملف قديم من نسخة اتقفلت غلط
 		case actExitFocused:
@@ -1369,7 +1421,7 @@ func main() {
 		case actExitOlderRunning:
 			logEv("older-instance-running", nil)
 			fatalBox("فيه نسخة أقدم من LaptopToolbox شغالة على الجهاز وماسكة اللوحة.\n\n" +
-				"الحل: افتح «إدارة المهام»، واقفل كل LaptopToolbox.exe، ثم شغّل البرنامج مرة واحدة.")
+				"الحل: البرنامج بيطلب من النسخة الأقدم إنها تخرج بنفسها. لو ما خرجتش، اعمل ريستارت للجهاز وشغّل البرنامج تاني.")
 			return
 		default:
 			logEv("app-second-copy-silent", nil)
@@ -1406,7 +1458,7 @@ func main() {
 			if ver == "" || ver != version {
 				logEv("port-held-by-older", map[string]any{"port": prefPort, "ver": ver})
 				fatalBox(fmt.Sprintf("البورت %d ماسكاه نسخة %s من LaptopToolbox وهي شغالة دلوقتي.\n\n"+
-					"الحل: افتح «إدارة المهام»، واقفل كل LaptopToolbox.exe، ثم شغّل النسخة الجديدة مرة واحدة.",
+					"الحل: البرنامج بيطلب من النسخة الشغالة إنها تخرج بنفسها. لو ما خرجتش، اعمل ريستارت للجهاز وشغّل النسخة الجديدة.",
 					prefPort, olderLabel(ver)))
 			}
 			return
@@ -1594,6 +1646,7 @@ func newMux(port int) *http.ServeMux {
 	registerClean(mux)
 	registerRemotePanel(mux)
 	registerReopen(mux)
+	registerQuit(mux)
 	registerStartupHandlers(mux)
 	registerInstall(mux)
 	registerBackup(mux)
