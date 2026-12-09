@@ -26,7 +26,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.3.13"
+const version = "1.3.14"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -136,7 +136,7 @@ type Probe struct {
 // الأجهزة البطيئة كانت بتفشل كل القياسات مع سقف ٤٥ ثانية.
 var (
 	psCheckTimeout = 180 * time.Second
-	scanBudget     = 240 * time.Second
+	scanBudget     = 90 * time.Second
 )
 
 // checkTimeout: بعض القياسات ليها مهلة أقصر حسب تكلفتها على الأجهزة البطيئة.
@@ -217,6 +217,87 @@ func markRunning(k string, on bool) {
 	} else {
 		delete(scanRunning, k)
 	}
+}
+
+// scanParts: القياسات اللي خلصت في الفحص الجاري. أي حد يطلب الفحص وهو شغال
+// بياخد اللي خلص لحد دلوقتي، بدل ما يترفض بـ«فحص جارٍ بالفعل».
+var (
+	scanPartMu   sync.Mutex
+	scanParts    = map[string]Probe{}
+	scanPartAt   time.Time
+	scanPartTp   Temp
+	scanPartTpOK bool
+)
+
+var rawProbeKeys = []string{"disks", "physical", "battery", "batteryWear", "startup", "procs", "events", "mem"}
+
+func scanPartsReset(at time.Time) {
+	scanPartMu.Lock()
+	scanParts = map[string]Probe{}
+	scanPartAt = at
+	scanPartTp = Temp{}
+	scanPartTpOK = false
+	scanPartMu.Unlock()
+}
+
+func scanPartsPut(k string, p Probe) {
+	scanPartMu.Lock()
+	scanParts[k] = p
+	scanPartMu.Unlock()
+}
+
+func scanPartsPutTemp(t Temp) {
+	scanPartMu.Lock()
+	scanPartTp = t
+	scanPartTpOK = true
+	scanPartMu.Unlock()
+}
+
+func rawSetProbe(r *Raw, k string, p Probe) {
+	switch k {
+	case "disks":
+		r.Disks = p
+	case "physical":
+		r.Physical = p
+	case "battery":
+		r.Battery = p
+	case "batteryWear":
+		r.Wear = p
+	case "startup":
+		r.Startup = p
+	case "procs":
+		r.Procs = p
+	case "events":
+		r.Events = p
+	case "mem":
+		r.Mem = p
+	}
+}
+
+// scanPartial: يبني Raw من اللي خلص لحد دلوقتي، ويرجّع أسماء القياسات الناقصة.
+func scanPartial() (*Raw, []string) {
+	scanPartMu.Lock()
+	parts := make(map[string]Probe, len(scanParts))
+	for k, v := range scanParts {
+		parts[k] = v
+	}
+	at, tp, tpOK := scanPartAt, scanPartTp, scanPartTpOK
+	scanPartMu.Unlock()
+	r := &Raw{At: at}
+	for k, p := range parts {
+		rawSetProbe(r, k, p)
+	}
+	if tpOK {
+		r.Temp = tp
+	}
+	missing := []string{}
+	for _, k := range rawProbeKeys {
+		if _, ok := parts[k]; !ok {
+			missing = append(missing, k)
+		}
+	}
+	sort.Strings(missing)
+	return r, missing
 }
 
 // probeRun: نقطة التشغيل الفعلية — بتتبدل في الاختبارات عشان نتأكد إن الفحص
@@ -435,6 +516,7 @@ func collect() *Raw {
 	scanMu.Lock()
 	scanStart, scanTotal, scanRunning = time.Now(), len(dsts), map[string]bool{}
 	scanMu.Unlock()
+	scanPartsReset(scanStart)
 	deadline := scanStart.Add(scanBudget)
 	var wg sync.WaitGroup
 	sem := make(chan struct{}, 4) // ٤ في نفس الوقت: توازي من غير ما نخنق جهاز بطيء
@@ -453,13 +535,18 @@ func collect() *Raw {
 			}
 			markRunning(k, true)
 			*dst = probeRun(k, to)
+			scanPartsPut(k, *dst)
 			markRunning(k, false)
 		}(k, dst)
 	}
 	// tempSize بتشتغل بالتوازي مع القياسات، والاتنين لازم يخلصوا قبل أي قراءة من r.
 	var twg sync.WaitGroup
 	twg.Add(1)
-	go func() { defer twg.Done(); r.Temp = tempSizeTimeout(15 * time.Second) }()
+	go func() {
+		defer twg.Done()
+		r.Temp = tempSizeTimeout(15 * time.Second)
+		scanPartsPutTemp(r.Temp)
+	}()
 	wg.Wait()
 	twg.Wait()
 	scanMu.Lock()
@@ -1348,7 +1435,9 @@ func newMux(port int) *http.ServeMux {
 		case scanGate <- struct{}{}:
 			defer func() { <-scanGate }()
 		default:
-			js(w, map[string]any{"busy": true})
+			// الفحص شغال: بنرجّع اللي خلص منه لحد دلوقتي بدل رفض جاف.
+			praw, pmissing := scanPartial()
+			js(w, map[string]any{"busy": true, "partial": true, "missing": len(pmissing), "report": analyze(praw)})
 			return
 		}
 		logEv("scan-start", nil)

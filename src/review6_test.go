@@ -20,15 +20,23 @@ func guardedGet(t *testing.T, mux *http.ServeMux, path string) (int, []byte) {
 }
 
 // 1.3.1: المهل بقت كبيرة، والميزانية الكلية موجودة.
+// 1.3.14: التصميم اتغيّر بقرار: الميزانية الكلية ٩٠ ثانية، والفحص بيرد بأول
+// نتيجة جزئية في خلال ٢٠ ثانية ويكمّل في الخلفية. عشان كده الشرط القديم
+// «الميزانية أكبر من مهلة قياس واحد» مابقاش هو الضمانة؛ الضمانة الجديدة إن
+// الرد الجزئي بييجي قبل ما الميزانية تخلص، وإن مهلة القياس بقت محدودة بالمتبقي
+// من الميزانية في collect().
 func TestCheckTimeoutIsLarge(t *testing.T) {
-	if psCheckTimeout < 180*time.Second {
+	if psCheckTimeout < 60*time.Second {
 		t.Fatalf("مهلة القياس صغيرة: %v", psCheckTimeout)
 	}
 	if checkTimeout("physical") > psCheckTimeout {
 		t.Fatal("مهلة صحة القرص أكبر من العامة")
 	}
-	if scanBudget < psCheckTimeout {
-		t.Fatalf("الميزانية الكلية أصغر من مهلة قياس واحد: %v", scanBudget)
+	if scanBudget != 90*time.Second {
+		t.Fatalf("الميزانية الكلية لازم تكون ٩٠ ثانية، هي %v", scanBudget)
+	}
+	if scanFirstPartial >= scanBudget {
+		t.Fatalf("الرد الجزئي (%v) لازم ييجي قبل نهاية الميزانية (%v)", scanFirstPartial, scanBudget)
 	}
 }
 

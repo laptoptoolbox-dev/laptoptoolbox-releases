@@ -872,6 +872,32 @@ func runCommandBounded(c *command, d time.Duration) (map[string]any, error) {
 	}
 }
 
+// scanFirstPartial: أقصى انتظار لأول نتيجة جزئية قبل ما نرد على طول.
+// الفحص بيكمل بعده في الخلفية؛ الرد بيروح للمستخدم في أقرب وقت.
+var scanFirstPartial = 20 * time.Second
+
+// scanSum: أعداد الفحص. partial معناه إن فيه قياسات لسه ما خلصتش، وmissing عدّها.
+func scanSum(rep *Report, missing int, partial bool) map[string]any {
+	high, mid := 0, 0
+	for _, it := range rep.Items {
+		switch it.Sev {
+		case "high":
+			high++
+		case "mid":
+			mid++
+		}
+	}
+	sum := map[string]any{
+		"issues": len(rep.Items), "high": high, "mid": mid,
+		"missing": missing + len(rep.Missing),
+		"cats":    scanCatDigest(rep.Items),
+	}
+	if partial {
+		sum["partial"] = true
+	}
+	return sum
+}
+
 // runDiagText: نفس تقرير التشخيص بالظبط، نص واحد.
 func runDiagText() (string, bool) {
 	rep := runDiag()
@@ -888,25 +914,35 @@ func runCommand(c *command) (map[string]any, error) {
 	case "scan":
 		select {
 		case scanGate <- struct{}{}:
-			defer func() { <-scanGate }()
-		default:
-			return nil, errors.New("هناك فحص جارٍ بالفعل")
-		}
-		raw := collect()
-		rep := analyze(raw)
-		mu.Lock()
-		lastRep, lastRaw = rep, raw
-		mu.Unlock()
-		high, mid := 0, 0
-		for _, it := range rep.Items {
-			switch it.Sev {
-			case "high":
-				high++
-			case "mid":
-				mid++
+			// فحص جديد: بنرد بأول نتيجة جزئية في خلال scanFirstPartial، والفحص
+			// بيكمل في الخلفية ويحط lastRep/lastRaw لما يخلص.
+			done := make(chan *Report, 1)
+			go func() {
+				defer func() { <-scanGate }()
+				defer func() {
+					if r := recover(); r != nil {
+						logEv("scan-panic", map[string]any{"err": firstN(fmt.Sprint(r), 120)})
+					}
+				}()
+				raw := collect()
+				rep := analyze(raw)
+				mu.Lock()
+				lastRep, lastRaw = rep, raw
+				mu.Unlock()
+				done <- rep
+			}()
+			select {
+			case rep := <-done:
+				return scanSum(rep, 0, false), nil
+			case <-time.After(scanFirstPartial):
+				praw, missing := scanPartial()
+				return scanSum(analyze(praw), len(missing), true), nil
 			}
+		default:
+			// فحص شغال: بنرجّع اللي خلص منه لحد دلوقتي، مش رفض.
+			praw, missing := scanPartial()
+			return scanSum(analyze(praw), len(missing), true), nil
 		}
-		return map[string]any{"issues": len(rep.Items), "high": high, "mid": mid, "missing": len(rep.Missing), "cats": scanCatDigest(rep.Items)}, nil
 	case "scan-detail":
 		// قراءة بس: مفيش فحص جديد، ومفيش أي تفصيلة شخصية — أسماء من جدول ثابت ونوع فشل.
 		mu.Lock()
@@ -989,28 +1025,93 @@ func publishResult(c *command, sum map[string]any, ok bool, why string) {
 	// بصمة التفاصيل الكاملة (اللي بتفضل في السجل المحلي) — للتحقق مش للعرض
 	full, _ := json.Marshal(map[string]any{"sum": sum, "why": why, "cmd": c.Cmd})
 	h := sha256.Sum256(full)
-	out := map[string]any{
+	for _, out := range resultPages(c, sum, ok, why, hex.EncodeToString(h[:])[:16]) {
+		b, _ := json.Marshal(out)
+		sealed, serr := sealResult(resPub, b, c.ID, deviceID())
+		if serr != nil {
+			return
+		}
+		req, err := http.NewRequest("POST", ntfyBase+"/"+topic, strings.NewReader(string(sealed)))
+		if err != nil {
+			return
+		}
+		req.Header.Set("Title", "ltb")
+		resp, err := channelHTTPClient().Do(req)
+		if err == nil {
+			resp.Body.Close()
+		}
+	}
+}
+
+// resultTextBudget: أقصى حجم للنص الأصلي في رسالة نتيجة واحدة.
+// جسم الرسالة على النقل سقفه 4096 بايت (أكبر من كده بيتحول مرفق ومابيوصلش نص)،
+// والرسالة بتتشفر وبتتكتب base64 اللي بيزوّد الثلث تقريبًا، فالنص الأصلي
+// لازم يفضل تحته بمسافة أمان.
+const resultTextBudget = 2900
+
+// resultPages: أي نتيجة فيها بنود (قوائم السرعة والتنظيف ونتايج التنفيذ)
+// بتتقسم صفحات، وكل صفحة بتقول رقمها وعدد الصفحات وكام بند باقي.
+// لو مفيش بنود، صفحة واحدة زي الأول.
+func resultPages(c *command, sum map[string]any, ok bool, why, h string) []map[string]any {
+	base := map[string]any{
 		"v":       version,
 		"ts":      time.Now().UTC().Format(time.RFC3339),
 		"id":      c.ID,
 		"ok":      ok,
 		"summary": summaryText(c, sum, ok, why),
-		"h":       hex.EncodeToString(h[:])[:16],
+		"h":       h,
 	}
-	b, _ := json.Marshal(out)
-	sealed, serr := sealResult(resPub, b, c.ID, deviceID())
-	if serr != nil {
-		return
+	items, _ := sum["items"].([]map[string]any)
+	if len(items) == 0 {
+		return []map[string]any{base}
 	}
-	req, err := http.NewRequest("POST", ntfyBase+"/"+topic, strings.NewReader(string(sealed)))
+	groups := [][]map[string]any{}
+	cur := []map[string]any{}
+	for _, it := range items {
+		next := make([]map[string]any, 0, len(cur)+1)
+		next = append(next, cur...)
+		next = append(next, it)
+		if len(cur) > 0 && resultPageBytes(base, next, 1, 1, 0) > resultTextBudget {
+			groups = append(groups, cur)
+			cur = []map[string]any{it}
+			continue
+		}
+		cur = next
+	}
+	if len(cur) > 0 {
+		groups = append(groups, cur)
+	}
+	out := make([]map[string]any, 0, len(groups))
+	sent := 0
+	for i, g := range groups {
+		sent += len(g)
+		page := map[string]any{}
+		for k, v := range base {
+			page[k] = v
+		}
+		page["page"] = i + 1
+		page["pages"] = len(groups)
+		page["left"] = len(items) - sent
+		page["items"] = g
+		if len(groups) > 1 {
+			page["summary"] = fmt.Sprint(base["summary"]) + " — صفحة " + strconv.Itoa(i+1) + " من " + strconv.Itoa(len(groups)) + "، والباقي " + strconv.Itoa(len(items)-sent) + " بند"
+		}
+		out = append(out, page)
+	}
+	return out
+}
+
+func resultPageBytes(base map[string]any, items []map[string]any, page, pages, left int) int {
+	m := map[string]any{}
+	for k, v := range base {
+		m[k] = v
+	}
+	m["page"], m["pages"], m["left"], m["items"] = page, pages, left, items
+	b, err := json.Marshal(m)
 	if err != nil {
-		return
+		return 1 << 30
 	}
-	req.Header.Set("Title", "ltb")
-	resp, err := channelHTTPClient().Do(req)
-	if err == nil {
-		resp.Body.Close()
-	}
+	return len(b)
 }
 
 // summaryText: سطر واحد قصير للإنسان — مفيش مسار ولا اسم برنامج ولا تفصيلة شخصية.
@@ -1043,7 +1144,12 @@ func summaryText(c *command, sum map[string]any, ok bool, why string) string {
 	case "ping":
 		return "القناة تعمل، النسخة " + version
 	case "scan":
-		s := "فحص كامل: " + strconv.Itoa(n("issues")) + " ملاحظة، " + strconv.Itoa(n("high")) + " مهمة، " + strconv.Itoa(n("missing")) + " قياس غير مكتمل"
+		partial := sum != nil && sum["partial"] == true
+		head := "فحص كامل: "
+		if partial {
+			head = "فحص جزئي لحد الآن: "
+		}
+		s := head + strconv.Itoa(n("issues")) + " ملاحظة، " + strconv.Itoa(n("high")) + " مهمة، " + strconv.Itoa(n("missing")) + " قياس غير مكتمل"
 		if sum != nil {
 			if cats, ok := sum["cats"].(string); ok && cats != "" {
 				s += ". الفئات: " + cats
