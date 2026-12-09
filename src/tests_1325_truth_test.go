@@ -1,0 +1,99 @@
+package main
+
+// qa-1325: قاعدة الصدق في الكود مش في النص بس.
+// (أ) وعد بند swdist (٤٨ ساعة) لازم يكون هو نفس اللي الكود بينفّذه.
+// (ب) لو القياس نفسه فشل، «مش عارف» مش «تم».
+// (ج) ملفات صفر بايت بتتحسب ملفات اتمسحت.
+
+import (
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+// (أ-١) النص والكود متطابقين على ٤٨ ساعة.
+func TestSwdistMinAgeMatchesItsPromise(t *testing.T) {
+	it, ok := findItem("swdist")
+	if !ok {
+		t.Fatal("بند swdist مش موجود")
+	}
+	if it.MinAge < 48*time.Hour {
+		t.Fatalf("النص بيوعد بـ٤٨ ساعة والكود MinAge = %v — وعد مش صح", it.MinAge)
+	}
+	if !strings.Contains(it.Note, "٤٨") {
+		t.Fatalf("النص مابقاش يذكر ٤٨ ساعة: %q", it.Note)
+	}
+}
+
+// (أ-٢) الفلتر نفسه: الأقدم من ٤٨ ساعة يعدّي، والأحدث لأ.
+func TestAgeAllowsHonoursMinAge(t *testing.T) {
+	now := time.Now()
+	if ageAllows(48*time.Hour, now, now.Add(-72*time.Hour)) != true {
+		t.Fatal("ملف عمره ٧٢ ساعة لازم يعدّي مع شرط ٤٨")
+	}
+	if ageAllows(48*time.Hour, now, now.Add(-2*time.Hour)) != false {
+		t.Fatal("ملف عمره ساعتين عدّى مع شرط ٤٨ — ده وعد مش صح")
+	}
+	if ageAllows(48*time.Hour, now, now.Add(-47*time.Hour)) != false {
+		t.Fatal("ملف عمره ٤٧ ساعة عدّى مع شرط ٤٨")
+	}
+	if ageAllows(0, now, now) != true {
+		t.Fatal("شرط صفر معناه الكل مسموح")
+	}
+}
+
+// (ب) القياس الفاشل مش نجاح.
+func TestDelivoptVerdictNeverFakesSuccess(t *testing.T) {
+	if _, err := delivoptVerdict(1000, false, 0, true); err != errCannotMeasure {
+		t.Fatalf("قياس قبل فاشل لازم يكون «مقدرتش أقيس»، طلع %v", err)
+	}
+	if _, err := delivoptVerdict(1000, true, 0, false); err != errCannotMeasure {
+		t.Fatalf("قياس بعد فاشل لازم يكون «مقدرتش أقيس»، طلع %v", err)
+	}
+	if _, err := delivoptVerdict(1000, true, 1000, true); err != errNothingRemoved {
+		t.Fatalf("مفيش تغيير لازم يكون «مفيش حاجة اتشالت»، طلع %v", err)
+	}
+	if f, err := delivoptVerdict(1000, true, 400, true); err != nil || f != 600 {
+		t.Fatalf("المتوقع ٦٠٠ بايت فرق، طلع %d (%v)", f, err)
+	}
+}
+
+// (ج) ملفات صفر بايت: العدد هو الحكم، مش البايتات.
+func TestRecycleCountsZeroByteFilesAsDeleted(t *testing.T) {
+	root := t.TempDir()
+	mkRecycleTree(t, root, map[string]string{
+		"S-1-5-21-111/empty1.txt": "",
+		"S-1-5-21-222/empty2.txt": "",
+	})
+	freed, deleted, failed, fails, _, err := recycleEmptyDrives([]string{root}, func(string) error { return nil }, os.Remove)
+	if err != nil || failed != 0 {
+		t.Fatalf("فشل غير متوقع: %v %v", err, fails)
+	}
+	if deleted != 2 || freed != 0 {
+		t.Fatalf("المتوقع ملفين و٠ بايت، طلع %d و%d", deleted, freed)
+	}
+	if ok, why, _ := finishCleanVerdict(true, freed, deleted); !ok {
+		t.Fatalf("بند مسح ملفين صفر بايت اتحسب «%s» — لازم يبقى نجاح", why)
+	}
+}
+
+// (د) مفيش بند في الواجهة مش شغال: مفيش «مغلق»، وفيه زرار تطبيق حقيقي.
+func TestAccelSectionHasNoDisabledPlaceholders(t *testing.T) {
+	b, err := os.ReadFile("ui/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	js := string(b)
+	if strings.Contains(js, "مغلق في المرحلة 1") {
+		t.Fatal("لسه فيه بند مكتوب عليه «مغلق في المرحلة 1» في الواجهة")
+	}
+	if !strings.Contains(js, "/api/speed/apply") {
+		t.Fatal("زرار تطبيق بنود التسريع مش موصّل بالتنفيذ")
+	}
+	for _, a := range actionList {
+		if a["id"] == "temp.move" || a["id"] == "power.plan" {
+			t.Fatalf("البند %v مالوش تنفيذ ولسه معروض", a["id"])
+		}
+	}
+}
