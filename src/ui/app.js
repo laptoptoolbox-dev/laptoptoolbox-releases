@@ -757,3 +757,16 @@ if (bstartup) bstartup.addEventListener('click', async () => {
   } catch (e) { box.textContent = 'مش قادر أكلّم البرنامج: ' + ((e && e.message) || 'الشبكة ما ردّتش'); }
   bstartup.disabled = false;
 });
+
+// 1.3.18: النسخة المرفوعة بتقفل نفسها وبتفتح نسخة عادية تعمل التحديث.
+const bcloseupd = $('#bcloseupd');
+if (bcloseupd) bcloseupd.addEventListener('click', async () => {
+  const box = $('#elevbox'); box.hidden = false; box.textContent = 'بجهّز نسخة عادية تعمل التحديث…';
+  bcloseupd.disabled = true;
+  try {
+    const r = await fetch('/api/close-and-update', { method: 'POST' }).then((x) => x.json());
+    box.textContent = r.ok ? 'النسخة دي هتقفل، وهتفتح نسخة عادية تعمل التحديث لوحدها.' : (r.why || 'مش قادر أقفل البرنامج دلوقتي.');
+    if (r.ok) return;
+  } catch (e) { box.textContent = 'مش قادر أكلّم البرنامج: ' + ((e && e.message) || 'الشبكة ما ردّتش'); }
+  bcloseupd.disabled = false;
+});

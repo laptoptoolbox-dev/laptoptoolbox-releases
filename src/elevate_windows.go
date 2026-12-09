@@ -4,6 +4,7 @@ package main
 
 import (
 	"fmt"
+	"os/exec"
 	"syscall"
 	"unsafe"
 )
@@ -33,4 +34,12 @@ func relaunchElevated(exe string, args []string) error {
 		return fmt.Errorf("ويندوز ما فتحش النسخة المرفوعة (كود %d) — غالبًا نافذة UAC اتقفلت أو اتلغت", r)
 	}
 	return nil
+}
+
+// relaunchDeElevated: بيفتح نسخة عادية (غير مرفوعة) عبر explorer، لأن الطفل
+// المباشر لعملية مرفوعة بيورّث الصلاحية. مفيش helper مرفوع ومفيش قتل عملية.
+func relaunchDeElevated(exe string) error {
+	c := exec.Command("explorer.exe", exe)
+	hideWindow(c)
+	return c.Start()
 }
