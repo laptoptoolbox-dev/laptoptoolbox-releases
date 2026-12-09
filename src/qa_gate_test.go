@@ -1,0 +1,113 @@
+package main
+
+// QA gate tests — added by the independent QA agent. Not part of the app.
+// Purpose: close two coverage gaps found by fault injection, where the
+// protection exists in the code but no shipped test fails when it is removed.
+
+import (
+	"crypto/ed25519"
+	"encoding/base64"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+// 1) A command signed for a different program version must be refused.
+func TestQAVersionBindingRejected(t *testing.T) {
+	skipIfChannelClosed(t)
+	c := signedCmd(t, "ping", "", "", "", 0)
+	c.Ver = "1.3.10"
+	if c.Ver == version {
+		t.Fatalf("النسخة الحالية %s، الاختبار محتاج نسخة مختلفة", version)
+	}
+	c.Sig = base64.StdEncoding.EncodeToString(ed25519.Sign(useCmdKey(t), []byte(c.canonical())))
+	if err := verifyCommand(c, time.Now()); err == nil {
+		t.Fatal("أمر موقّع لنسخة برنامج تانية اتقبل")
+	}
+	// والسليم يفضل مقبول، عشان الاختبار ما يبقاش بيعدّي بأي رفض.
+	good := signedCmd(t, "ping", "", "", "", 0)
+	if err := verifyCommand(good, time.Now()); err != nil {
+		t.Fatalf("أمر سليم اترفض: %v", err)
+	}
+}
+
+// 2) The panel needs the session cookie: no cookie and a stale cookie are both
+// denied with the Arabic JSON, and the right cookie gets through.
+func TestQAPanelSessionRequired(t *testing.T) {
+	token = "qa-session-token"
+	mux := newMux(8099)
+	call := func(cookie string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest("GET", "/api/channel", nil)
+		req.RemoteAddr = "127.0.0.1:41234"
+		if cookie != "" {
+			req.AddCookie(&http.Cookie{Name: "lc", Value: cookie})
+		}
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, req)
+		return w
+	}
+	for _, cse := range []struct{ name, cookie string }{
+		{"بدون كوكي", ""},
+		{"كوكي جلسة قديمة", "old-session-token"},
+	} {
+		w := call(cse.cookie)
+		if w.Code != http.StatusForbidden {
+			t.Fatalf("%s: الرد %d بدل ٤٠٣", cse.name, w.Code)
+		}
+		body := w.Body.String()
+		if !strings.Contains(body, `"ok":false`) || !strings.Contains(body, "انتهت جلسة اللوحة") {
+			t.Fatalf("%s: الرد مش JSON عربي مفهوم: %s", cse.name, body)
+		}
+	}
+	if w := call(token); w.Code != http.StatusOK {
+		t.Fatalf("الجلسة الصحيحة اترفضت: %d", w.Code)
+	}
+}
+
+// 3) Every command that is not read-only must go through on-screen approval.
+// The user's rule: nothing changes on his machine without his click.
+func TestQAEveryNonReadOnlyCommandNeedsClick(t *testing.T) {
+	readOnly := map[string]bool{
+		"ping": true, "scan": true, "scan-detail": true, "log": true,
+		"diag": true, "detail": true, "speed-list": true, "clean-list": true,
+		// 1.3.22: قراءة بس — فحص السلة ونتيجة آخر تنفيذ، مابيغيّروش حاجة.
+		"clean-last": true, "recycle-probe": true,
+	}
+	for cmd := range allowedCmds {
+		if readOnly[cmd] {
+			continue
+		}
+		if !mutating[cmd] {
+			t.Errorf("أمر %q مسموح على القناة وبيتنفّذ فورًا من غير أي موافقة على الشاشة", cmd)
+		}
+	}
+}
+
+// 4) A signed speed-apply / clean-apply must change nothing until the user
+// approves on screen.
+func TestQANothingChangesWithoutOnScreenClick(t *testing.T) {
+	rt, _ := withResChannel(t)
+
+	st := &startupStub{rows: []startupRow{{Name: "SomePrivateApp", State: "on", Hive: "HKCU"}}}
+	st.install(t)
+	list, err := speedListPayload(time.Now())
+	if err != nil {
+		t.Fatalf("قائمة التسريع فشلت: %v", err)
+	}
+	sid := list["items"].([]map[string]any)[0]["id"].(string)
+	runSigned(t, rt, "speed-apply", sid)
+	if len(st.sets) != 0 {
+		t.Fatalf("speed-apply غيّر بند بدء تشغيل من غير أي موافقة على الشاشة (%d تغيير)", len(st.sets))
+	}
+
+	calls := 0
+	stubCleanRun(t, 100*MB, &calls)
+	stubElevated(t, true)
+	ids := cleanIDs(t)
+	runSigned(t, rt, "clean-apply", ids["ملفات مؤقتة (مجلد TEMP الخاص بك)"])
+	if calls != 0 {
+		t.Fatalf("clean-apply نفّذ حذف من غير أي موافقة على الشاشة (%d تنفيذ)", calls)
+	}
+}
