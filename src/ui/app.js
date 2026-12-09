@@ -229,7 +229,32 @@ $('#rfolder').addEventListener('click', async () => {
 });
 scan();
 
-setInterval(()=>fetch('/api/ping',{method:'POST'}).catch(()=>{}),4000);
+// 1.3.15: نبضة. أي صفحة بقت من غير سيرفر حي بتعلن نفسها مقفولة بدل ما تفضل
+// تبان زي اللوحة الشغالة (ده اللي حصل مع تاب 8099 القديم).
+let dead = false;
+async function beat() {
+  try {
+    const r = await fetch('/api/ping', { method: 'POST' });
+    if (!r.ok) throw new Error('bad');
+    if (dead) { dead = false; const b = $('#deadbanner'); if (b) b.hidden = true; }
+  } catch (e) {
+    if (!dead) { dead = true; const b = $('#deadbanner'); if (b) b.hidden = false; }
+  }
+}
+setInterval(beat, 4000);
+beat();
+
+// 1.3.15: البورت وحالة الصلاحية والنسخة، من السيرفر الحي نفسه.
+(async () => {
+  try {
+    const w = await fetch('/api/whoami').then((r) => r.json());
+    const b = $('#envbar');
+    if (!b) return;
+    b.hidden = false;
+    b.textContent = 'البورت ' + w.port + ' · النسخة ' + w.version + ' · ' +
+      (w.elevated ? 'يعمل كمسؤول' : 'مش شغال كمسؤول: بنود التنظيف اللي محتاجة صلاحية مدير هتترفض. اقفل البرنامج، وكليك يمين على LaptopToolbox.exe، واختر «تشغيل كمسؤول».');
+  } catch (e) {}
+})();
 
 const post = (u, b) => fetch(u, { method: 'POST', body: b ? JSON.stringify(b) : null }).then((r) => r.json());
 function txt(id, t) { $(id).textContent = t; }

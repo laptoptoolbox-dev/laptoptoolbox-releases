@@ -26,7 +26,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.3.14"
+const version = "1.3.15"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1085,17 +1085,15 @@ func migrateOld() {
 
 // اللوحة بتسمع على 127.0.0.1 بس. مفيش أي بورت مفتوح على الشبكة
 // غير لما المستخدم يفعّل التحكم من الموبايل.
+// bindLocal: بورت واحد ثابت، ومفيش انزياح صامت لبورت تاني. الانزياح القديم
+// (8099 → 8106 → أي بورت) هو اللي خلّى تاب قديم يبان كأنه اللوحة الحية.
+// لو البورت مشغول، بنرجّع الخطأ والمتصل هو اللي يقول السبب على الشاشة.
 func bindLocal(pref int) (net.Listener, int, error) {
-	for p := pref; p < pref+8; p++ {
-		if ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p)); err == nil {
-			return ln, p, nil
-		}
-	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", pref))
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, fmt.Errorf("البورت %d مشغول: %v", pref, err)
 	}
-	return ln, ln.Addr().(*net.TCPAddr).Port, nil
+	return ln, pref, nil
 }
 
 // هيدرز أمان على كل الصفحات
@@ -1346,12 +1344,22 @@ func main() {
 	// R5: نضّف ملفات المساعد من التشغيل اللي فات — من غير ما نلمس plan.json
 	// (النسخة الجديدة بتقراه عشان تكتب علامة النجاح) ولا helper-started.txt.
 	cleanupUpdateBinaries()
-	// نسخة تانية من البرنامج: مش بنفتح نسخة جديدة، بنطلب من الشغالة تفتح اللوحة بتوكن جديد وتخرج
+	// نسخة واحدة مفروضة من نظام التشغيل: قفل باسم واحد بيتمسك مع العملية.
+	// النسخة التانية مش بتخدم خالص — بتطلب من الشغالة تفتح تابها وتخرج.
+	gotLock := acquireSingle()
+	defer releaseSingle()
 	if !hasPortArg(os.Args) {
-		if reopenRunningInstance() {
+		switch planStartup(gotLock, reopenRunningInstance) {
+		case actServe:
+			os.Remove(instPath()) // ملف قديم من نسخة اتقفلت غلط
+		case actExitFocused:
+			return
+		default:
+			logEv("app-second-copy-silent", nil)
+			fatalBox("نسخة تانية من البرنامج شغالة بالفعل على الجهاز، لكنها مش بترد على البورت " +
+				strconv.Itoa(prefPort) + ".\n\nالحل: افتح «إدارة المهام»، واقفل أي LaptopToolbox.exe موجود، ثم شغّل البرنامج مرة واحدة.")
 			return
 		}
-		os.Remove(instPath()) // ملف قديم من نسخة اتقفلت غلط
 	}
 	for i, a := range os.Args {
 		if a == "--port" && i+1 < len(os.Args) {
@@ -1368,7 +1376,14 @@ func main() {
 	rCode = rNewCode()
 	ln, port, err := bindLocal(prefPort)
 	if err != nil {
-		os.Exit(1)
+		// البورت مشغول: يا إما نسختنا هي اللي ماسكاه (نفتح لوحتها)، يا إما برنامج تاني.
+		if reopenRunningInstance() {
+			return
+		}
+		logEv("port-busy", map[string]any{"port": prefPort})
+		fatalBox(fmt.Sprintf("البورت %d مشغول من برنامج تاني على الجهاز، فالبرنامج مش قادر يفتح لوحته.\n\n"+
+			"اقفل البرنامج اللي واخد البورت (أو أعد تشغيل الجهاز)، ثم شغّل LaptopToolbox مرة تانية.", prefPort))
+		return
 	}
 	panelPort = port
 	writeInstance(port)
@@ -1503,6 +1518,14 @@ func newMux(port int) *http.ServeMux {
 			rStop("app-quit")
 			os.Exit(0)
 		}()
+	}))
+	// من أنا: البورت الفعلي وحالة الصلاحية والنسخة — عشان الصفحة تقول بصراحة
+	// أي نسخة هي، وتاب قديم ميبقاش شبه الحي.
+	mux.HandleFunc("/api/whoami", guard(func(w http.ResponseWriter, r *http.Request) {
+		js(w, map[string]any{
+			"version": version, "port": port, "elevated": isElevated(),
+			"uptimeSec": int(time.Since(startAt).Seconds()),
+		})
 	}))
 	mux.HandleFunc("/api/ping", guard(func(w http.ResponseWriter, r *http.Request) {
 		lastPing.Store(time.Now().UnixNano())
