@@ -1,0 +1,561 @@
+'use strict';
+const $ = (s) => document.querySelector(s);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+let busy = false;
+// 1.3.1: تقدّم ظاهر أثناء الفحص — اسم القياس اللي شغال دلوقتي
+let scanPoll = null;
+function startScanPoll() {
+  const box = $('#summary');
+  scanPoll = setInterval(async () => {
+    try {
+      const p = await fetch('/api/scan/progress').then((r) => r.json());
+      const run = (p.running || []).join('، ');
+      const secs = p.elapsed ? ' — ' + p.elapsed + ' ثانية' : '';
+      box.textContent = 'جارٍ القياس الآن: ' + (run || 'جارٍ البدء…') + ' (' + (p.done || 0) + ' من ' + (p.total || 0) + ' اكتملوا' + secs + ')';
+    } catch (e) {}
+  }, 900);
+}
+function stopScanPoll() { if (scanPoll) { clearInterval(scanPoll); scanPoll = null; } }
+async function scan() {
+  if (busy) return; busy = true; $('#summary').textContent = 'جارٍ فحص الجهاز…'; startScanPoll();
+  try {
+    const res = await fetch('/api/scan',{method:'POST'}).then(r=>r.json());
+    if (res.busy) { stopScanPoll(); busy = false; $('#summary').textContent = 'هناك فحص جارٍ بالفعل، انتظر حتى ينتهي.'; return; }
+    const a = res.report;
+    const high = a.items.filter((i) => i.sev === 'high').length, mid = a.items.filter((i) => i.sev === 'mid').length;
+    // ممنوع نقول «تمام» واحنا مش قادرين نقيس حاجة: القياس الناقص بيبان في الأول
+    const miss = (a.missing || []);
+    let s;
+    if (miss.length) {
+      s = 'الفحص ناقص: لا أستطيع قياس ' + miss.map((m) => String(m).split(' (')[0]).join('، ') + '. وهذا لا يعني أن الجهاز سليم، بل يعني أن القياس نفسه فشل.';
+      if (a.items.length) s += ' ومع ذلك وجدت ' + a.items.length + ' ملاحظة، والأهم: ' + a.items[0].title + '.';
+    } else {
+      s = a.items.length === 0 ? 'الجهاز سليم: قُرئت كل القياسات ولا مشكلة واضحة فيها.' : 'وجدت ' + a.items.length + ' ملاحظة' + (high ? ' (' + high + ' مهمة)' : mid ? ' (' + mid + ' متوسطة)' : '') + '. والأهم: ' + a.items[0].title + '.';
+    }
+    // Go بيرجّع "windows" مش "win32" — المقارنة القديمة كانت بتخلّي الرسالة تظهر على ويندوز نفسه
+    if (!(res.platform === 'windows' || res.platform === 'win32')) s += ' (الفحص الكامل يعمل على ويندوز فقط.)';
+    if (res.prev) { const still = a.items.filter((i) => res.prev.titles.indexOf(i.title) !== -1).length; s += ' مقارنة بآخر فحص: ' + still + ' ملاحظة لا تزال قائمة.'; }
+    $('#summary').textContent = s;
+    const cards = $('#cards'); cards.textContent = '';
+    a.cards.forEach((c) => { const d = el('div', 'c'); d.appendChild(el('span', '', c.k)); d.appendChild(el('b', '', c.v)); if (c.sub) d.appendChild(el('span', '', c.sub)); cards.appendChild(d); });
+    const items = $('#items'); items.textContent = '';
+    if (!a.items.length) items.appendChild(el('div', 'note', 'لا يوجد شيء واضح.'));
+    a.items.forEach((i) => { const d = el('div', 'it ' + i.sev); d.appendChild(el('b', '', i.title)); d.appendChild(el('p', '', i.why)); items.appendChild(d); });
+    const pr = $('#procs'); pr.textContent = '';
+    a.procs.forEach((p) => { const d = el('div', 'p'); d.appendChild(el('span', '', p.Name)); d.appendChild(el('span', '', p.MB + ' ميجابايت')); pr.appendChild(d); });
+  } catch (e) { $('#summary').textContent = 'حدثت مشكلة في الفحص. حاول مرة أخرى.'; }
+  stopScanPoll();
+  busy = false;
+}
+async function showActs() {
+  const list = await fetch('/api/actions').then(r=>r.json()); const box = $('#acts'); box.textContent = '';
+  list.forEach((a) => { const d = el('div', 'a'); d.appendChild(el('b', '', a.title)); d.appendChild(el('p', '', 'الخطورة: ' + (a.risk === 'low' ? 'منخفضة' : a.risk) + ' · ' + (a.reversible ? 'قابل للتراجع' : 'غير قابل للتراجع') + ' · مغلق في المرحلة 1')); box.appendChild(d); });
+}
+document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', async () => {
+  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === b));
+  ['health', 'advisor', 'accel', 'clean', 'space', 'sec', 'tools', 'install', 'remote', 'log'].forEach((id) => { $('#' + id).hidden = id !== b.dataset.tab; });
+  if (b.dataset.tab === 'accel') showActs();
+  if (b.dataset.tab === 'log') {
+    try {
+      const arr = await fetch('/api/log').then((r) => r.json());
+      $('#logbox').textContent = Array.isArray(arr) ? (arr.join('\n') || '(فارغ)') : ('لم أستطع قراءة السجل: ' + ((arr && arr.why) || 'رد غير متوقع من البرنامج'));
+    } catch (e) {
+      $('#logbox').textContent = 'لم أستطع قراءة السجل: ' + (e.message || 'سبب غير معروف');
+    }
+  }
+}));
+// ---- قناة أوامر أنيس (1.3.1): حالة واضحة + قفل + موافقة على أوامر التغيير ----
+function chanLine(on, last, lastErr, stale) {
+  const box = $('#chanstate');
+  if (!box) return;
+  if (!on) { box.textContent = 'قناة أوامر أنيس: مغلقة. لا يحدث أي اتصال خارجي.'; return; }
+  let s = stale
+    ? 'قناة أوامر أنيس: مفتوحة، لكن المراقبة متوقفة الآن — البرنامج بيحاول يعيد تشغيلها تلقائيًا.'
+    : 'قناة أوامر أنيس: مفتوحة.';
+  if (last) s += ' آخر فحص ناجح: ' + new Date(last).toLocaleTimeString('ar-EG') + '.';
+  if (lastErr) s += ' آخر محاولة فشلت (' + lastErr + ')، والبرنامج يعيد المحاولة تلقائيًا دون أن يتوقف.';
+  if (stale) s += ' لو فضلت متوقفة، اقفل القناة وافتحها من الزر.';
+  box.textContent = s;
+}
+async function loadChan() {
+  try {
+    const c = await fetch('/api/channel').then((r) => r.json());
+    chanLine(c.on, c.last, c.lastErr, c.stale);
+    const b = $('#bchantoggle');
+    if (b) b.textContent = c.on ? 'أغلق قناة أنيس' : 'افتح قناة أنيس';
+    const cm = $('#chancmds');
+    if (cm) cm.textContent = (c.cmds || []).join(' · ');
+    const row = $('#chantopicrow'), tp = $('#chantopic');
+    if (row && tp) { row.hidden = !c.topic; tp.textContent = c.topic || ''; }
+    const drow = $('#chandevrow'), dv = $('#chandev');
+    if (drow && dv) { drow.hidden = !c.on || !c.dev; dv.textContent = c.dev || ''; }
+  } catch (e) {}
+}
+function renderPending(items) {
+  const box = $('#chanpend');
+  if (!box) return;
+  box.textContent = '';
+  const banner = $('#chanbanner');
+  if (banner) {
+    banner.hidden = !items.length;
+    banner.textContent = items.length ? 'هناك ' + items.length + ' أمر من أنيس بانتظار موافقتك، افتح تبويب «السجل».' : '';
+  }
+  items.forEach((it) => {
+    const d = el('div', 'it mid');
+    d.appendChild(el('b', '', 'أمر بانتظار موافقتك: ' + it.cmd));
+    d.appendChild(el('p', '', it.preview));
+    d.appendChild(el('p', '', 'البصمة التي ستُنفَّذ: ' + it.hash));
+    const pre = el('pre', '', it.content || '');
+    pre.style.maxHeight = '220px';
+    pre.style.overflow = 'auto';
+    d.appendChild(pre);
+    const row = el('div', 'row');
+    const yes = el('button', 'btn', 'موافق، نفّذ');
+    const no = el('button', 'btn ghost', 'رفض');
+    const decide = async (ok) => {
+      yes.disabled = true; no.disabled = true;
+      const box = $('#chanresult');
+      try {
+        const r = await fetch('/api/channel/decide', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ID: it.id, Hash: it.hash, Approve: ok }) }).then((x) => x.json());
+        if (box) {
+          box.hidden = false;
+          box.textContent = r && r.ok ? (ok ? 'نُفِّذ الأمر وأُرسلت النتيجة إلى أنيس.' : 'سُجِّل الرفض وأُرسل إلى أنيس.') : ('لم يُنفَّذ الأمر: ' + ((r && r.why) || 'سبب غير معروف'));
+        }
+      } catch (e) {
+        if (box) { box.hidden = false; box.textContent = 'لا أستطيع الوصول إلى البرنامج. حاول مرة أخرى.'; }
+      }
+      loadPending();
+    };
+    yes.addEventListener('click', () => decide(true));
+    no.addEventListener('click', () => decide(false));
+    row.appendChild(yes); row.appendChild(no);
+    d.appendChild(row);
+    box.appendChild(d);
+  });
+}
+async function loadPending() {
+  try { renderPending((await fetch('/api/channel/pending').then((r) => r.json())).items || []); } catch (e) {}
+}
+if ($('#chanstate')) { loadChan(); loadPending(); setInterval(loadPending, 5000); setInterval(loadChan, 30000); }
+const chanBtn = $('#bchantoggle');
+if (chanBtn) chanBtn.addEventListener('click', async () => {
+  const c = await fetch('/api/channel').then((r) => r.json());
+  chanBtn.disabled = true;
+  const box = $('#chanresult');
+  try {
+    const r = await fetch('/api/channel/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ On: !c.on }) }).then((x) => x.json());
+    if (box) {
+      box.hidden = false;
+      box.textContent = r && r.ok ? (r.on ? 'القناة اتفتحت. رمزها ظاهر تحت.' : 'القناة اتقفلت، ومفيش أي اتصال خارجي دلوقتي.') : ('لم تُفتح القناة: ' + ((r && r.why) || 'سبب غير معروف'));
+    }
+  } catch (e) {
+    if (box) { box.hidden = false; box.textContent = 'لا أستطيع الوصول إلى البرنامج.'; }
+  }
+  chanBtn.disabled = false;
+  loadChan();
+});
+const chanRegen = $('#bchanregen');
+if (chanRegen) chanRegen.addEventListener('click', async () => {
+  chanRegen.disabled = true;
+  const box = $('#chanresult');
+  try {
+    const r = await fetch('/api/channel/regentopic', { method: 'POST' }).then((x) => x.json());
+    if (box) { box.hidden = false; box.textContent = r && r.ok ? 'اتولّد رمز قناة جديد، والرمز القديم بقى ميت.' : ('لم يتغيّر الرمز: ' + ((r && r.why) || 'سبب غير معروف')); }
+  } catch (e) {}
+  chanRegen.disabled = false;
+  loadChan();
+});
+const chanDevCopy = $('#bchandevcopy');
+if (chanDevCopy) chanDevCopy.addEventListener('click', async () => {
+  const t = $('#chandev');
+  if (!t || !t.textContent) return;
+  try { await navigator.clipboard.writeText(t.textContent); chanDevCopy.textContent = 'اتنسخ'; setTimeout(() => { chanDevCopy.textContent = 'انسخ معرّف الجهاز'; }, 1500); } catch (e) {}
+});
+const chanCopy = $('#bchantopiccopy');
+if (chanCopy) chanCopy.addEventListener('click', async () => {
+  const t = $('#chantopic');
+  if (!t || !t.textContent) return;
+  try { await navigator.clipboard.writeText(t.textContent); chanCopy.textContent = 'اتنسخ'; setTimeout(() => { chanCopy.textContent = 'انسخ رمز القناة'; }, 1500); } catch (e) {}
+});
+$('#rescan').addEventListener('click', scan);
+$('#save').addEventListener('click', () => (location.href='/report.txt'));
+
+// ---------- «ابعت التقرير لأنيس» ----------
+// التقرير بيتقسّم أجزاء تحت حد واتساب، وكل جزء بيفتح في واتساب بنص جاهز.
+// مفيش رفع على أي سيرفر: الرابط بيتبني على اللاب، والرسالة بتتبعت من واتساب بإيد المستخدم.
+function copyText(t) {
+  if (navigator.clipboard) return navigator.clipboard.writeText(t);
+  return Promise.reject(new Error('المتصفح لا يسمح بالنسخ'));
+}
+$('#share').addEventListener('click', async () => {
+  const box = $('#sharebox');
+  box.hidden = false; box.textContent = 'جارٍ تجهيز التقرير…';
+  // نفتح تاب فاضي دلوقتي عشان المتصفح ميمنعش الفتح بعد الطلب
+  const win = window.open('', '_blank');
+  try {
+    const r = await fetch('/api/report/share', { method: 'POST' }).then((x) => x.json());
+    if (!r.ok) { box.textContent = r.reason || 'لم أستطع تجهيز التقرير.'; if (win) win.close(); return; }
+    box.textContent = '';
+    box.appendChild(el('b', '', 'قُسِّم التقرير ' + r.parts.length + ' جزء (' + r.chars + ' حرف)، ويُرسل إلى' + r.waPhone + '.'));
+    box.appendChild(el('div', '', 'أرسلها بالترتيب. فُتح الجزء الأول في تبويب جديد؛ وإن منعه المتصفح، اضغط «افتح في واتساب».'));
+    if (win && r.parts.length) { win.location = r.parts[0].url; }
+    r.parts.forEach((p) => {
+      const row = el('div', 'p');
+      row.appendChild(el('span', '', 'جزء ' + p.n + '/' + p.total + ' · ' + p.chars + ' حرف'));
+      const b1 = el('button', 'btn sm', 'افتح في واتساب');
+      b1.addEventListener('click', () => window.open(p.url, '_blank'));
+      const b2 = el('button', 'btn ghost sm', 'انسخ النص');
+      b2.addEventListener('click', () => copyText(p.text).then(() => { b2.textContent = 'نُسخ'; }).catch(() => { window.prompt('انسخ النص يدويًا:', p.text); }));
+      const sp = el('span', 'b'); sp.appendChild(b1); sp.appendChild(b2);
+      row.appendChild(sp);
+      box.appendChild(row);
+    });
+    box.appendChild(el('div', '', 'نسخة على القرص: ' + (r.file || '—') + (r.fileErr ? ' (هناك مشكلة: ' + r.fileErr + ')' : '')));
+  } catch (e) {
+    box.textContent = 'حدثت مشكلة: ' + e.message;
+    if (win) win.close();
+  }
+});
+$('#rfolder').addEventListener('click', async () => {
+  const box = $('#sharebox');
+  box.hidden = false;
+  try {
+    const r = await fetch('/api/report/folder', { method: 'POST' }).then((x) => x.json());
+    let copied = false;
+    try { await copyText(r.path); copied = true; } catch (e) {}
+    box.textContent = 'مجلد التقرير: ' + r.path + (copied ? ' (نُسخ المسار)' : ' (النسخ غير مسموح، انسخه يدويًا من هنا)') + (r.opened ? '' : ' · لا يفتح مستكشف الملفات، لكن الملفات موجودة في هذا المسار.');
+  } catch (e) { box.textContent = 'حدثت مشكلة: ' + e.message; }
+});
+scan();
+
+setInterval(()=>fetch('/api/ping',{method:'POST'}).catch(()=>{}),4000);
+
+const post = (u, b) => fetch(u, { method: 'POST', body: b ? JSON.stringify(b) : null }).then((r) => r.json());
+function txt(id, t) { $(id).textContent = t; }
+// تشخيص البرنامج نفسه: هو شايف إيه، وهل PowerShell شغّال
+async function diagLine() {
+  try {
+    const d = await post('/api/selfdiag');
+    let p = null;
+    try { p = typeof d.ps === 'string' ? JSON.parse(d.ps) : d.ps; } catch (e) { p = null; }
+    let o = '\n— تشخيص البرنامج —\n';
+    o += 'نظام التشغيل الذي يراه البرنامج: ' + d.goos + ' (' + d.arch + ')، إصدار البرنامج ' + d.version + '\n';
+    o += 'PowerShell: ' + (d.psOk ? 'يعمل' + (p && p.PS ? ' ' + p.PS : '') : 'لا يعمل. السبب: ' + (d.psWhy || '؟')) + '\n';
+    if (p) {
+      o += 'النظام من ويندوز: ' + (p.OS || '؟') + ' (بناء ' + (p.Build || '؟') + ')\n';
+      o += 'winget: ' + (p.Winget ? 'موجود' : 'غير موجود') + '\n';
+    }
+    return o;
+  } catch (e) { return '\n— تشخيص البرنامج —\nلا أستطيع تشغيل التشخيص نفسه.\n'; }
+}
+async function sysCheck(sel) {
+  txt(sel, 'جارٍ الفحص…');
+  try {
+    const r = await post('/api/system'); const s = r.system && (Array.isArray(r.system) ? r.system[0] : r.system);
+    if (!s) {
+      txt(sel, 'لا أستطيع قراءة معلومات النظام.\nالسبب: ' + (r.why || 'لم يُرجع بيانات من ويندوز') + '\n' + await diagLine());
+      return;
+    }
+    const pro = s.Sku === 48 || s.Sku === 49 || s.Sku === 4 || s.Sku === 27 || s.Sku === 121 || s.Sku === 161 || /Pro|Enterprise|Education/i.test(s.Caption || '');
+    const home = /Home/i.test(s.Caption || '');
+    let t = (s.Caption || '؟') + ' (بناء ' + s.Build + ')\n';
+    t += 'Windows Sandbox: ' + (s.SandboxExe ? 'مثبّت' : (pro && !home ? 'يدعمه الإصدار لكنه غير مفعّل (تفعيله يحتاج صلاحية مدير وإعادة تشغيل)' : 'غير متاح في هذا الإصدار. ولا بديل رسمي مكافئ، ويمكن استخدام جهاز افتراضي يدويًا.')) + '\n';
+    t += 'الافتراضية في البيوس: ' + (s.Virt === true ? 'مفعّل' : s.Virt === false ? 'مغلق' : 'غير معروف') + '\n';
+    t += 'winget: ' + (s.Winget ? 'موجود' : 'غير موجود') + '\n';
+    const g = r.gpu ? (Array.isArray(r.gpu) ? r.gpu : [r.gpu]) : [];
+    g.forEach((x) => { t += 'كرت الشاشة: ' + x.Name + ' (برنامج التشغيل ' + x.DriverVersion + ')\n'; });
+    txt(sel, t + await diagLine());
+  } catch (e) { txt(sel, 'حدثت مشكلة.'); }
+}
+$('#bsys').addEventListener('click', () => sysCheck('#sysbox'));
+$('#bsys2').addEventListener('click', () => sysCheck('#sysbox2'));
+
+$('#bupd').addEventListener('click', async () => {
+  txt('#updbox', 'جارٍ البحث… قد يستغرق حتى دقيقتين.');
+  try {
+    const r = await post('/api/updates'); let t = '';
+    if (!r.wuOk) t += 'تحديثات ويندوز: لا أستطيع الفحص. السبب: ' + (r.wuWhy || 'لم يُرجع بيانات') + '\n';
+    else { const w = r.wu ? (Array.isArray(r.wu) ? r.wu : [r.wu]) : []; t += 'تحديثات ويندوز الناقصة: ' + w.length + '\n'; w.slice(0, 15).forEach((x) => { t += '- ' + (x.Type === 2 ? '[برنامج تشغيل] ' : '') + x.Title + '\n'; }); }
+    t += !r.wingetOk
+      ? '\nwinget: لا أستطيع تشغيله. السبب: ' + (r.wingetWhy || 'لم يُرجع بيانات') + '\nإن لم يكن winget مثبتًا: حمّله من Microsoft Store (تطبيق «App Installer») أو استخدم تحديثات ويندوز نفسها.\n'
+      : '\nwinget:\n' + (r.winget || '').split('\n').filter((l) => l.trim() && !/^[-\\|\/ ]+$/.test(l.trim())).slice(0, 25).join('\n');
+    txt('#updbox', t + '\n\nعرض فقط. لم يُثبَّت شيء.');
+  } catch (e) { txt('#updbox', 'حدثت مشكلة.'); }
+});
+$('#bfile').addEventListener('click', async () => {
+  txt('#filebox', 'جارٍ الفحص…');
+  try {
+    const r = await post('/api/filecheck', { Path: $('#fpath').value, Hash: $('#fhash').value });
+    if (r.reason) { txt('#filebox', r.reason); return; }
+    const s = r.sig && (Array.isArray(r.sig) ? r.sig[0] : r.sig);
+    if (!s) { txt('#filebox', 'لم أستطع فحص الملف.'); return; }
+    let t = 'التوقيع الرقمي: ' + (s.Status === 'Valid' ? 'سليم' : s.Status === 'NotSigned' ? 'الملف غير موقّع' : s.Status) + (s.Signer ? ' (' + s.Signer + ')' : '') + '\nSHA-256: ' + s.Hash + '\n';
+    if (r.hashMatch === true) t += 'الهاش مطابق للمنشور.\n'; else if (r.hashMatch === false) t += 'تحذير: الهاش مختلف عن الذي كتبته. لا تثبّت الملف.\n';
+    if (r.msi) t += 'محتوى MSI (عدد فقط): ملفات ' + r.msi.File + '، ريجستري ' + r.msi.Registry + '، خدمات ' + r.msi.ServiceInstall + '، اختصارات ' + r.msi.Shortcut + '\n';
+    else t += 'تفاصيل ما سيفعله المثبّت: غير معروف (ليس MSI).\n';
+    txt('#filebox', t);
+  } catch (e) { txt('#filebox', 'حدثت مشكلة.'); }
+});
+
+const yn = (v, good) => v === null || v === undefined ? 'غير معروف' : ((v === good || v === true && good === undefined) ? 'تمام' : 'تحذير');
+$('#bsec').addEventListener('click', async () => {
+  txt('#secbox', 'جارٍ الفحص…');
+  try {
+    const r = await post('/api/sec'); const d = r.data;
+    if (!d) { txt('#secbox', 'لم أستطع قراءة إعدادات الأمان (ويندوز فقط).'); return; }
+    const L = [];
+    if (d.defender) {
+      L.push('حماية Defender الفورية: ' + (d.defender.Realtime ? 'تعمل (سليم)' : 'مغلقة (تحذير)'));
+      L.push('آخر تحديث للتعريفات: ' + d.defender.SigDate + '، آخر فحص سريع: ' + d.defender.QuickScan);
+    } else L.push('Defender: غير معروف (قد يكون هناك برنامج حماية آخر يقوم مقامه).');
+    // التهديدات النشطة حاجة، وسجل الكشوفات حاجة تانية — الخلط بينهم بيدّي أرقام متضاربة
+    L.push('تهديدات نشطة الآن: ' + (d.active === null || d.active === undefined ? ('لا أستطيع القراءة' + (d.activeErr ? ' (' + d.activeErr + ')' : '')) : d.active === 0 ? 'لا يوجد (تمام)' : d.active + ' (راجعها من «أمان Windows»)'));
+    L.push('كشوفات مسجّلة في سجل Defender: ' + (d.threats === null || d.threats === undefined ? ('لا أستطيع القراءة' + (d.threatsErr ? ' (' + d.threatsErr + ')' : '')) : d.threats + ' (هذا سجل تاريخي، ولا يعني وجود فيروس نشط الآن)'));
+    if (d.firewall) d.firewall.forEach((f) => L.push('الجدار الناري ' + f.Name + ': ' + (f.Enabled ? 'يعمل (سليم)' : 'مغلق (تحذير)'))); else L.push('الجدار الناري: غير معروف');
+    if (d.uac) L.push('UAC: ' + (d.uac.Enabled === 1 ? 'مفعّل' : 'مغلق (تحذير)') + ' (مستوى الإشعار ' + d.uac.Prompt + ')'); else L.push('UAC: غير معروف');
+    L.push('حسابك الحالي: ' + (d.isAdmin === null ? 'غير معروف' : d.isAdmin ? 'مدير (الأفضل حساب عادي للاستخدام اليومي)' : 'حساب عادي (سليم)'));
+    L.push('سطح المكتب البعيد (RDP): ' + (d.rdpDenied === 1 ? 'مغلق (سليم)' : d.rdpDenied === 0 ? 'مفتوح (تحذير إن لم تكن تحتاجه)' : 'غير معروف'));
+    L.push('التشغيل التلقائي للفلاشات: ' + (d.autorun === null ? 'غير معروف (الإعداد الافتراضي)' : d.autorun === 255 ? 'مغلق (سليم)' : 'قيمة ' + d.autorun));
+    L.push('حسابات مفعّلة دون اشتراط كلمة مرور: ' + (d.noPwd === null ? 'غير معروف' : d.noPwd.length ? d.noPwd.join('، ') + ' (وهذا لا يعني بالضرورة كلمة مرور فارغة)' : 'لا يوجد (تمام)'));
+    L.push('مجلدات مشاركة: ' + (d.shares === null ? 'غير معروف' : d.shares.length ? d.shares.join('، ') : 'لا يوجد (تمام)'));
+    txt('#secbox', L.join('\n'));
+  } catch (e) { txt('#secbox', 'حدثت مشكلة.'); }
+});
+$('#bsecadm').addEventListener('click', async () => {
+  txt('#secadm', 'يحتاج هذا الفحص تشغيل البرنامج كمسؤول. وإن لم يكن يعمل كمسؤول فستأتي النتيجة فارغة.');
+  try {
+    const r = await post('/api/secadmin');
+    if (!r.ok || !r.data) { txt('#secadm', 'أُلغي أو لم ينجح (لم يتغير شيء).'); return; }
+    const d = r.data; const L = [];
+    L.push('Secure Boot: ' + (d.secureBoot === true ? 'مفعّل (سليم)' : d.secureBoot === false ? 'مغلق (تحذير)' : 'غير معروف (قد يكون البيوس قديمًا)'));
+    L.push('BitLocker: ' + (d.bitlocker ? d.bitlocker.map((b) => b.MountPoint + ' ' + b.Status).join('، ') : 'غير معروف'));
+    L.push('SMBv1: ' + (d.smb1 === true ? 'مفعّل (تحذير)' : d.smb1 === false ? 'مغلق (سليم)' : 'غير معروف'));
+    L.push('تنبيه: لا نفعّل BitLocker من هنا. فتفعيله يتطلب حفظ مفتاح الاسترجاع أولًا، وضياعه يعني ضياع البيانات.');
+    txt('#secadm', L.join('\n'));
+  } catch (e) { txt('#secadm', 'حدثت مشكلة.'); }
+});
+$('#bsecupd').addEventListener('click', async () => {
+  txt('#secadm', 'جارٍ البحث… قد يستغرق حتى دقيقتين.');
+  try {
+    const r = await post('/api/secupd'); if (!r.ok) { txt('#secadm', 'لم أستطع الفحص.'); return; }
+    const w = r.data ? (Array.isArray(r.data) ? r.data : [r.data]) : [];
+    txt('#secadm', 'تحديثات أمنية ناقصة: ' + w.length + '\n' + w.slice(0, 15).map((x) => '- ' + x.Title).join('\n') + '\nعرض فقط. لم يُثبَّت شيء.');
+  } catch (e) { txt('#secadm', 'حدثت مشكلة.'); }
+});
+
+$('#bsp').addEventListener('click', async () => {
+  txt('#spbox', 'جارٍ قياس الأحجام… قد يستغرق دقيقة.');
+  try {
+    const r = await post('/api/space'); const G = 1024 * 1024 * 1024; const f = (b) => b >= G ? (b / G).toFixed(1) + ' جيجابايت' : Math.round(b / 1048576) + ' ميجابايت';
+    const L = [];
+    if (r.freeOk) L.push('قرص النظام: فارغ ' + f(r.free) + ' من ' + f(r.total) + (r.free < 2 * G ? '  ⚠ أقل من 2 جيجابايت: سيُرفض التثبيت والتحديث' : ''), '');
+    if (!r.consumers || !r.consumers.length) L.push('لم أجد مجلدات يمكن قياسها (ويندوز فقط).');
+    (r.consumers || []).forEach((c) => L.push('- ' + c.name + ': ' + f(c.bytes) + (c.partial ? '+ (قياس جزئي)' : '') + '\n   ' + c.note));
+    L.push('', 'لا تُقاس هنا كل العناصر المستهلكة للمساحة (مثل ملفات البرامج). ولم يُحذف شيء.');
+    txt('#spbox', L.join('\n'));
+  } catch (e) { txt('#spbox', 'حدثت مشكلة.'); }
+});
+
+const fmtG = (b) => b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' جيجابايت' : (b / 1048576).toFixed(0) + ' ميجابايت';
+let clState = null;
+function drawClean(r) {
+  clState = r;
+  $('#clfree').textContent = r.freeOk ? 'المساحة الفارغة في النظام الآن: ' + fmtG(r.free) + ' من ' + fmtG(r.total) : 'لم أستطع قراءة المساحة الفارغة.';
+  const box = $('#clitems'); box.textContent = '';
+  (r.items || []).forEach((it) => {
+    const d = el('div', 'it ' + (it.strong ? 'high' : 'mid'));
+    d.appendChild(el('b', '', it.name));
+    d.appendChild(el('p', '', 'الحجم: ' + (it.exists ? (it.known ? fmtG(it.bytes) : 'غير معروف قبل التنفيذ') : 'المجلد غير موجود على الجهاز')));
+    if (it.path) d.appendChild(el('p', '', 'الموقع: ' + it.path));
+    d.appendChild(el('p', '', it.note));
+    if (it.exists) {
+      const row = el('div', 'row');
+      const b = el('button', 'btn' + (it.strong ? '' : ' ghost'), 'احذف هذا البند (بموافقتي)' + (it.admin ? '، يحتاج تشغيل البرنامج كمسؤول' : ''));
+      const c = el('span', 'note', '');
+      b.addEventListener('click', async () => {
+        if (b.disabled) return;
+        if (!confirm('سيُحذف: ' + it.name + '\n' + (it.path ? it.path + '\n' : '') + '\nهذا إجراء نهائي، ولن تذهب الملفات إلى سلة المحذوفات.\nوسيُسجَّل ملف بأسماء ما حُذف في مجلد بيانات البرنامج.\n\nهل أنت متأكد؟')) return;
+        b.disabled = true; c.textContent = 'جارٍ التنفيذ…';
+        try {
+          const res = await post('/api/clean/run', { ID: it.id, Confirmed: true });
+          if (!res.ok && res.needAdmin) {
+            // مفيش رفع صلاحيات جوه البرنامج: بنقول للمستخدم يعمل إيه بالحرف، وبنسخ التعليمة بضغطة.
+            c.textContent = '';
+            c.appendChild(el('b', '', res.why || 'يحتاج صلاحية مدير.'));
+            c.appendChild(el('div', 'note', res.instruction || ''));
+            const cp = el('button', 'btn sm', 'انسخ التعليمات');
+            cp.addEventListener('click', () => copyText(res.instruction || '').then(() => { cp.textContent = 'نُسخت'; }).catch(() => { window.prompt('انسخ التعليمات:', res.instruction || ''); }));
+            c.appendChild(cp);
+            b.disabled = false;
+            return;
+          }
+          if (!res.ok) { c.textContent = res.reason || 'لم ينجح.'; b.disabled = false; return; }
+          const mf = res.manifest ? ' · سجل الحذف: ' + String(res.manifest).split(/[\\/]/).pop() : '';
+          c.textContent = 'تم. أُفرغ ' + fmtG(res.freed || 0) + ' (' + (res.deleted || 0) + ' ملف)' + (res.left ? ' · ' + res.left + ' عنصر تُرك (مغلق أو حديث)' : '') + ' · المساحة قبل ' + fmtG(res.freeBefore) + ' وبعد ' + fmtG(res.freeAfter) + mf;
+          txt('#clres', 'آخر بند: ' + it.name + '، أُفرغ ' + fmtG(res.freed || 0) + '. المساحة الفارغة: ' + fmtG(res.freeBefore) + ' ← ' + fmtG(res.freeAfter) + '.');
+          const again = await post('/api/clean/scan'); drawClean(again);
+          const keep = document.getElementById('clres'); if (keep) keep.textContent = 'آخر بند: ' + it.name + '، أُفرغ ' + fmtG(res.freed || 0) + '. المساحة الفارغة: ' + fmtG(res.freeBefore) + ' ← ' + fmtG(res.freeAfter) + '.';
+        } catch (e) { c.textContent = 'حدثت مشكلة.'; b.disabled = false; }
+      });
+      row.appendChild(b); row.appendChild(c); d.appendChild(row);
+    }
+    box.appendChild(d);
+  });
+}
+// نتيجة آخر تحديث: بتتعرض مرة واحدة أول ما اللوحة تفتح (السيرفر بيمسحها بعد أول قراءة).
+// R4: النص بيوصف اللي حصل فعلًا — مش «النسخة شغالة» في كل فشل.
+function updLine(r) {
+  if (r.ok) return 'آخر تحديث نجح' + (r.version ? ' (نسخة ' + r.version + ')' : '') + '.';
+  const why = r.why || 'دون سبب مسجل';
+  if (r.state === 'old_running') return 'آخر تحديث فشل: ' + why + ' عادت النسخة القديمة وهي تعمل.';
+  if (r.state === 'new_running') return 'فشل آخر تحديث ولم أستطع إرجاع النسخة القديمة: ' + why + ' أغلق البرنامج وافتحه مرة أخرى، وإن لم يفتح فأرسل إلى أنيس وهو سيرسله لك.';
+  return 'فشل آخر تحديث ولم أستطع إرجاع النسخة القديمة: ' + why + ' لا توجد نسخة تعمل الآن، افتح LaptopToolbox.exe مرة أخرى، وإن لم يفتح فأرسل إلى أنيس وهو سيرسله لك.';
+}
+async function showUpdResult() {
+  try {
+    const r = await fetch('/api/update/result').then((x) => x.json());
+    if (r.none) return false;
+    const line = updLine(r);
+    const info = document.getElementById('updinfo'); if (info) info.textContent = line;
+    const b = document.getElementById('updbanner');
+    if (b) { b.hidden = false; b.textContent = line; if (!r.ok) { b.style.color = '#ff8a80'; b.style.fontWeight = '600'; } }
+    return true;
+  } catch (e) { return false; }
+}
+setTimeout(showUpdResult, 500);
+setTimeout(showUpdResult, 2200); // R6: قراءة تانية بعد ثانية، عشان نتيجة النجاح ما تفوتش
+// كشف تلقائي أول ما الصفحة تفتح — بعد ما المستخدم يقفل البرنامج ويفتحه كمسؤول
+setTimeout(() => { post('/api/clean/scan').then(drawClean).catch(() => {}); }, 300);
+$('#bclscan').addEventListener('click', async () => {
+  txt('#clfree', 'جارٍ القياس… قد يستغرق دقيقة.');
+  try { drawClean(await post('/api/clean/scan')); } catch (e) { txt('#clfree', 'حدثت مشكلة.'); }
+});
+
+// — وضع التشخيص —
+async function loadDiagLast() {
+  try {
+    const d = await post('/api/diag/last');
+    if (d && d.summary) txt('#diagsum', 'آخر تشخيص: ' + d.summary + ' (' + d.at + ')');
+  } catch (e) { /* مفيش تشخيص سابق */ }
+}
+$('#bdiag').addEventListener('click', async () => {
+  txt('#diagbox', 'جارٍ تشغيل الفحوصات… قد يستغرق حتى دقيقتين (فحص التحديثات هو الأبطأ).');
+  $('#bdiag').disabled = true;
+  try {
+    const r = await post('/api/diag/run');
+    txt('#diagbox', r.text || r.summary || 'لم يُرجع نصًا.');
+    txt('#diagsum', 'آخر تشخيص: ' + r.summary + ' (' + r.at + ')');
+  } catch (e) { txt('#diagbox', 'لم يعمل التشخيص نفسه. حاول مرة أخرى.'); }
+  $('#bdiag').disabled = false;
+});
+$('#bdiagshare').addEventListener('click', async () => {
+  const box = $('#diagsharebox');
+  box.textContent = 'جارٍ تجهيز الرسالة…';
+  const win = window.open('', '_blank');
+  try {
+    const r = await fetch('/api/diag/share', { method: 'POST' }).then((x) => x.json());
+    if (!r.ok) { box.textContent = 'لم أستطع تجهيز الرسالة.'; if (win) win.close(); return; }
+    box.textContent = '';
+    box.appendChild(el('b', '', 'هذا ما سيُرسل حرفيًا (' + (r.text || '').length + ' حرف، ' + r.parts.length + ' جزء). اقرأه أولًا، ثم افتح واتساب بنفسك:'));
+    const pre = el('pre', 'out');
+    pre.textContent = r.text || '';
+    box.appendChild(pre);
+    const openAll = el('button', 'btn sm', 'افتح الجزء الأول في واتساب');
+    openAll.addEventListener('click', () => { if (r.parts.length) window.open(r.parts[0].url, '_blank'); });
+    box.appendChild(openAll);
+    r.parts.forEach((p) => {
+      const row = el('div', 'p');
+      row.appendChild(el('span', '', 'جزء ' + p.n + '/' + p.total + ' · ' + p.chars + ' حرف'));
+      const b1 = el('button', 'btn sm', 'افتح في واتساب');
+      b1.addEventListener('click', () => window.open(p.url, '_blank'));
+      const b2 = el('button', 'btn ghost sm', 'انسخ النص');
+      b2.addEventListener('click', () => copyText(p.text).then(() => { b2.textContent = 'نُسخ'; }).catch(() => { window.prompt('انسخ النص يدويًا:', p.text); }));
+      const sp = el('span', 'b'); sp.appendChild(b1); sp.appendChild(b2);
+      row.appendChild(sp);
+      box.appendChild(row);
+    });
+  } catch (e) { box.textContent = 'حدثت مشكلة.'; if (win) win.close(); }
+});
+
+// — تحديث البرنامج —
+let updPending = null;
+$('#bupdchk').addEventListener('click', async () => {
+  txt('#updinfo', 'جارٍ البحث عن تحديث…');
+  $('#bupdgo').hidden = true;
+  try {
+    const r = await post('/api/update/check');
+    if (!r.ok && r.upToDate) { txt('#updinfo', r.why || 'أنت على أحدث إصدار.'); return; }
+    if (!r.ok) { txt('#updinfo', 'لم أستطع التحقق من التحديث: ' + (r.why || 'السبب غير معروف')); return; }
+    updPending = r;
+    let t = 'هناك تحديث: ' + r.current + ' ← ' + r.version + '\n';
+    t += 'الحجم: ' + (r.size / 1048576).toFixed(1) + ' ميجابايت\n';
+    t += 'البصمة (SHA-256): ' + r.sha256 + '\n';
+    if (r.notes) t += 'الجديد: ' + r.notes + '\n';
+    txt('#updinfo', t);
+    $('#bupdgo').hidden = false;
+  } catch (e) { txt('#updinfo', 'لم أستطع فحص التحديث: ' + (e.message || 'سبب غير معروف')); }
+});
+// ت٢: إشعار تحديث من الفحص اللي في الخلفية (كل ٦ ساعات). إشعار بس، مفيش تنزيل.
+async function pollUpdateNotice() {
+  try {
+    const n = await fetch('/api/update/notice').then((r) => r.json());
+    if (!n || !n.ok || !n.newer) return;
+    const box = $('#updnotice');
+    box.hidden = false;
+    box.textContent = 'توجد نسخة أحدث (' + n.version + ') ظهرت بعد النسخة التي لديك (' + n.current + ')، ولا ينزّلها البرنامج تلقائيًا. اضغط «ابحث عن تحديث» لترى التفاصيل وتثبّتها بضغطة منك.';
+  } catch (e) {}
+}
+pollUpdateNotice();
+setInterval(pollUpdateNotice, 600000);
+
+$('#bupdgo').addEventListener('click', async () => {
+  if (!updPending) return;
+  const ok = window.confirm('تثبيت النسخة ' + updPending.version + '؟\nسيُنزَّل من: ' + (updPending.host || '؟') + '\nالبصمة: ' + updPending.sha256.slice(0, 24) + '…\nسيُغلق البرنامج لحظة ويفتح على النسخة الجديدة، وإن لم تفتح عاد إلى القديمة.');
+  if (!ok) return;
+  txt('#updinfo', 'جارٍ التنزيل والتحقق…');
+  try {
+    const r = await post('/api/update/apply');
+    txt('#updinfo', r.ok ? r.why : ('لم يعمل: ' + (r.why || 'السبب غير معروف')));
+  } catch (e) { txt('#updinfo', 'لم يبدأ التثبيت.'); }
+});
+loadDiagLast();
+
+// — المستشار —
+const advLevelClass = { 'خطر': 'adv-hi', 'متوسط': 'adv-md', 'منخفض': 'adv-lo', 'غير معروف': 'adv-un' };
+const badv = $('#badv');
+if (badv) badv.addEventListener('click', async () => {
+  txt('#advinfo', 'جارٍ الفحص…');
+  $('#advcards').textContent = '';
+  try {
+    const r = await post('/api/advisor/run');
+    if (!r || !r.ok) { txt('#advinfo', 'لم يعمل الفحص. حاول مرة أخرى.'); return; }
+    txt('#advinfo', 'آخر فحص: ' + r.at + ' — عدد النتائج: ' + r.count + '. ' + (r.note || ''));
+    if (!r.count) { txt('#advcards').textContent = 'لا توجد ملاحظات الآن: الأرقام المقروءة داخل الحدود المعروفة.'; return; }
+    r.findings.forEach((f) => {
+      const card = el('div', 'advcard');
+      const head = el('div', 'advhead');
+      head.appendChild(el('span', 'advlv ' + (advLevelClass[f.level] || ''), f.level));
+      head.appendChild(el('strong', '', f.title));
+      card.appendChild(head);
+      card.appendChild(el('p', 'advp', 'ما وجدته: ' + f.found));
+      card.appendChild(el('p', 'advp', 'لماذا يهم: ' + f.why));
+      card.appendChild(el('p', 'advp', 'الخطوة المقترحة: ' + f.step));
+      card.appendChild(el('p', 'advp', 'الثقة: ' + f.confidence));
+      const row = el('div', 'row');
+      if (f.tab) {
+        const b = el('button', 'btn ghost sm', 'افتح التاب المناسب');
+        b.addEventListener('click', () => { const t = document.querySelector('.tab[data-tab="' + f.tab + '"]'); if (t) t.click(); });
+        row.appendChild(b);
+      }
+      if (!f.unknown) {
+        const d = el('button', 'btn ghost sm', 'نفّذت الخطوة');
+        d.addEventListener('click', async () => {
+          try { await post('/api/advisor/done', { id: f.id }); d.textContent = 'سُجّل'; d.disabled = true; } catch (e) { d.textContent = 'لم يُسجَّل'; }
+        });
+        row.appendChild(d);
+      }
+      card.appendChild(row);
+      $('#advcards').appendChild(card);
+    });
+  } catch (e) { txt('#advinfo', 'لم أستطع الوصول إلى البرنامج.'); }
+});

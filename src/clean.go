@@ -1,0 +1,347 @@
+package main
+
+import (
+	"encoding/json"
+	"io/fs"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// ===== Cleanup: exactly five fixed targets. Nothing else can be deleted. =====
+// Item ids are the only input. Every path is built here from system variables, never from a request.
+
+type cleanItem struct {
+	ID, Name, Note string
+	Root           string // empty for special items
+	MinAge         time.Duration
+	Admin          bool
+	WholeDir       bool // remove the folder itself (Windows.old, $WINDOWS.~BT)
+	Strong         bool // extra warning text
+	Special        string
+}
+
+func sysVars() (win, drive string) {
+	win = os.Getenv("SystemRoot")
+	drive = os.Getenv("SystemDrive")
+	if drive == "" {
+		drive = "C:"
+	}
+	return
+}
+
+func cleanItems() []cleanItem {
+	win, drive := sysVars()
+	return []cleanItem{
+		{ID: "usertemp", Name: "ملفات مؤقتة (مجلد TEMP الخاص بك)", Note: "يحذف الملفات الأقدم من يومين فقط. وأي ملف مستخدم الآن أو أحدث يُترك.", Root: os.TempDir(), MinAge: 48 * time.Hour},
+		{ID: "wintemp", Name: "ملفات مؤقتة لويندوز (Windows\\Temp)", Note: "الأقدم من يومين فقط. يحتاج تشغيلًا كمسؤول.", Root: filepath.Join(win, "Temp"), MinAge: 48 * time.Hour, Admin: true},
+		{ID: "recycle", Name: "سلة المحذوفات (قرص النظام)", Note: "ستُحذف الملفات الموجودة فيها نهائيًا ولن تعود. تأكد من أنك لا تحتاج شيئًا منها.", Special: "recycle", Strong: true},
+		{ID: "swdist", Name: "كاش تحديثات ويندوز (SoftwareDistribution\\Download)", Note: "يعيد ويندوز تنزيلها إن احتاجها. والملفات المقفولة تُترك. ويطلب صلاحية مدير.", Root: filepath.Join(win, "SoftwareDistribution", "Download"), Admin: true},
+		{ID: "delivopt", Name: "ملفات Delivery Optimization", Note: "كاش مشاركة التحديثات. يُحذف بأمر ويندوز الرسمي. ويطلب صلاحية مدير.", Special: "delivopt", Admin: true},
+		{ID: "windowsold", Name: "Windows.old (نسخة ويندوز القديمة)", Note: "بعد الحذف لن تستطيع العودة إلى نسخة ويندوز القديمة. وقد يحتوي على ملفات شخصية قديمة من التثبيت السابق. ويطلب صلاحية مدير، وقد يستغرق وقتًا طويلًا.", Root: drive + `\Windows.old`, Admin: true, WholeDir: true, Strong: true},
+		{ID: "bt", Name: "$WINDOWS.~BT (ملفات تحديث/تثبيت مؤقتة)", Note: "بقايا ترقية ويندوز. إن كانت هناك ترقية جارية أو معلّقة فاتركه. ويطلب صلاحية مدير.", Root: drive + `\$WINDOWS.~BT`, Admin: true, WholeDir: true, Strong: true},
+	}
+}
+
+func findItem(id string) (cleanItem, bool) {
+	for _, c := range cleanItems() {
+		if c.ID == id {
+			return c, true
+		}
+	}
+	return cleanItem{}, false
+}
+
+// inside reports whether p is strictly inside root (no "..", no equality).
+func inside(root, p string) bool {
+	rel, err := filepath.Rel(root, p)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return false
+	}
+	return true
+}
+
+// rootAllowed: a final guard right before deleting. The root must be one of the fixed roots and must not be a user-data folder.
+func rootAllowed(root string) bool {
+	clean := filepath.Clean(root)
+	if len(clean) < 6 { // a bare drive root such as C:\
+		return false
+	}
+	home, _ := os.UserHomeDir()
+	if home != "" {
+		for _, bad := range []string{"Desktop", "Documents", "Downloads", "Pictures", "Videos", "Music", "OneDrive"} {
+			b := filepath.Join(home, bad)
+			if strings.EqualFold(clean, b) || inside(b, clean) {
+				return false
+			}
+		}
+		if strings.EqualFold(clean, home) {
+			return false
+		}
+	}
+	if strings.Contains(strings.ToLower(clean), "onedrive") {
+		return false
+	}
+	for _, c := range cleanItems() {
+		if c.Root != "" && strings.EqualFold(filepath.Clean(c.Root), clean) {
+			if c.ID == "usertemp" && !strings.EqualFold(filepath.Base(clean), "temp") {
+				return false // TEMP pointing at something unexpected
+			}
+			return true
+		}
+	}
+	return false
+}
+
+var (
+	delMu    sync.Mutex
+	delPaths []string
+)
+
+func recordDeleted(p string) {
+	delMu.Lock()
+	if len(delPaths) < 5000 {
+		delPaths = append(delPaths, p)
+	}
+	delMu.Unlock()
+}
+
+func resetDeleted() {
+	delMu.Lock()
+	delPaths = nil
+	delMu.Unlock()
+}
+
+// writeManifest: بيسجل مسارات الملفات اللي اتمسحت في ملف، للرجوع ليه لو حصل غلط
+func writeManifest(id string) (string, int) {
+	delMu.Lock()
+	paths := append([]string(nil), delPaths...)
+	delMu.Unlock()
+	m := map[string]any{"at": time.Now().Format(time.RFC3339), "item": id, "count": len(paths), "truncated": len(paths) >= 5000, "paths": paths}
+	b, _ := json.MarshalIndent(m, "", " ")
+	p := filepath.Join(dataDirPath(), "deleted-"+time.Now().Format("20060102-150405")+"-"+id+".json")
+	if err := os.WriteFile(p, b, 0o600); err != nil {
+		return "", len(paths)
+	}
+	return p, len(paths)
+}
+
+// cleanDir deletes files older than minAge inside root. Locked, newer, non-regular files and symlinks/junctions are left.
+func cleanDir(root string, minAge time.Duration, wholeDir bool) (freed int64, left int, err error) {
+	root = filepath.Clean(root)
+	if !rootAllowed(root) {
+		return 0, 0, os.ErrPermission
+	}
+	var dirs []string
+	now := time.Now()
+	filepath.WalkDir(root, func(p string, d fs.DirEntry, e error) error {
+		if e != nil {
+			left++
+			return nil
+		}
+		if p == root {
+			return nil
+		}
+		if !inside(root, p) {
+			return filepath.SkipDir
+		}
+		if d.Type()&(fs.ModeSymlink|fs.ModeIrregular|fs.ModeDevice|fs.ModeNamedPipe|fs.ModeSocket) != 0 {
+			left++
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.IsDir() {
+			dirs = append(dirs, p)
+			return nil
+		}
+		info, e2 := d.Info()
+		if e2 != nil || now.Sub(info.ModTime()) < minAge {
+			left++
+			return nil
+		}
+		if os.Remove(p) == nil {
+			freed += info.Size()
+			recordDeleted(p)
+		} else {
+			left++
+		}
+		return nil
+	})
+	sort.Slice(dirs, func(i, j int) bool { return len(dirs[i]) > len(dirs[j]) })
+	for _, d := range dirs {
+		if inside(root, d) {
+			os.Remove(d) // fails (and is left) if not empty
+		}
+	}
+	return freed, left, nil
+}
+
+func hidden(name string, args ...string) error {
+	c := exec.Command(name, args...)
+	hideWindow(c)
+	return c.Run()
+}
+
+// runItem does the real work. Called in-process (non-admin items) or in the elevated child.
+func runItem(it cleanItem) (freed int64, left int, err error) {
+	switch it.Special {
+	case "recycle":
+		_, drive := sysVars()
+		if len(drive) < 2 || drive[1] != ':' {
+			return 0, 0, os.ErrInvalid
+		}
+		l := strings.ToUpper(drive[:1])
+		if l < "A" || l > "Z" {
+			return 0, 0, os.ErrInvalid
+		}
+		before, _, _ := dirSize(drive+`\$Recycle.Bin`, 30*time.Second)
+		_, ok := runPS2("recycle", l, 120*time.Second)
+		after, _, _ := dirSize(drive+`\$Recycle.Bin`, 30*time.Second)
+		if !ok {
+			return 0, 0, os.ErrInvalid
+		}
+		if before > after {
+			freed = before - after
+		}
+		return freed, 0, nil
+	case "delivopt":
+		_, ok := runPS2("delivopt", "", 120*time.Second)
+		if !ok {
+			return 0, 0, os.ErrInvalid
+		}
+		return 0, 0, nil
+	}
+	if it.WholeDir {
+		root := filepath.Clean(it.Root)
+		if !rootAllowed(root) {
+			return 0, 0, os.ErrPermission
+		}
+		if _, e := os.Stat(root); e != nil {
+			return 0, 0, nil
+		}
+		before, _, _ := dirSize(root, 60*time.Second)
+		hidden("takeown.exe", "/F", root, "/R", "/A", "/D", "Y")
+		hidden("icacls.exe", root, "/grant", "*S-1-5-32-544:(OI)(CI)F", "/T", "/C", "/Q")
+		hidden("cmd.exe", "/C", "rd", "/s", "/q", root)
+		after, _, ex := dirSize(root, 60*time.Second)
+		if !ex {
+			after = 0
+		}
+		if before > after {
+			freed = before - after
+		}
+		if ex {
+			left = 1
+		}
+		return freed, left, nil
+	}
+	return cleanDir(it.Root, it.MinAge, false)
+}
+
+func init() {
+	ps2["recycle"] = `$l=$env:LC_PATH; if($l -notmatch '^[A-Za-z]$'){exit 1}; Clear-RecycleBin -DriveLetter $l -Force -ErrorAction Stop; 'ok'`
+	ps2["delivopt"] = `Delete-DeliveryOptimizationCache -Force -ErrorAction Stop; 'ok'`
+}
+
+var cleanMu sync.Mutex
+
+func psq(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+
+func registerClean(mux *http.ServeMux) {
+	mux.HandleFunc("/api/clean/scan", guard(func(w http.ResponseWriter, r *http.Request) {
+		logEv("clean-scan", nil)
+		type row struct {
+			ID, Name, Note string
+			Bytes          int64
+			Known, Exists  bool
+			Admin, Strong  bool
+		}
+		rows := []row{}
+		_, drive := sysVars()
+		for _, it := range cleanItems() {
+			x := row{ID: it.ID, Name: it.Name, Note: it.Note, Admin: it.Admin, Strong: it.Strong}
+			switch {
+			case it.Special == "recycle":
+				b, _, ok := dirSize(drive+`\$Recycle.Bin`, 20*time.Second)
+				x.Bytes, x.Known, x.Exists = b, ok, ok
+			case it.Special == "delivopt":
+				x.Known, x.Exists = false, true
+			default:
+				if rootAllowed(it.Root) {
+					b, _, ok := dirSize(it.Root, 20*time.Second)
+					x.Bytes, x.Known, x.Exists = b, ok, ok
+				}
+			}
+			rows = append(rows, x)
+		}
+		f, t, ok := freeBytes(drive + `\`)
+		out := []map[string]any{}
+		paths := map[string]string{}
+		for _, it := range cleanItems() {
+			if it.Root != "" {
+				paths[it.ID] = it.Root
+			} else if it.Special == "recycle" {
+				paths[it.ID] = drive + `\$Recycle.Bin`
+			} else {
+				paths[it.ID] = "(أمر ويندوز الرسمي)"
+			}
+		}
+		for _, x := range rows {
+			out = append(out, map[string]any{"id": x.ID, "name": x.Name, "note": x.Note, "bytes": x.Bytes, "known": x.Known, "exists": x.Exists, "admin": x.Admin, "strong": x.Strong, "path": paths[x.ID]})
+		}
+		js(w, map[string]any{"platform": runtime.GOOS, "items": out, "free": f, "total": t, "freeOk": ok})
+	}))
+	mux.HandleFunc("/api/clean/run", guard(func(w http.ResponseWriter, r *http.Request) {
+		var in struct {
+			ID        string
+			Confirmed bool
+		}
+		json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&in)
+		it, ok := findItem(in.ID)
+		if !ok || !in.Confirmed {
+			js(w, map[string]any{"ok": false, "reason": "مرفوض: تلزم موافقة صريحة، ويجب أن يكون البند واحدًا من البنود المحددة فقط."})
+			return
+		}
+		if it.Admin && !isElevated() {
+			// مفيش رفع صلاحيات جوه البرنامج خالص: المستخدم هو اللي بيعيد تشغيله كمسؤول.
+			js(w, map[string]any{"ok": false, "needAdmin": true, "item": it.ID,
+				"why":         "هذا البند يحتاج صلاحية مدير، والبرنامج لا يعمل كمسؤول.",
+				"instruction": "أغلق البرنامج، ثم انقر بزر الفأرة الأيمن على LaptopToolbox.exe واختر «تشغيل كمسؤول»، ثم عُد واحذف هذا البند."})
+			return
+		}
+		if runtime.GOOS != "windows" {
+			js(w, map[string]any{"ok": false, "reason": "التنظيف يعمل على ويندوز فقط."})
+			return
+		}
+		if !cleanMu.TryLock() {
+			js(w, map[string]any{"ok": false, "reason": "هناك عملية تنظيف جارية."})
+			return
+		}
+		defer cleanMu.Unlock()
+		_, drive := sysVars()
+		before, _, _ := freeBytes(drive + `\`)
+		logEv("clean-start", map[string]any{"item": it.ID, "freeBefore": before})
+		resetDeleted()
+		var freed int64
+		var left int
+		okRun := true
+		manifest := ""
+		deleted := 0
+		{
+			f, l, e := runItem(it)
+			okRun, freed, left = e == nil, f, l
+			manifest, deleted = writeManifest(it.ID)
+		}
+		after, _, _ := freeBytes(drive + `\`)
+		logEv("clean-done", map[string]any{"item": it.ID, "ok": okRun, "freed": freed, "left": left, "freeAfter": after})
+		js(w, map[string]any{"ok": okRun, "freed": freed, "left": left, "freeBefore": before, "freeAfter": after, "manifest": manifest, "deleted": deleted})
+	}))
+}
