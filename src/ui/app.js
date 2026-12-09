@@ -647,3 +647,31 @@ async function checkUpdateURL() {
   }
 }
 checkUpdateURL();
+
+// — ملف الإعدادات: لو تالف، كارت وقرار منه، ومفيش إصلاح تلقائي —
+async function checkConfigHealth() {
+  const b = $('#cfgbanner');
+  if (!b) return;
+  try {
+    const r = await fetch('/api/config/health').then((x) => x.json());
+    if (!r || !r.broken) return;
+    b.hidden = false;
+    b.textContent = r.why + ' — ' + (r.note || '');
+    const btn = el('button', 'btn sm', 'أعد بناء الإعدادات بالافتراضي');
+    btn.addEventListener('click', async () => {
+      const yes = window.confirm('هتتعمل نسخة من الملف التالف في config.json.bad، وبعدها الإعدادات ترجع للافتراضي.\nموافق؟');
+      if (!yes) return;
+      btn.disabled = true;
+      try {
+        const res = await post('/api/config/rebuild', { confirmed: true });
+        if (!res || !res.ok) { b.textContent = 'ماتعملش: ' + ((res && res.why) || 'سبب غير معروف'); btn.disabled = false; return; }
+        b.textContent = res.msg || 'اتعمل.';
+      } catch (e) { b.textContent = 'مش قادر أوصل للبرنامج: ' + e.message; btn.disabled = false; }
+    });
+    b.appendChild(btn);
+  } catch (e) {
+    b.hidden = false;
+    b.textContent = 'مش قادر أتأكد من ملف الإعدادات: ' + e.message;
+  }
+}
+checkConfigHealth();

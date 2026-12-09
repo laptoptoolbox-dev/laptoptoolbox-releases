@@ -872,14 +872,16 @@ func registerUpdate(mux *http.ServeMux) {
 			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
 			return
 		}
-		v, err := selfUpdate(time.Now())
+		v, err := opsSelfUpdate(time.Now())
 		if err != nil {
 			js(w, map[string]any{"ok": false, "why": err.Error()})
 			return
 		}
 		js(w, map[string]any{"ok": true, "version": v,
 			"why": "نُزِّل التحديث وتُحقّق من توقيعه وبصمته. سيُغلق البرنامج لحظة ويفتح على النسخة الجديدة. وإن لم تعمل الجديدة عاد إلى القديمة تلقائيًا."})
-		go func() { time.Sleep(1500 * time.Millisecond); os.Exit(0) }()
+		// نفس مسار الخروج بتاع القناة، عشان الاختبار يقدر يشوفه ويتأكد إنه مرة واحدة.
+		exit, delay := opsExit, updateExitDelay
+		go func() { time.Sleep(delay); exit() }()
 	}))
 }
 

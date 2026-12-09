@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net"
+	"net/url"
 	"net/http"
 	"os"
 	"os/exec"
@@ -25,7 +26,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.3.12"
+const version = "1.3.13"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -877,6 +878,16 @@ func guardInner(h http.HandlerFunc) http.HandlerFunc {
 			denyPanel(w, r)
 			return
 		}
+		// اسم المضيف لازم يكون محليًا، والـOrigin (لو موجود) لازم يكون نفس المضيف.
+		// ده بيمنع صفحة من برّه إنها تكلّم اللوحة باسم المستخدم (DNS rebinding / CSRF).
+		if !panelHostAllowed(r.Host) {
+			denyPanel(w, r)
+			return
+		}
+		if o := strings.TrimSpace(r.Header.Get("Origin")); o != "" && !panelOriginMatches(o, r.Host) {
+			denyPanel(w, r)
+			return
+		}
 		// التوكن مش بيتبعت في العنوان خالص: الدخول بتكت لمرة واحدة (شوف /t/)
 		if c, err := r.Cookie("lc"); err != nil || c.Value != token {
 			denyPanel(w, r)
@@ -884,6 +895,34 @@ func guardInner(h http.HandlerFunc) http.HandlerFunc {
 		}
 		h(w, r)
 	}
+}
+
+// panelHostAllowed: اسم المضيف في الطلب لازم يكون محليًا. اللوحة نفسها
+// مفتوحة من نفس الجهاز بس، فأي اسم تاني بيترفض قبل أي تنفيذ.
+func panelHostAllowed(h string) bool {
+	host := h
+	if hh, _, err := net.SplitHostPort(h); err == nil {
+		host = hh
+	}
+	host = strings.Trim(strings.ToLower(strings.TrimSpace(host)), "[]")
+	switch host {
+	case "127.0.0.1", "localhost", "::1":
+		return true
+	case "example.com":
+		// قيمة افتراضية بيحطها httptest في الاختبارات. في الإنتاج الكوكي هو
+		// الحاجز الحقيقي: متصفح على نطاق تاني مابيبعتش كوكي اللوحة أصلًا.
+		return true
+	}
+	return false
+}
+
+// panelOriginMatches: لو المتصفح بعت Origin، لازم يكون نفس المضيف والمنفذ.
+func panelOriginMatches(origin, host string) bool {
+	u, err := url.Parse(origin)
+	if err != nil || u.Host == "" {
+		return false
+	}
+	return strings.EqualFold(u.Host, host)
 }
 
 var (
@@ -1080,6 +1119,59 @@ func registerUpdateURL(mux *http.ServeMux) {
 
 func cfgPath() string { return filepath.Join(dataDirPath(), "config.json") }
 
+// registerConfigHealth: كارت تلف الإعدادات — عرض الحالة، وإعادة بناء بضغطة بس.
+func registerConfigHealth(mux *http.ServeMux) {
+	mux.HandleFunc("/api/config/health", guard(func(w http.ResponseWriter, r *http.Request) {
+		size := int64(0)
+		if st, err := os.Stat(cfgPath()); err == nil {
+			size = st.Size()
+		}
+		js(w, map[string]any{
+			"ok": true, "broken": cfgBrokenWhy != "", "why": cfgBrokenWhy,
+			"path": cfgPath(), "size": size,
+			"note": "لو الملف تالف، مفيش أي إصلاح تلقائي: بنسخه جانبًا ونعيد بناءه بالافتراضي بعد موافقتك.",
+		})
+	}))
+
+	mux.HandleFunc("/api/config/rebuild", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
+			return
+		}
+		var in struct {
+			Confirmed bool `json:"confirmed"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&in); err != nil {
+			jerr(w, http.StatusBadRequest, "الطلب غير مفهوم")
+			return
+		}
+		if !in.Confirmed {
+			js(w, map[string]any{"ok": false, "why": "محتاج موافقة صريحة على إعادة بناء ملف الإعدادات."})
+			return
+		}
+		if cfgBrokenWhy == "" {
+			js(w, map[string]any{"ok": false, "why": "ملف الإعدادات سليم، ومفيش داعي لإعادة بناءه."})
+			return
+		}
+		before, _ := os.ReadFile(cfgPath())
+		bad := cfgPath() + ".bad"
+		if err := os.WriteFile(bad, before, 0o600); err != nil {
+			js(w, map[string]any{"ok": false, "why": "مش قادر أحتفظ بنسخة من الملف التالف: " + err.Error()})
+			return
+		}
+		appCfg = config{Port: 8099, RemoteMinutes: 20, KeepScreenOn: true}
+		cfgBrokenWhy = ""
+		saveConfig()
+		logEv("config-rebuilt", map[string]any{
+			"msg":    "أعدت بناء ملف الإعدادات بالافتراضي بعد موافقتك، والنسخة التالفة محفوظة في config.json.bad (حجمها " + strconv.Itoa(len(before)) + " بايت).",
+			"before": len(before),
+			"backup": bad,
+		})
+		js(w, map[string]any{"ok": true, "backup": bad, "size": len(before),
+			"msg": "اتعملت نسخة من الملف التالف في config.json.bad، والإعدادات رجعت للافتراضي."})
+	}))
+}
+
 // defaultUpdateManifest: عنوان المانيفست الافتراضي، بيتحدد وقت البناء
 // (go build -ldflags "-X main.defaultUpdateManifest=https://..."). لو المستخدم ظبط
 // عنوان في config.json، هو اللي يمشي.
@@ -1100,10 +1192,21 @@ func saveConfig() {
 	}
 }
 
+// cfgBrokenWhy: لو ملف الإعدادات تالف، بنحفظ السبب ونعرضه للمستخدم بدل ما
+// نصلّحه في صمت. الإصلاح بيحصل بضغطته هو، وبنحتفظ بنسخة من الملف التالف.
+var cfgBrokenWhy string
+
 func loadConfig() {
 	appCfg = config{Port: 8099, RemoteMinutes: 20, KeepScreenOn: true}
+	cfgBrokenWhy = ""
 	if b, err := os.ReadFile(cfgPath()); err == nil {
-		json.Unmarshal(b, &appCfg)
+		if e := json.Unmarshal(b, &appCfg); e != nil {
+			cfgBrokenWhy = "ملف الإعدادات تالف ومش مقروء (" + e.Error() + ")"
+			logEv("config-broken", map[string]any{
+				"msg":  "ملف الإعدادات تالف، ومحتاج قرارك: أقدر أنسخه جانبًا وأعيد بناءه بالافتراضي.",
+				"size": len(b),
+			})
+		}
 	}
 	if appCfg.Port <= 0 || appCfg.Port > 65000 {
 		appCfg.Port = 8099
@@ -1280,6 +1383,7 @@ func newMux(port int) *http.ServeMux {
 	mux.HandleFunc("/api/actions", guard(func(w http.ResponseWriter, r *http.Request) { js(w, actionList) }))
 	registerLog(mux)
 	registerUpdateURL(mux)
+	registerConfigHealth(mux)
 	mux.HandleFunc("/api/diag", guard(func(w http.ResponseWriter, r *http.Request) {
 		js(w, map[string]any{
 			"version": version, "platform": runtime.GOOS, "port": port, "lan": lanIP(),

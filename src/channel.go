@@ -517,6 +517,9 @@ func channelState() (bool, string, string, bool) {
 // والواجهة لازم تقول كده، مش «مفتوحة» وهي ميتة.
 const chanStaleAfter = 60 * time.Second
 
+// chanMaxPerPoll: أقصى عدد مغلفات بتتعالج في دورة سحب واحدة.
+const chanMaxPerPoll = 50
+
 var channelWatchdogEvery = 30 * time.Second
 
 // channelStale: هل المراقبة متوقفة فعلًا؟ (الحلقة مش شغالة، أو آخر نجاح قديم)
@@ -698,11 +701,21 @@ func pollChannelOnceInner(now time.Time) error {
 	if err != nil {
 		return fmt.Errorf("لا أستطيع قراءة القناة: %v", err)
 	}
+	// حد ثابت لعدد المغلفات في الدورة الواحدة: السحب بيقرا لحد ١ ميجا، ومفيش
+	// داعي نلف على كل سطر في نفس الدورة. الباقي بيتقرا في الدورة اللي بعدها
+	// لأن الكورسور مابيتحركش غير للمغلفات اللي اتعالجت فعلًا.
+	processed := 0
+	capped := 0
 	for _, line := range strings.Split(string(body), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" {
 			continue
 		}
+		if processed >= chanMaxPerPoll {
+			capped++
+			continue
+		}
+		processed++
 		var env struct {
 			ID      string `json:"id"`
 			Event   string `json:"event"`
@@ -725,6 +738,12 @@ func pollChannelOnceInner(now time.Time) error {
 		if env.ID != "" {
 			setCursor(env.ID)
 		}
+	}
+	if capped > 0 {
+		logEv("channel-batch-capped", map[string]any{
+			"msg":    fmt.Sprintf("دورة السحب فيها %d مغلفًا فوق الحد (%d في الدورة). الباقي هيتقرا في الدورة الجاية.", capped, chanMaxPerPoll),
+			"capped": capped,
+		})
 	}
 	return nil
 }
