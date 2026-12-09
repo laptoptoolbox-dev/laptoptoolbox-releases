@@ -125,11 +125,19 @@ func rootAllowed(root string) bool {
 var (
 	delMu    sync.Mutex
 	delPaths []string
+	// delTotal: العدد الحقيقي لكل ملف اتمسح. السجل بيتقفل عند ٥٠٠٠ مسار للأمان
+	// والحجم، لكن العدد اللي بيطلع للمستخدم مايتقفلش — كان بياخد طول السجل
+	// فيقول ٥٠٠٠ وهو مسح ٢٠٠٠٠ (عيب رفضته الجودة في 1.3.26).
+	delTotal int64
 )
+
+// delLogCap: أقصى عدد مسارات بيتسجل في الملف. العدد المنفّذ مش مربوط بيه.
+const delLogCap = 5000
 
 func recordDeleted(p string) {
 	delMu.Lock()
-	if len(delPaths) < 5000 {
+	delTotal++
+	if len(delPaths) < delLogCap {
 		delPaths = append(delPaths, p)
 	}
 	delMu.Unlock()
@@ -138,21 +146,26 @@ func recordDeleted(p string) {
 func resetDeleted() {
 	delMu.Lock()
 	delPaths = nil
+	delTotal = 0
 	delMu.Unlock()
 }
 
-// writeManifest: بيسجل مسارات الملفات اللي اتمسحت في ملف، للرجوع ليه لو حصل غلط
+// writeManifest: بيسجل مسارات الملفات اللي اتمسحت في ملف (لحد delLogCap مسار)،
+// وبيرجّع العدد الحقيقي للملفات اللي اتمسحت — مش طول السجل.
 func writeManifest(id string) (string, int) {
 	delMu.Lock()
 	paths := append([]string(nil), delPaths...)
+	total := delTotal
 	delMu.Unlock()
-	m := map[string]any{"at": time.Now().Format(time.RFC3339), "item": id, "count": len(paths), "truncated": len(paths) >= 5000, "paths": paths}
+	truncated := total > int64(len(paths))
+	m := map[string]any{"at": time.Now().Format(time.RFC3339), "item": id,
+		"count": total, "logged": len(paths), "truncated": truncated, "paths": paths}
 	b, _ := json.MarshalIndent(m, "", " ")
 	p := filepath.Join(dataDirPath(), "deleted-"+time.Now().Format("20060102-150405")+"-"+id+".json")
 	if err := os.WriteFile(p, b, 0o600); err != nil {
-		return "", len(paths)
+		return "", int(total)
 	}
-	return p, len(paths)
+	return p, int(total)
 }
 
 // ageAllows: الملف قديم كفاية للمسح؟ minAge صفر يعني الكل مسموح.
