@@ -648,10 +648,8 @@ func runUpdateStage(now time.Time, current string) error {
 	// S3/R5: نضّف مجلد التحديث في كل مسارات الخروج.
 	defer cleanupUpdateDir()
 
-	// S6: ممنوع نطبّق كود بصلاحية مدير من جوه برنامج مرفوع.
-	if isElevated() {
-		return fail("البرنامج يعمل كمسؤول، والتحديث الذاتي مرفوض في هذا الوضع. أغلق البرنامج وافتحه عاديًا لإتمام التحديث.", "old_running", spawnIfOK(stageFallbackExe))
-	}
+	// 1.3.18: البرنامج شغال كمسؤول بقى وضع طبيعي، مش سبب رفض. المساعد بيتشغّل
+	// بنفس مستوى صلاحية البرنامج، فبيقدر يستبدل الملف ويقفل ويفتح.
 	b, err := os.ReadFile(planPath())
 	if err != nil {
 		return fail("لا توجد خطة تحديث صالحة: "+err.Error(), "old_running", spawnIfOK(stageFallbackExe))
@@ -885,14 +883,11 @@ func registerUpdate(mux *http.ServeMux) {
 	}))
 }
 
-
 // selfUpdate: مسار التحديث الذاتي مرة واحدة، بيستخدمه زر «تحديث» وأمر القناة.
 // بيرجّع رقم النسخة الجديدة. مفيش أي إغلاق للبرنامج جوه الدالة دي — كل مستدعي
 // بيبلّغ نتيجته الأول، وبعدين يقفل.
 func selfUpdate(now time.Time) (string, error) {
-	if isElevated() {
-		return "", errors.New("البرنامج يعمل كمسؤول، والتحديث الذاتي مرفوض في هذا الوضع. أغلق البرنامج وافتحه عاديًا لإتمام التحديث.")
-	}
+	// 1.3.18: مفيش رفض بسبب الصلاحية. لو حصل فشل، سببه الحقيقي هو اللي بيطلع.
 	if remoteBusy() || updating.Load() {
 		return "", errors.New("هناك جلسة تحكم من الهاتف جارية أو تحديث جارٍ. أغلقها أولًا ثم حدّث.")
 	}

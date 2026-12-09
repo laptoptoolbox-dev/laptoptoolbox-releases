@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -104,7 +105,35 @@ func TestPortBusyMsgShowsPid(t *testing.T) {
 	if !strings.Contains(m, "16060") || !strings.Contains(m, "8099") {
 		t.Fatalf("الرسالة مش بتقول مين ماسك البورت: %q", m)
 	}
-	if !strings.Contains(m, "إدارة المهام") {
+	if !strings.Contains(m, "ريستارت") && !strings.Contains(m, "تخرج بنفسها") {
 		t.Fatalf("الرسالة مش بتقول يعمل إيه: %q", m)
+	}
+}
+
+// 1.3.18: البرنامج شغال كمسؤول بقى وضع طبيعي — ممنوع يكون سبب رفض للتحديث.
+func TestUpdateNotRefusedWhenElevated(t *testing.T) {
+	b, err := os.ReadFile("update.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(b)
+	if strings.Contains(src, "مرفوض في هذا الوضع") {
+		t.Fatal("لسه فيه رفض تحديث بسبب إن البرنامج شغال كمسؤول")
+	}
+	if strings.Contains(src, "if isElevated() {") {
+		t.Fatal("لسه فيه فرع في مسار التحديث بيبني قراره على الصلاحية")
+	}
+}
+
+// 1.3.18: ممنوع أي رسالة تطلب من المستخدم يفتح إدارة المهام.
+func TestNoMessageSendsUserToTaskManager(t *testing.T) {
+	for _, f := range []string{"startup.go", "main.go", "clean.go", "instance.go", "update.go"} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), "إدارة المهام") {
+			t.Fatalf("%s لسه بيبعت المستخدم لإدارة المهام", f)
+		}
 	}
 }

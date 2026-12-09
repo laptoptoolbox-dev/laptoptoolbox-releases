@@ -26,7 +26,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.3.17"
+const version = "1.3.18"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1331,6 +1331,7 @@ func rotateLog() {
 }
 
 func main() {
+	watchExitRequest()
 	cfg, _ := os.UserConfigDir()
 	if cfg == "" {
 		cfg = os.TempDir()
@@ -1357,7 +1358,16 @@ func main() {
 	gotLock := acquireSingle()
 	defer releaseSingle()
 	if !hasPortArg(os.Args) {
-		switch planStartup(gotLock, reopenRunningInstance, elevBool) {
+		act := planStartup(gotLock, reopenRunningInstance, elevBool)
+		// 1.3.18: اختلاف الصلاحية مبقاش سبب خروج. بنطلب من الشغالة تخرج بنفسها
+		// (حتى لو مرفوعة) وبعدها نخدم إحنا. مفيش قتل عملية ومفيش إدارة مهام.
+		if act == actExitPrivMismatch && takeoverRunningInstance(20*time.Second) {
+			if acquireSingle() {
+				gotLock = true
+				act = actServe
+			}
+		}
+		switch act {
 		case actServe:
 			os.Remove(instPath()) // ملف قديم من نسخة اتقفلت غلط
 		case actExitFocused:
@@ -1369,7 +1379,7 @@ func main() {
 		case actExitOlderRunning:
 			logEv("older-instance-running", nil)
 			fatalBox("فيه نسخة أقدم من LaptopToolbox شغالة على الجهاز وماسكة اللوحة.\n\n" +
-				"الحل: افتح «إدارة المهام»، واقفل كل LaptopToolbox.exe، ثم شغّل البرنامج مرة واحدة.")
+				"الحل: البرنامج بيطلب من النسخة الأقدم إنها تخرج بنفسها. لو ما خرجتش، اعمل ريستارت للجهاز وشغّل البرنامج تاني.")
 			return
 		default:
 			logEv("app-second-copy-silent", nil)
@@ -1406,7 +1416,7 @@ func main() {
 			if ver == "" || ver != version {
 				logEv("port-held-by-older", map[string]any{"port": prefPort, "ver": ver})
 				fatalBox(fmt.Sprintf("البورت %d ماسكاه نسخة %s من LaptopToolbox وهي شغالة دلوقتي.\n\n"+
-					"الحل: افتح «إدارة المهام»، واقفل كل LaptopToolbox.exe، ثم شغّل النسخة الجديدة مرة واحدة.",
+					"الحل: البرنامج بيطلب من النسخة الشغالة إنها تخرج بنفسها. لو ما خرجتش، اعمل ريستارت للجهاز وشغّل النسخة الجديدة.",
 					prefPort, olderLabel(ver)))
 			}
 			return
@@ -1594,6 +1604,7 @@ func newMux(port int) *http.ServeMux {
 	registerClean(mux)
 	registerRemotePanel(mux)
 	registerReopen(mux)
+	registerQuit(mux)
 	registerStartupHandlers(mux)
 	registerInstall(mux)
 	registerBackup(mux)
