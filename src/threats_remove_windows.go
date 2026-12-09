@@ -16,14 +16,7 @@ func removeThreatFromDevice(id int64, now time.Time) map[string]any {
 		return map[string]any{"ok": false, "why": "أمر الإزالة رجع خطأ: " + err.Error(),
 			"note": "مفيش تأكيد إن التهديد اتشال. اقرا السجل تاني وشوف حالته."}
 	}
-	// النتيجة الحقيقية: نقرا السجل من جديد ونشوف التهديد لسه موجود ولا لأ.
-	rep := readThreatHistory(now)
-	for _, r := range rep.Rows {
-		if r.ThreatID == id {
-			return map[string]any{"ok": false, "stillThere": true, "row": r,
-				"why": "أمر الإزالة اتنفّذ، لكن التهديد لسه مسجّل في سجل Defender بحالة: " + r.Status + " (كود " + strconv.Itoa(r.StatusID) + ")."}
-		}
-	}
-	return map[string]any{"ok": true, "gone": true,
-		"msg": "التهديد رقم " + strconv.FormatInt(id, 10) + " مبقاش مسجّل في سجل Defender بعد الإزالة."}
+	// النتيجة الحقيقية من السجل نفسه — مش من نجاح الأمر. القرار في
+	// threatRemovalVerdict عشان يتختبر على أي نظام.
+	return threatRemovalVerdict(id, readThreatHistory(now))
 }

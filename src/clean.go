@@ -222,11 +222,13 @@ func cleanDir(root string, minAge time.Duration, wholeDir bool) (freed int64, le
 			return fs.SkipAll
 		}
 		progSetFile(filepath.Base(p))
-		if os.Remove(p) == nil {
+		if rerr := os.Remove(p); rerr == nil {
 			freed += info.Size()
 			recordDeleted(p)
+			addCleanRow(p, info.Size(), true, rowDeleted, "")
 		} else {
 			left++
+			addCleanRow(p, info.Size(), true, rowFailed, "الحذف فشل: "+rerr.Error())
 		}
 		progAdd(1)
 		return nil
@@ -662,6 +664,40 @@ func registerClean(mux *http.ServeMux) {
 		}
 		js(w, map[string]any{"none": true})
 	}))
+	// 1.3.30: قايمة الملفات — إيه اللي اتمسح وإيه اللي متمسحش، بالحجم والسبب.
+	// بتتقرا من القرص، فبتفضل موجودة بعد إغلاق البرنامج.
+	mux.HandleFunc("/api/clean/results", guard(func(w http.ResponseWriter, r *http.Request) {
+		f, ok := loadCleanRows()
+		if !ok {
+			js(w, map[string]any{"ok": false, "none": true,
+				"why": "مفيش قايمة محفوظة لسه. نفّذ بند تنظيف الأول وبعدها القايمة هتظهر هنا."})
+			return
+		}
+		js(w, map[string]any{"ok": true, "at": f.At, "item": f.Item, "itemName": f.ItemName,
+			"counts": f.Counts, "total": f.Total, "logged": f.Logged, "truncated": f.Truncated,
+			"summary": cleanRowsSummary(f), "rows": f.Rows})
+	}))
+	// زرار «احفظ القايمة»: ملف CSV على سطح المكتب يتفتح بدبل كليك.
+	mux.HandleFunc("/api/clean/save-list", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
+			return
+		}
+		f, ok := loadCleanRows()
+		if !ok || len(f.Rows) == 0 {
+			js(w, map[string]any{"ok": false, "why": "مفيش قايمة تتحفظ. نفّذ بند تنظيف الأول."})
+			return
+		}
+		p, err := saveRowsCSV(f)
+		if err != nil {
+			logEv("clean-save-list-fail", map[string]any{"why": err.Error()})
+			js(w, map[string]any{"ok": false, "why": "مقدرتش أكتب الملف: " + err.Error()})
+			return
+		}
+		logEv("clean-save-list", map[string]any{"path": p, "rows": len(f.Rows)})
+		js(w, map[string]any{"ok": true, "path": p, "rows": len(f.Rows),
+			"msg": "اتحفظت القايمة: " + p + " — تقدر تفتحها بدبل كليك."})
+	}))
 }
 
 // ===== 1.3.24: نتيجة التنفيذ الكاملة، البند المعلّق بعد الرفع، وحكم «محتاج مدير» =====
@@ -691,6 +727,11 @@ type cleanRunOut struct {
 	// دول بيقولوا للمستخدم بالظبط كام اسم اتسجل وكام اتمسح فعلًا.
 	Logged       int  `json:"logged,omitempty"`
 	LogTruncated bool `json:"logTruncated,omitempty"`
+	// 1.3.30: قايمة الملفات بحالتها وسببها.
+	RowsPath      string `json:"rowsPath,omitempty"`
+	RowsTotal     int    `json:"rowsTotal,omitempty"`
+	RowsLogged    int    `json:"rowsLogged,omitempty"`
+	RowsTruncated bool   `json:"rowsTruncated,omitempty"`
 }
 
 // needAdminFromFails: أي فشل سببه صلاحية معناه إن البند محتاج صلاحية مدير،
@@ -924,6 +965,7 @@ func runCleanItem(it cleanItem) cleanRunOut {
 	out.FreeBefore = before
 	logEv("clean-start", map[string]any{"item": it.ID, "freeBefore": before})
 	resetDeleted()
+	resetCleanRows()
 	f, l, fl, e := runItemDetail(it)
 	out.OK, out.Freed, out.Left, out.Fails = e == nil, f, l, fl
 	if e != nil {
@@ -933,6 +975,8 @@ func runCleanItem(it cleanItem) cleanRunOut {
 		out.NotExists = true
 	}
 	out.Manifest, out.Deleted, out.Logged, out.LogTruncated = writeManifest(it.ID)
+	// 1.3.30: قايمة الملفات — بتتحفظ على القرص وتفضل بعد إغلاق البرنامج.
+	out.RowsPath, out.RowsTotal, out.RowsLogged, out.RowsTruncated = saveCleanRows(it.ID, it.Name)
 	if it.Special == "recycle" {
 		if d := lastRecycleDeleted(); d > out.Deleted {
 			out.Deleted = d

@@ -121,6 +121,7 @@ document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', asy
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === b));
   ['health', 'advisor', 'autoagent', 'accel', 'clean', 'space', 'sec', 'tools', 'install', 'remote', 'log'].forEach((id) => { $('#' + id).hidden = id !== b.dataset.tab; });
   if (b.dataset.tab === 'accel') showActs();
+  if (b.dataset.tab === 'clean') cleanListLoad();
   if (b.dataset.tab === 'autoagent') aaLoad();
   if (b.dataset.tab === 'log') {
     try {
@@ -782,6 +783,8 @@ function drawClean(r) {
             if (st) st.appendChild(renderRecycleTable(res.table));
           }
           txt('#clres', 'آخر بند: ' + it.name + '، أُفرغ ' + fmtG(res.freed || 0) + '. المساحة الفارغة: ' + fmtG(res.freeBefore) + ' ← ' + fmtG(res.freeAfter) + '.');
+          // 1.3.30: القايمة بتتحدّث بعد كل تنفيذ — إيه اللي اتمسح وإيه اللي متمسحش.
+          cleanListLoad();
           const again = await post('/api/clean/scan'); drawClean(again);
           const keep = document.getElementById('clres'); if (keep) keep.textContent = 'آخر بند: ' + it.name + '، أُفرغ ' + fmtG(res.freed || 0) + '. المساحة الفارغة: ' + fmtG(res.freeBefore) + ' ← ' + fmtG(res.freeAfter) + '.';
         } catch (e) {
@@ -1236,4 +1239,94 @@ if (bcloseupd) bcloseupd.addEventListener('click', async () => {
     if (r.ok) return;
   } catch (e) { box.textContent = 'مش قادر أكلّم البرنامج: ' + ((e && e.message) || 'الشبكة ما ردّتش'); }
   bcloseupd.disabled = false;
+});
+
+// ===== 1.3.30: قايمة الملفات — إيه اللي اتمسح وإيه اللي متمسحش =====
+let CLEANLIST = null;
+let CLEANFILTER = 'all';
+
+function cleanListRow(r) {
+  const tr = el('tr');
+  const st = el('td', '', ({ deleted: 'اتمسح', failed: 'فشل', skipped: 'اتخطى' })[r.status] || 'غير معروف');
+  if (r.status === 'failed') st.style.color = '#ff8a80';
+  else if (r.status === 'skipped') st.style.color = '#f0dcb0';
+  tr.appendChild(st);
+  tr.appendChild(el('td', '', r.name || ''));
+  tr.appendChild(el('td', '', r.sizeOk ? fmtG(r.size) : 'مش متقاس'));
+  tr.appendChild(el('td', '', r.reason || '—'));
+  const td = el('td');
+  const sp = el('span', '', r.path || '');
+  sp.setAttribute('dir', 'ltr');
+  sp.style.fontSize = '11px';
+  td.appendChild(sp);
+  tr.appendChild(td);
+  return tr;
+}
+
+function cleanListRender() {
+  const box = $('#cleanlistbox');
+  const sum = $('#cleanlistsum');
+  if (!box || !sum) return;
+  box.textContent = '';
+  if (!CLEANLIST || !CLEANLIST.ok) {
+    sum.textContent = (CLEANLIST && CLEANLIST.why) || 'مفيش قايمة محفوظة لسه.';
+    box.textContent = '—';
+    $('#cleanlistfilter').hidden = true;
+    return;
+  }
+  const rows = CLEANLIST.rows || [];
+  const f = CLEANFILTER;
+  const shown = f === 'all' ? rows : rows.filter((r) => r.status === f);
+  const d = (CLEANLIST.counts || {}).deleted || 0;
+  const fl = (CLEANLIST.counts || {}).failed || 0;
+  const sk = (CLEANLIST.counts || {}).skipped || 0;
+  sum.textContent = 'اتمسح ' + d + ' · فشل ' + fl + ' · اتخطى ' + sk
+    + ' — آخر تنفيذ: ' + (CLEANLIST.itemName || CLEANLIST.item || '') + ' · ' + (CLEANLIST.at || '')
+    + (CLEANLIST.truncated ? (' · القايمة فيها أول ' + CLEANLIST.logged + ' صف من أصل ' + CLEANLIST.total) : '');
+  $('#cleanlistfilter').hidden = false;
+  if (!shown.length) { box.textContent = 'مفيش صفوف في الفلتر ده.'; return; }
+  const t = el('table', 'tbl');
+  const hr = el('tr');
+  ['الحالة', 'الاسم', 'الحجم', 'السبب', 'المسار'].forEach((h) => hr.appendChild(el('th', '', h)));
+  t.appendChild(hr);
+  const cap = 800;
+  shown.slice(0, cap).forEach((r) => t.appendChild(cleanListRow(r)));
+  box.appendChild(t);
+  if (shown.length > cap) {
+    box.appendChild(el('div', 'note', 'بيتعرض أول ' + cap + ' صف من ' + shown.length + '. احفظ القايمة عشان تشوفهم كلهم في إكسل.'));
+  }
+}
+
+async function cleanListLoad() {
+  try {
+    const r = await fetch('/api/clean/results').then((x) => x.json());
+    CLEANLIST = r || { ok: false, why: 'رد غير مفهوم من البرنامج' };
+  } catch (e) {
+    CLEANLIST = { ok: false, why: 'مش قادر أقرا القايمة: ' + (e.message || 'سبب غير معروف') };
+  }
+  cleanListRender();
+}
+
+document.querySelectorAll('#cleanlistfilter .btn').forEach((b) => b.addEventListener('click', () => {
+  CLEANFILTER = b.dataset.f || 'all';
+  document.querySelectorAll('#cleanlistfilter .btn').forEach((x) => x.classList.toggle('on', x === b));
+  cleanListRender();
+}));
+
+$('#bcleanlistsave').addEventListener('click', async () => {
+  const b = $('#bcleanlistsave');
+  if (b.disabled) return;
+  b.disabled = true;
+  const old = b.textContent;
+  b.textContent = 'بكتب الملف…';
+  try {
+    const r = await post('/api/clean/save-list', {});
+    b.textContent = old;
+    b.disabled = false;
+    txt('#cleanlistsum', r.ok ? (r.msg || 'اتحفظت.') : ('مقدرتش أحفظ: ' + (r.why || 'سبب غير معروف')));
+  } catch (e) {
+    b.textContent = old;
+    b.disabled = false;
+    txt('#cleanlistsum', 'مقدرتش أحفظ: ' + (e.message || 'سبب غير معروف'));
+  }
 });

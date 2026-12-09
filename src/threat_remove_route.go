@@ -41,7 +41,7 @@ func threatRemoveHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		info, live := readHelperInfo()
 		if !live || !helperLive(info, time.Now()) {
-			started, serr := helperStart(false, 60*time.Second)
+			started, serr := helperStart(true, 60*time.Second)
 			if serr != nil {
 				logEv("threat-remove-helper-start-fail", map[string]any{"why": serr.Error()})
 				js(w, map[string]any{"ok": false,

@@ -378,3 +378,11 @@ pre, .out {
   border: 2px solid #c0392b; border-radius: 10px; background: #2a0f0c; color: #ffd9d2;
   font-size: 15px; line-height: 1.7;
 }
+
+/* 1.3.30: قايمة الملفات */
+.tbl { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12.5px; }
+.tbl th { text-align: right; font-weight: 600; opacity: .8; padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.14); white-space: nowrap; }
+.tbl td { padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.07); vertical-align: top; }
+.tbl tr:hover td { background: rgba(255,255,255,.03); }
+#cleanlistbox { max-height: 420px; overflow: auto; }
+#cleanlistfilter .btn.on { border-color: rgba(255,255,255,.5); }

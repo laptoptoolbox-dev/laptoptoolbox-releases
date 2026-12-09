@@ -202,17 +202,24 @@ func recycleDriveEmpty(root string, official func(string) error, remove func(str
 		prep[e.Name()] = [2]string{tk, ic}
 		logEv("recycle-folder-prep", map[string]any{"sid": e.Name(), "takeown": firstN(tk, 160), "icacls": firstN(ic, 160)})
 		delN, failN := 0, 0
-		paths := []string{}
+		// 1.3.30: بنجمع الحجم مع المسار قبل الحذف — بعده مفيش ملف يتقاس،
+		// والقايمة لازم تقول حجم كل ملف مش تخمّنه.
+		paths := []fileToRemove{}
 		_ = filepath.WalkDir(sidPath, func(p string, d fs.DirEntry, werr error) error {
 			if werr != nil || d.IsDir() {
 				return nil
 			}
-			paths = append(paths, p)
+			fr := fileToRemove{path: p}
+			if info, ierr := d.Info(); ierr == nil {
+				fr.size, fr.sizeOK = info.Size(), true
+			}
+			paths = append(paths, fr)
 			return nil
 		})
 		// الأعمق الأول، عشان الفولدرات تفضل فاضية وتتشال.
-		sort.Slice(paths, func(i, j int) bool { return len(paths[i]) > len(paths[j]) })
-		for _, p := range paths {
+		sort.Slice(paths, func(i, j int) bool { return len(paths[i].path) > len(paths[j].path) })
+		for _, fr := range paths {
+			p := fr.path
 			if progCancelRequested() {
 				out.Cancelled = true
 				progMarkCancel()
@@ -223,6 +230,7 @@ func recycleDriveEmpty(root string, official func(string) error, remove func(str
 			rerr := removeWithTimeout(remove, p, 5*time.Second)
 			if errors.Is(rerr, errSkipSlow) {
 				out.Skipped = append(out.Skipped, filepath.Base(p))
+				addCleanRow(p, fr.size, fr.sizeOK, rowSkipped, "خد أكتر من ٥ ثواني، فاتخطى بدل ما يعلّق الصف كله")
 				progSkip()
 				progAdd(1)
 				continue
@@ -235,9 +243,12 @@ func recycleDriveEmpty(root string, official func(string) error, remove func(str
 					firstWhy[e.Name()] = why
 				}
 				out.Fails = append(out.Fails, recycleFileFail{Path: p, Name: filepath.Base(p), Reason: why})
+				addCleanRow(p, fr.size, fr.sizeOK, rowFailed, why)
 			} else {
 				out.Deleted++
 				delN++
+				recordDeleted(p)
+				addCleanRow(p, fr.size, fr.sizeOK, rowDeleted, "")
 			}
 			progAdd(1)
 		}
@@ -457,4 +468,12 @@ func lastRecycleSkipped() []string {
 	lastRecycleMu.Lock()
 	defer lastRecycleMu.Unlock()
 	return append([]string(nil), lastSkipped...)
+}
+
+// fileToRemove: مسار ملف مع حجمه، بيتجمع قبل الحذف عشان القايمة تقول الحجم
+// الحقيقي بدل ما تخمّنه بعد ما الملف يختفي.
+type fileToRemove struct {
+	path   string
+	size   int64
+	sizeOK bool
 }

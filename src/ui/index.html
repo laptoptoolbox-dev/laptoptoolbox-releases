@@ -59,6 +59,20 @@
   <div id="helperbox" class="note" hidden></div>
   <div id="elevnote" class="note" hidden></div>
   <div id="clres" class="note"></div>
+  <div class="card" id="cleanlistcard">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <b>قايمة الملفات — إيه اللي اتمسح وإيه اللي متمسحش</b>
+      <button id="bcleanlistsave" class="btn sm">احفظ القايمة</button>
+    </div>
+    <div id="cleanlistsum" class="note">لسه مفيش قايمة. نفّذ بند تنظيف وبعدها القايمة هتظهر هنا.</div>
+    <div class="row" id="cleanlistfilter" hidden>
+      <button class="btn sm" data-f="all">الكل</button>
+      <button class="btn sm" data-f="failed">اللي فشل</button>
+      <button class="btn sm" data-f="skipped">اللي اتخطى</button>
+      <button class="btn sm" data-f="deleted">اللي اتمسح</button>
+    </div>
+    <div id="cleanlistbox" class="note">—</div>
+  </div>
 </section>
 <section id="advisor" hidden>
   <h2>المستشار</h2>

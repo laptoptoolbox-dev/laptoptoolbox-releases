@@ -15,7 +15,7 @@ const thrOne = `{"ThreatID":2147722,"ThreatName":"Worm:MSIL/Autorun","SeverityID
 
 // الحالة الشائعة: PowerShell بيرجّع كائن واحد مش مصفوفة.
 func TestThreatHistorySingleObject(t *testing.T) {
-	rep := threatReportFrom([]byte(detOne), []byte(thrOne), time.Now())
+	rep := threatReportFrom([]byte(detOne), []byte(thrOne), nil, time.Now())
 	if !rep.OK || rep.Count != 1 {
 		t.Fatalf("تقرير غلط: %+v", rep)
 	}
@@ -44,7 +44,7 @@ func TestThreatHistorySingleObject(t *testing.T) {
 func TestThreatSourceNotLoggedIsSaidPlainly(t *testing.T) {
 	det := `[{"ThreatID":5,"ThreatStatusID":3,"CleaningActionID":2,"Resources":["file:_C:\\x\\y.dll"]}]`
 	thr := `[{"ThreatID":5,"ThreatName":"Trojan:Win32/X","SeverityID":3,"IsActive":true}]`
-	rep := threatReportFrom([]byte(det), []byte(thr), time.Now())
+	rep := threatReportFrom([]byte(det), []byte(thr), nil, time.Now())
 	if !rep.OK || rep.Count != 1 {
 		t.Fatalf("تقرير غلط: %+v", rep)
 	}
@@ -63,7 +63,7 @@ func TestThreatSourceNotLoggedIsSaidPlainly(t *testing.T) {
 func TestUnknownCodesAreNotGuessed(t *testing.T) {
 	det := `[{"ThreatID":9,"ThreatStatusID":77,"CleaningActionID":55}]`
 	thr := `[{"ThreatID":9,"ThreatName":"Something","SeverityID":9}]`
-	rep := threatReportFrom([]byte(det), []byte(thr), time.Now())
+	rep := threatReportFrom([]byte(det), []byte(thr), nil, time.Now())
 	r := rep.Rows[0]
 	if r.Status != "كود غير معروف" || r.StatusID != 77 {
 		t.Fatalf("الحالة: %q (%d)", r.Status, r.StatusID)
@@ -78,7 +78,7 @@ func TestUnknownCodesAreNotGuessed(t *testing.T) {
 
 // سجل فاضي: مفيش تهديدات — وبنقولها كده مش «آمن».
 func TestEmptyHistorySaysNoRecordNotSafe(t *testing.T) {
-	rep := threatReportFrom([]byte(""), []byte(""), time.Now())
+	rep := threatReportFrom([]byte(""), []byte(""), nil, time.Now())
 	if !rep.OK {
 		t.Fatalf("سجل فاضي مش خطأ: %+v", rep)
 	}
@@ -97,7 +97,7 @@ func TestEmptyHistorySaysNoRecordNotSafe(t *testing.T) {
 func TestKnownThreatWithoutDetectionStillShows(t *testing.T) {
 	det := `[{"ThreatID":11,"ThreatStatusID":4}]`
 	thr := `[{"ThreatID":11,"ThreatName":"PUA:Win32/Y","SeverityID":1},{"ThreatID":12,"ThreatName":"PUA:Win32/Z","SeverityID":2}]`
-	rep := threatReportFrom([]byte(det), []byte(thr), time.Now())
+	rep := threatReportFrom([]byte(det), []byte(thr), nil, time.Now())
 	if rep.Count != 2 {
 		t.Fatalf("لازم يظهر الاتنين: %d", rep.Count)
 	}
@@ -117,7 +117,7 @@ func TestKnownThreatWithoutDetectionStillShows(t *testing.T) {
 
 // مخرجات مش مفهومة = خطأ صريح، مش قائمة فاضية.
 func TestBrokenJSONIsAnError(t *testing.T) {
-	rep := threatReportFrom([]byte("not json"), []byte(""), time.Now())
+	rep := threatReportFrom([]byte("not json"), []byte(""), nil, time.Now())
 	if rep.OK {
 		t.Fatalf("لازم يفشل: %+v", rep)
 	}

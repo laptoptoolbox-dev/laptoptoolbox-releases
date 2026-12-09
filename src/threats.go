@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -240,7 +241,15 @@ func parseThreatHistory(detRaw, thrRaw []byte) ([]threatRow, error) {
 }
 
 // threatReportFrom: بيبني التقرير من مخرجات الأمرين.
-func threatReportFrom(detRaw, thrRaw []byte, now time.Time) threatReport {
+//
+// 1.3.29-fix (رفضته الجودة): مخرَج فاضي مش دليل على إن السجل فاضي. لو الأمر
+// نفسه فشل، readErr بيبقى مش nil والقراءة تتحسب فاشلة — مش نجاح ولا «مفيش
+// تهديدات». المخرج الفاضي معناه «مفيش تهديدات» بس لما الأمر يرجع بنجاح.
+func threatReportFrom(detRaw, thrRaw []byte, readErr error, now time.Time) threatReport {
+	if readErr != nil {
+		return threatReport{ReadAt: now.Format(time.RFC3339), Rows: []threatRow{}, OK: false,
+			Why: "مش قادر أقرا سجل Defender: " + readErr.Error()}
+	}
 	rows, err := parseThreatHistory(detRaw, thrRaw)
 	rep := threatReport{ReadAt: now.Format(time.RFC3339), Rows: rows, Count: len(rows)}
 	if err != nil {
@@ -258,4 +267,36 @@ func threatReportFrom(detRaw, thrRaw []byte, now time.Time) threatReport {
 		rep.Why = "سجل Defender مفيهوش أي تهديد مسجل على الجهاز."
 	}
 	return rep
+}
+
+// threatRemovalVerdict: قرار «اتشال ولا لأ» بعد أمر الإزالة، من سجل Defender
+// نفسه. الدالة دي نقية عشان تتختبر على أي نظام.
+//
+// قاعدة 1.3.29-fix: Defender بيسيب صف تاريخي بعد الإزالة — الحالة بتبقى «اتشال»
+// (كود 4) وIsActive=false. الصف التاريخي مش فشل. والفشل الحقيقي هو صف لسه نشط.
+// ولو القراءة نفسها فشلت، القرار «مش معروف» مش «اتشال».
+func threatRemovalVerdict(id int64, rep threatReport) map[string]any {
+	if !rep.OK {
+		why := rep.Why
+		if why == "" {
+			why = "القراءة رجعت فاضية"
+		}
+		return map[string]any{"ok": false, "unknown": true, "threatId": id,
+			"why": "أمر الإزالة اتنفّذ، لكن مقدرتش أقرا سجل Defender بعده، فمش معروف إذا التهديد اتشال (" + why + "). اقرا السجل تاني."}
+	}
+	for _, r := range rep.Rows {
+		if r.ThreatID != id {
+			continue
+		}
+		// صف تاريخي: اتشال أو اتنضّف أو مش نشط = الإزالة نجحت.
+		if !r.Active || r.StatusID == 4 || r.StatusID == 2 {
+			return map[string]any{"ok": true, "gone": true, "threatId": id,
+				"status": r.Status, "statusId": r.StatusID, "active": r.Active,
+				"msg": "التهديد رقم " + strconv.FormatInt(id, 10) + " اتشال. سجل Defender لسه فيه صف تاريخي بحالة «" + r.Status + "» ومش نشط."}
+		}
+		return map[string]any{"ok": false, "stillThere": true, "threatId": id, "row": r,
+			"why": "أمر الإزالة اتنفّذ، لكن التهديد لسه نشط في سجل Defender بحالة: " + r.Status + " (كود " + strconv.Itoa(r.StatusID) + ")."}
+	}
+	return map[string]any{"ok": true, "gone": true, "threatId": id,
+		"msg": "التهديد رقم " + strconv.FormatInt(id, 10) + " مبقاش مسجّل في سجل Defender بعد الإزالة."}
 }

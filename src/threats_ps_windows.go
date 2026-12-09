@@ -15,12 +15,12 @@ const mpThreatsCmd = `Get-MpThreat | Select-Object ThreatID,ThreatName,SeverityI
 func readThreatHistory(now time.Time) threatReport {
 	det, detErr := hiddenOut("powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", mpDetectionsCmd)
 	thr, thrErr := hiddenOut("powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", mpThreatsCmd)
-	rep := threatReportFrom([]byte(det), []byte(thr), now)
-	if !rep.OK && detErr != nil {
-		rep.Why = "مش قادر أقرا سجل Defender: " + detErr.Error()
+	// أي فشل في الأمرين = قراءة فاشلة، مش سجل فاضي.
+	var rerr error
+	if detErr != nil {
+		rerr = detErr
+	} else if thrErr != nil {
+		rerr = thrErr
 	}
-	if rep.OK && thrErr != nil && len(rep.Rows) == 0 {
-		rep.Why = "مش قادر أقرا أسماء التهديدات من Defender: " + thrErr.Error()
-	}
-	return rep
+	return threatReportFrom([]byte(det), []byte(thr), rerr, now)
 }
