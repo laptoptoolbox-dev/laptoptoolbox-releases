@@ -1,0 +1,12 @@
+# ملفات مبنية ومخرجات تشغيل — مش جزء من الكود
+LaptopToolbox.exe
+*.exe
+*.old
+*.part
+app.log
+channel-seen.json
+channel-cursor.txt
+device-id.txt
+config.json
+scripts/
+laptopbox
