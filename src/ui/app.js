@@ -183,7 +183,6 @@ async function showRepairs() {
     if (it.err) state = 'مش قادر أقرا حالته: ' + it.err;
     else if (it.applied) state = 'الحالة: مطبّق على الجهاز دلوقتي.';
     d.appendChild(el('p', 'note', state));
-    if (it.metric_note) d.appendChild(el('p', 'note', it.metric_note));
     if (it.test_why) d.appendChild(el('p', 'note', 'آخر تجربة ما نجحتش: ' + it.test_why));
     if (it.test_left) d.appendChild(el('p', 'note', 'القيمة اللي سابتها التجربة: ' + it.test_left));
     const row = el('div', 'row');

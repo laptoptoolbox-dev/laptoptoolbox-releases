@@ -38,6 +38,16 @@ func TestWindowsRegistryTrials(t *testing.T) {
 		}
 		t.Logf("=== البند: %s (%s)", def.Title, id)
 
+		// مؤثرات الواجهة: الرانر بييجي أصلاً على قناع «أفضل أداء»، فلو سبناه
+		// زي ما هو التجربة مش هتثبت إن القناع بيتغيّر. بنحط قناع «خلي ويندوز
+		// يختار» الأول، عشان التجربة تثبت التغيير والرجوع فعلًا.
+		if id == "fx" {
+			if err := regRun("add", `HKCU\Control Panel\Desktop`, "/v", "UserPreferencesMask",
+				"/t", "REG_BINARY", "/d", "9e3e078012000000", "/f"); err != nil {
+				t.Fatalf("مش قادر أزرع قناع ابتدائي: %v", err)
+			}
+		}
+
 		before, err := repairStateReal(id)
 		if err != nil {
 			t.Fatalf("%s: قراءة الحالة قبل: %v", id, err)
@@ -67,6 +77,9 @@ func TestWindowsRegistryTrials(t *testing.T) {
 		}
 		if normalizeMask(final.Mask) != normalizeMask(before.Mask) {
 			t.Fatalf("%s: قناع المؤثرات مارجعش: قبل %q وبعد %q", id, before.Mask, final.Mask)
+		}
+		if id == "fx" && normalizeMask(after.Mask) == normalizeMask(before.Mask) {
+			t.Fatalf("fx: قناع المؤثرات ما اتغيّرش بالكتابة (قبل %q وبعد %q)", before.Mask, after.Mask)
 		}
 	}
 

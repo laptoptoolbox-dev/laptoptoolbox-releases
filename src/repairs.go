@@ -10,8 +10,8 @@ package main
 //  4. الحالة القديمة بتتسجّل بالظبط، والتراجع بيرجّعها؛ ولو القيمة ما كانتش
 //     موجودة أصلًا، التراجع بيمسحها. وبعد التراجع بنقرا تاني ونتأكد.
 //
-// اللي مش مقيس هنا وهنقوله صريح: أثر البند على السرعة على جهاز حقيقي. كل بند
-// ليه metric_note بيقول الحقيقة دي بدل رقم متخيّل.
+// اللي مش مقيس هنا وهنقوله صريح: أثر البند على السرعة على جهاز حقيقي. السطر
+// ده مكتوب مرة واحدة تحت عنوان القسم، مش متكرر على كل كارت.
 
 import (
 	"encoding/json"
@@ -30,8 +30,6 @@ type repairDef struct {
 	Title        string `json:"title"`
 	What         string `json:"what"`
 	Risk         string `json:"risk"`
-	Metric       string `json:"metric"`
-	MetricNote   string `json:"metric_note"`
 	NeedsRestart bool   `json:"needs_restart"`
 }
 
@@ -39,23 +37,17 @@ type repairDef struct {
 // فاللي مش متأكد منه مابيدخلش الشاشة من الأساس.
 var repairCatalog = []repairDef{
 	{
-		ID:     "bgapps",
-		Title:  "إيقاف تطبيقات الخلفية",
-		What:   "قيمة واحدة في حسابك: GlobalUserDisabled = 1 تحت HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications. مفيش أي تطبيق بيتمسح، ومفيش ملف بيتغيّر.",
-		Risk:   "تطبيقات ويندوز الحديثة بتقف عن العمل في الخلفية، فالإشعارات والمزامنة بتتأخر لحد ما تفتح التطبيق بنفسك.",
-		Metric: "الرام الفاضي",
-		MetricNote: "أثر الإيقاف مش بيبان قبل ما التطبيقات تقف فعلًا، فالقياس قبل/بعد محتاج إعادة تشغيل الجهاز. " +
-			"وعشان كده مفيش رقم معروض هنا دلوقتي: الفرق اللي هيتقاس على جهاز حقيقي هو أول رقم حقيقي.",
+		ID:           "bgapps",
+		Title:        "إيقاف تطبيقات الخلفية",
+		What:         "قيمة واحدة في حسابك: GlobalUserDisabled = 1 تحت HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications. مفيش أي تطبيق بيتمسح، ومفيش ملف بيتغيّر.",
+		Risk:         "تطبيقات ويندوز الحديثة بتقف عن العمل في الخلفية، فالإشعارات والمزامنة بتتأخر لحد ما تفتح التطبيق بنفسك.",
 		NeedsRestart: true,
 	},
 	{
-		ID:     "fx",
-		Title:  "تقليل مؤثرات الواجهة",
-		What:   "قيمتين في حسابك: VisualFXSetting = 2 وUserPreferencesMask على مجموعة «أفضل أداء» تحت HKCU. مفيش ملف نظام بيتغيّر.",
-		Risk:   "شكل ويندوز يبقى أبسط: الحركات والتظليل والشفافية بتختفي. الإحساس بالجهاز بيبقى أسرع في التعامل حتى لو الأرقام ما اتغيرتش.",
-		Metric: "",
-		MetricNote: "مفيش مقياس أمين للسرعة بيتبدّل بالبند ده على محرك القياس الحالي، فمش هنعرض رقم. " +
-			"اللي بيتأكد فعلًا: إن القيمتين اتغيّروا، وإن التراجع رجّعهم زي ما كانوا.",
+		ID:           "fx",
+		Title:        "تقليل مؤثرات الواجهة",
+		What:         "قيمتين في حسابك: VisualFXSetting = 2 وUserPreferencesMask على مجموعة «أفضل أداء» تحت HKCU. مفيش ملف نظام بيتغيّر.",
+		Risk:         "شكل ويندوز يبقى أبسط: الحركات والتظليل والشفافية بتختفي. الإحساس بالجهاز بيبقى أسرع في التعامل حتى لو الأرقام ما اتغيرتش.",
 		NeedsRestart: true,
 	},
 }
@@ -222,8 +214,8 @@ func repairRestoreReal(id, prior string) error {
 func repairItemJSON(r repairDef, st repairState, errText string) map[string]any {
 	return map[string]any{
 		"id": r.ID, "title": r.Title, "what": r.What, "risk": r.Risk,
-		"metric": r.Metric, "metric_note": r.MetricNote, "needs_restart": r.NeedsRestart,
-		"applied": st.Applied, "now": st.Now, "err": errText,
+		"needs_restart": r.NeedsRestart,
+		"applied":       st.Applied, "now": st.Now, "err": errText,
 	}
 }
 
