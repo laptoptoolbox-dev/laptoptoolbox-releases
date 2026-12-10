@@ -1,0 +1,82 @@
+package main
+
+import (
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+// ١) آخر نسخة متحققة بتفضل موجودة بعد إعادة التشغيل.
+func TestQA1342BackupStateSurvivesRestart(t *testing.T) {
+	setDataDir(t.TempDir())
+	at := time.Date(2026, 12, 10, 14, 0, 0, 0, time.UTC)
+	rep := &BackupReport{OK: true, Verified: true, Files: 1234, Bytes: 5_000_000_000, DstDir: `D:\backup`}
+	if err := saveBackupState(rep, at); err != nil {
+		t.Fatalf("مش قادر أحفظ: %v", err)
+	}
+	bkMu.Lock()
+	bkLastRun = nil
+	bkMu.Unlock()
+
+	got, gotAt, ok := loadBackupState()
+	if !ok || got == nil {
+		t.Fatal("السجل ضاع بعد إعادة التشغيل")
+	}
+	if !got.Verified || got.Files != 1234 || got.Bytes != 5_000_000_000 || got.DstDir != `D:\backup` {
+		t.Fatalf("السجل رجع ناقص: %+v", got)
+	}
+	if !gotAt.Equal(at) {
+		t.Fatalf("تاريخ النسخة غلط: %v", gotAt)
+	}
+}
+
+// ٢) مفيش ملف = مفيش سجل. وملف تالف = مفيش سجل، من غير panic.
+func TestQA1342BackupStateMissingOrCorrupt(t *testing.T) {
+	d := t.TempDir()
+	setDataDir(d)
+	if _, _, ok := loadBackupState(); ok {
+		t.Fatal("لقى سجل وهو مفيش ملف")
+	}
+	if err := os.WriteFile(backupStatePath(), []byte("{not json"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok := loadBackupState(); ok {
+		t.Fatal("قرا ملف تالف كأنه سجل")
+	}
+}
+
+// ٣) نسخة قديمة تفضل دليل، بس بتتعرض بتاريخها وبتنبيه.
+func TestQA1342StaleBackupIsCalledOut(t *testing.T) {
+	m := base()
+	m.BackupAt = time.Now().Add(-45 * 24 * time.Hour)
+	a := buildAdvice(m)
+	j := strings.Join(a.Notices, " ")
+	if !strings.Contains(j, "أعد التحقق") {
+		t.Fatalf("نسخة قديمة من غير تنبيه: %v", a.Notices)
+	}
+	if !strings.Contains(j, m.BackupAt.Format("2006-01-02")) {
+		t.Fatalf("التنبيه مش فيه التاريخ: %v", a.Notices)
+	}
+	m.BackupAt = time.Now().Add(-2 * 24 * time.Hour)
+	if j := strings.Join(buildAdvice(m).Notices, " "); strings.Contains(j, "أعد التحقق") {
+		t.Fatalf("نسخة طازجة طلّعت تنبيه: %v", j)
+	}
+}
+
+// ٤) سطر القرص بيقول سبب «مش مقروء» (ملاحظة الـQA).
+func TestQA1342DiskLineCarriesReason(t *testing.T) {
+	src := adviceSources{Probe: map[string]any{}, ProbeErr: "مهلة الفحص انتهت"}
+	m := measurementsFrom(src)
+	if m.DiskWhy == "" {
+		t.Fatal("مفيش سبب لسطر القرص")
+	}
+	a := buildAdvice(m)
+	if !strings.Contains(line(a, 1), "السبب: مهلة الفحص انتهت") {
+		t.Fatalf("سطر القرص مش فيه السبب: %q", line(a, 1))
+	}
+	ok := measurementsFrom(goodSources(t))
+	if ok.DiskWhy != "" {
+		t.Fatalf("قرص مقروء وطلع سبب: %q", ok.DiskWhy)
+	}
+}
