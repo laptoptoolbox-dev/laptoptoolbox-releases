@@ -31,9 +31,9 @@ $fw=''
 try{$t=[int](Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control' -Name PEFirmwareType -ErrorAction Stop).PEFirmwareType; if($t -eq 2){$fw='UEFI'}elseif($t -eq 1){$fw='BIOS'}}catch{$fw=''}
 $sb=$null
 try{$sb=[int](Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\SecureBoot\State' -Name UEFIsecureboot -ErrorAction Stop).UEFIsecureboot}catch{}
-$tpm='';$tpmErr=''
-try{$t=Get-CimInstance -Namespace root\cimv2\security\microsofttpm -ClassName Win32_Tpm -ErrorAction Stop; $tpm=[string]$t.SpecVersion}catch{$tpmErr='TPM مش مقروء: '+$_.Exception.Message}
-[pscustomobject]@{Firmware=$fw;SecureBoot=$sb;Tpm=$tpm;TpmErr=$tpmErr}|ConvertTo-Json -Compress`
+$tpm='';$tpmErr='';$tpmOn=$null;$tpmAct=$null
+try{$t=Get-CimInstance -Namespace root\cimv2\security\microsofttpm -ClassName Win32_Tpm -ErrorAction Stop; $tpm=[string]$t.SpecVersion; $tpmOn=[bool]$t.IsEnabled_InitialValue; $tpmAct=[bool]$t.IsActivated_InitialValue}catch{$tpmErr='TPM مش مقروء: '+$_.Exception.Message}
+[pscustomobject]@{Firmware=$fw;SecureBoot=$sb;Tpm=$tpm;TpmErr=$tpmErr;TpmEnabled=$tpmOn;TpmActivated=$tpmAct}|ConvertTo-Json -Compress`
 
 // جزء ٤: البرامج المثبتة — عدد، ومنهم كام كاتب حجمه. للقراءة بس.
 const psInstallApps = `$ErrorActionPreference='SilentlyContinue'

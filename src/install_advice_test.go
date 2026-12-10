@@ -18,7 +18,7 @@ func probeJSON(t *testing.T, raw string) map[string]any {
 }
 
 func goodProbe(t *testing.T) map[string]any {
-	return probeJSON(t, `{"Caption":"Microsoft Windows 11 Pro","Build":"22631","Arch":"64-bit","RAM":17179869184,"Free":193273528320,"Total":536870912000,"DisplayVersion":"23H2","Firmware":"UEFI","SecureBoot":1,"Tpm":"2.0","TpmErr":"","Apps":142,"Sized":100}`)
+	return probeJSON(t, `{"Caption":"Microsoft Windows 11 Pro","Build":"22631","Arch":"64-bit","RAM":17179869184,"Free":193273528320,"Total":536870912000,"DisplayVersion":"23H2","Firmware":"UEFI","SecureBoot":1,"Tpm":"2.0","TpmErr":"","TpmEnabled":true,"TpmActivated":true,"Apps":142,"Sized":100}`)
 }
 
 func goodSources(t *testing.T) adviceSources {
@@ -121,5 +121,71 @@ func TestQA1341BackupUnknownWording(t *testing.T) {
 	j := strings.Join(a.Blockers, " · ")
 	if !strings.Contains(j, "مسجّلة") {
 		t.Fatalf("الصياغة بتدّعي إن مفيش نسخة أصلًا: %q", j)
+	}
+}
+
+// ٦) كل قيمة «مش مقروء» لازم يوصّل سببها: فشل الفحص، وخطأ TPM، وقيمة Secure Boot غريبة.
+func TestQA1341UnreadableCarriesItsReason(t *testing.T) {
+	// (أ) فشل الفحص نفسه
+	src := goodSources(t)
+	src.ProbeErr = "مهلة الفحص انتهت بعد ٩٠ ثانية"
+	src.Probe = map[string]any{}
+	a := buildAdvice(measurementsFrom(src))
+	if !strings.Contains(line(a, 0), "مهلة الفحص انتهت") {
+		t.Fatalf("سبب فشل الفحص مش ظاهر: %q", line(a, 0))
+	}
+	if !strings.Contains(strings.Join(a.Blockers, " "), "مهلة الفحص انتهت") {
+		t.Fatalf("سبب فشل الفحص مش في الناقص: %v", a.Blockers)
+	}
+
+	// (ب) خطأ قراءة TPM
+	m := measurementsFrom(adviceSources{Probe: probeJSON(t, `{"Caption":"Microsoft Windows 11 Pro","Build":"22631","Tpm":"","TpmErr":"Access denied"}`)})
+	a = buildAdvice(m)
+	if !strings.Contains(line(a, 2), "Access denied") {
+		t.Fatalf("سبب خطأ TPM مش ظاهر: %q", line(a, 2))
+	}
+
+	// (ج) Secure Boot بقيمة مش رقم
+	for _, raw := range []string{`"SecureBoot":"unknown-value"`, `"SecureBoot":2`, `"SecureBoot":null`} {
+		m := measurementsFrom(adviceSources{Probe: probeJSON(t, `{"Caption":"Microsoft Windows 11 Pro","Build":"22631","Tpm":"2.0","TpmEnabled":true,"TpmActivated":true,`+raw+`}`)})
+		if m.SecureBoot != "unknown" {
+			t.Fatalf("%s: Secure Boot اتقرأ %q ولازم unknown", raw, m.SecureBoot)
+		}
+		if m.SecureBootWhy == "" {
+			t.Fatalf("%s: مفيش سبب للقيمة الغريبة", raw)
+		}
+		a := buildAdvice(m)
+		if strings.Contains(line(a, 2), "Secure Boot مقفول") {
+			t.Fatalf("%s: ادّعى «مقفول» من قيمة مش رقم: %q", raw, line(a, 2))
+		}
+		if !strings.Contains(line(a, 2), "السبب") {
+			t.Fatalf("%s: السبب مش معروض: %q", raw, line(a, 2))
+		}
+	}
+}
+
+// ٧) TPM موجود بس متعطّل: مش «جاهز»، ويتقال صريح — في الحالتين: متعطّل
+// أو مش مُفعَّل.
+func TestQA1341TpmPresentButDisabled(t *testing.T) {
+	for _, raw := range []string{
+		`"TpmEnabled":false,"TpmActivated":false`,
+		`"TpmEnabled":true,"TpmActivated":false`,
+		`"TpmEnabled":false,"TpmActivated":true`,
+	} {
+		mm := measurementsFrom(adviceSources{Probe: probeJSON(t, `{"Caption":"Microsoft Windows 10 Pro","Build":"19045","Tpm":"2.0",`+raw+`,"Firmware":"UEFI","SecureBoot":1}`)})
+		if mm.TPM != "off" {
+			t.Fatalf("%s: TPM اتقرأ %q ولازم off", raw, mm.TPM)
+		}
+	}
+	m := measurementsFrom(adviceSources{Probe: probeJSON(t, `{"Caption":"Microsoft Windows 10 Pro","Build":"19045","Tpm":"2.0","TpmEnabled":false,"TpmActivated":false,"Firmware":"UEFI","SecureBoot":1}`)})
+	a := buildAdvice(m)
+	if !strings.Contains(line(a, 2), "مش مفعّل") {
+		t.Fatalf("مش بيقول إن TPM مش مفعّل: %q", line(a, 2))
+	}
+	if !strings.Contains(strings.Join(a.Notices, " "), "TPM") {
+		t.Fatalf("مفيش تنبيه للـTPM المتعطّل: %v", a.Notices)
+	}
+	if a.Ready {
+		t.Fatalf("جهاز TPM متعطّل عدّى كأنه مطابق: %v", a.Blockers)
 	}
 }

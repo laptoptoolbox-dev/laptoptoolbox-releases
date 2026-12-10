@@ -89,27 +89,16 @@ func measurementsFrom(s adviceSources) instMeasurements {
 		m.Firmware = "unknown"
 	}
 
-	// Secure Boot: 1 مفعّل، 0 مقفول، وأي حاجة تانية مش مقروء.
-	if v, ok := s.Probe["SecureBoot"]; ok && v != nil {
-		switch numOf(s.Probe, "SecureBoot") {
-		case 1:
-			m.SecureBoot = "on"
-		case 0:
-			m.SecureBoot = "off"
-		default:
-			m.SecureBoot = "unknown"
-		}
-	} else {
-		m.SecureBoot = "unknown"
-	}
+	// Secure Boot: 1 مفعّل، 0 مقفول بس لما تكون القيمة رقم حقيقي. أي حاجة
+	// تانية (نص غير رقمي، null، قيمة غريبة) = مش مقروء بسببها — ممنوع تتحول
+	// «مقفول» من غير قراءة.
+	m.SecureBoot, m.SecureBootWhy = sbFrom(s.Probe["SecureBoot"])
 
-	// TPM: نسخة مقروءة = جاهز. خطأ صريح أو فاضي = مش مقروء (مش «مش موجود»
-	// من غير دليل).
-	if strOf(s.Probe, "Tpm") != "" {
-		m.TPM = "ready"
-	} else {
-		m.TPM = "unknown"
-	}
+	// TPM: «جاهز» بس لو نسخة مقروءة ومفعّل ومُفعَّل. خطأ صريح أو فاضي =
+	// مش مقروء بسببه، مش «مش موجود» من غير دليل.
+	m.TPM, m.TpmWhy = tpmFrom(s.Probe)
+
+	m.ProbeWhy = s.ProbeErr
 
 	// Release Health: أحدث إصدار عام + صف نسخة الجهاز.
 	if s.RHErr == nil && len(s.RH.Rows) > 0 {
@@ -123,6 +112,89 @@ func measurementsFrom(s adviceSources) instMeasurements {
 		}
 	}
 	return m
+}
+
+// sbFrom: بيفرّق بين «مقفول فعلًا» و«مش عارف».
+func sbFrom(v any) (state, why string) {
+	switch x := v.(type) {
+	case float64:
+		switch x {
+		case 1:
+			return "on", ""
+		case 0:
+			return "off", ""
+		}
+		return "unknown", "القيمة المقروءة مش 0 ولا 1"
+	case int:
+		switch x {
+		case 1:
+			return "on", ""
+		case 0:
+			return "off", ""
+		}
+		return "unknown", "القيمة المقروءة مش 0 ولا 1"
+	case string:
+		switch strings.TrimSpace(x) {
+		case "1":
+			return "on", ""
+		case "0":
+			return "off", ""
+		}
+		return "unknown", "القيمة المقروءة مش رقم"
+	case nil:
+		return "unknown", "مفيش قيمة مقروءة"
+	}
+	return "unknown", "نوع قيمة غير متوقع"
+}
+
+// tpmFrom: TPM جاهز = نسخة مقروءة + مفعّل + مُفعَّل.
+func tpmFrom(m map[string]any) (state, why string) {
+	spec := strOf(m, "Tpm")
+	errText := strOf(m, "TpmErr")
+	if spec == "" {
+		if errText != "" {
+			return "unknown", errText
+		}
+		return "unknown", "مفيش قراءة للـTPM"
+	}
+	enabled := boolOf(m, "TpmEnabled")
+	activated := boolOf(m, "TpmActivated")
+	if enabled != nil && !*enabled {
+		return "off", "TPM متعطّل"
+	}
+	if activated != nil && !*activated {
+		return "off", "TPM متعطّل"
+	}
+	if enabled == nil || activated == nil {
+		return "unknown", "حالة تفعيل الـTPM مش مقروءة"
+	}
+	return "ready", ""
+}
+
+func boolOf(m map[string]any, k string) *bool {
+	v, ok := m[k]
+	if !ok || v == nil {
+		return nil
+	}
+	var b bool
+	switch x := v.(type) {
+	case bool:
+		b = x
+	case float64:
+		b = x != 0
+	case string:
+		switch strings.ToLower(strings.TrimSpace(x)) {
+		case "true", "1":
+			b = true
+		case "false", "0":
+			b = false
+		default:
+			return nil
+		}
+	default:
+		return nil
+	}
+	return &b
 }
 
 func orUnknown(v string) string {

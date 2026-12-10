@@ -33,8 +33,13 @@ type instMeasurements struct {
 	BitLocker  string // off | on | unknown
 	OEMKey     string // present | absent | unknown
 	SecureBoot string // on | off | unknown
-	TPM        string // ready | absent | unknown
+	TPM        string // ready | off | absent | unknown
 	Firmware   string // uefi | legacy | unknown
+
+	// أسباب «مش مقروء» — بتتعرض مع القيمة، مش بتتبلع.
+	ProbeWhy      string
+	TpmWhy        string
+	SecureBootWhy string
 
 	Build     int    // بناء ويندوز الحالي على الجهاز
 	BuildName string // اسم النسخة الحالية كما هي على الجهاز
@@ -93,7 +98,10 @@ func buildAdvice(m instMeasurements) instAdvice {
 	switch {
 	case m.Build <= 0:
 		verLine = "النسخة: مش قادر أقرا بناء ويندوز على الجهاز."
-		block("بناء ويندوز على الجهاز مش مقروء")
+		if m.ProbeWhy != "" {
+			verLine += " السبب: " + m.ProbeWhy + "."
+		}
+		block("بناء ويندوز على الجهاز مش مقروء" + withWhy(m.ProbeWhy))
 	case !m.LatestOK || m.LatestBuild <= 0:
 		verLine = fmt.Sprintf("النسخة: جهازك %s (بناء %d) · أحدث إصدار عام: مش قادر أقرا من Release Health.",
 			nameOr(m.BuildName), m.Build)
@@ -128,11 +136,15 @@ func buildAdvice(m instMeasurements) instAdvice {
 	}
 
 	// ٣) الإقلاع والتشفير: عرض بس، من غير أي تغيير.
-	fwLine := "الإقلاع: " + fwWord(m.Firmware) + " · Secure Boot " + sbWord(m.SecureBoot) + " · TPM " + tpmWord(m.TPM) +
+	fwLine := "الإقلاع: " + fwWord(m.Firmware) + " · Secure Boot " + sbWord(m.SecureBoot) + withWhy(m.SecureBootWhy) +
+		" · TPM " + tpmWord(m.TPM) + withWhy(m.TpmWhy) +
 		" · تشفير القرص " + diskCryptWord(m.BitLocker)
 	if m.SecureBoot == "off" {
 		fwLine += " — Secure Boot مقفول، ومش بنغيّره من هنا."
 		notice("Secure Boot مقفول: الترقية من Windows Update مابتطلبوش، لكن التسطيب من فلاشة محتاجه مفعّل في الفيرموير.")
+	}
+	if m.TPM == "off" {
+		notice("TPM موجود بس مش مفعّل/مش مُفعَّل بالكامل — لازم يتظبط من الفيرموير، ومش بنغيّره من هنا.")
 	}
 	if m.BitLocker == "on" {
 		block("تشفير القرص مفعّل — لازم يتوقف أو يتعلق قبل التسطيب")
@@ -248,6 +260,15 @@ func chooseInstallRoute(m instMeasurements) (path, target, why string) {
 	}
 }
 
+// withWhy: بيلزق سبب «مش مقروء» جنب القيمة. مفيش سبب = مفيش لزقة.
+func withWhy(why string) string {
+	why = strings.TrimSpace(why)
+	if why == "" {
+		return ""
+	}
+	return " (السبب: " + why + ")"
+}
+
 func nameOr(s string) string {
 	if s == "" {
 		return "نسخة غير معروفة الاسم"
@@ -281,6 +302,8 @@ func tpmWord(v string) string {
 	switch v {
 	case "ready":
 		return "جاهز"
+	case "off":
+		return "موجود بس مش مفعّل"
 	case "absent":
 		return "مش موجود"
 	default:
