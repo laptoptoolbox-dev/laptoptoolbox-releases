@@ -1,0 +1,294 @@
+package main
+
+// 1.3.40: سجل الإصلاحات — القسم اللي بيغيّر حاجة فعلية على الجهاز.
+//
+// قواعد البند الواحد:
+//  1. قيمة أو قيمتين في حساب المستخدم (HKCU) بس. مفيش مفاتيح نظام ومفيش ملفات.
+//  2. مفيش تنفيذ من غير موافقة صريحة على الشاشة (Confirmed).
+//  3. بعد الكتابة بنقرا القيمة تاني من الجهاز. لو اللي رجع مش اللي كتبناه،
+//     العملية بتفشل ومفيش بند بيتسجّل في كارت التراجع — يعني مفيش «تم» غير مقيس.
+//  4. الحالة القديمة بتتسجّل بالظبط، والتراجع بيرجّعها؛ ولو القيمة ما كانتش
+//     موجودة أصلًا، التراجع بيمسحها. وبعد التراجع بنقرا تاني ونتأكد.
+//
+// اللي مش مقيس هنا وهنقوله صريح: أثر البند على السرعة على جهاز حقيقي. السطر
+// ده مكتوب مرة واحدة تحت عنوان القسم، مش متكرر على كل كارت.
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+)
+
+// bestPerfMaskHex: القناع القياسي لـ«أفضل أداء» في UserPreferencesMask.
+// المقارنة بتحصل على الشكل السداسي ده بالظبط.
+const bestPerfMaskHex = "9012038010000000"
+
+type repairDef struct {
+	ID           string `json:"id"`
+	Title        string `json:"title"`
+	What         string `json:"what"`
+	Risk         string `json:"risk"`
+	NeedsRestart bool   `json:"needs_restart"`
+}
+
+// repairCatalog: البنود المعروضة. أي بند مش هنا بيترفض في التنفيذ والتراجع،
+// فاللي مش متأكد منه مابيدخلش الشاشة من الأساس.
+var repairCatalog = []repairDef{
+	{
+		ID:           "bgapps",
+		Title:        "إيقاف تطبيقات الخلفية",
+		What:         "قيمة واحدة في حسابك: GlobalUserDisabled = 1 تحت HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications. مفيش أي تطبيق بيتمسح، ومفيش ملف بيتغيّر.",
+		Risk:         "تطبيقات ويندوز الحديثة بتقف عن العمل في الخلفية، فالإشعارات والمزامنة بتتأخر لحد ما تفتح التطبيق بنفسك.",
+		NeedsRestart: true,
+	},
+	{
+		ID:           "fx",
+		Title:        "تقليل مؤثرات الواجهة",
+		What:         "قيمتين في حسابك: VisualFXSetting = 2 وUserPreferencesMask على مجموعة «أفضل أداء» تحت HKCU. مفيش ملف نظام بيتغيّر.",
+		Risk:         "شكل ويندوز يبقى أبسط: الحركات والتظليل والشفافية بتختفي. الإحساس بالجهاز بيبقى أسرع في التعامل حتى لو الأرقام ما اتغيرتش.",
+		NeedsRestart: true,
+	},
+}
+
+func repairByID(id string) (repairDef, bool) {
+	for _, r := range repairCatalog {
+		if r.ID == id {
+			return r, true
+		}
+	}
+	return repairDef{}, false
+}
+
+// repairState الحالة اللي بتتقرا من الجهاز.
+type repairState struct {
+	Applied bool   `json:"applied"`
+	Now     string `json:"now"`
+	Mask    string `json:"mask"`
+	Err     string `json:"err"`
+}
+
+// نقاط الاستبدال: الاختبار بيحقنها، والتنفيذ الحقيقي هو اللي تحت.
+var (
+	opsRepairState   = repairStateReal
+	opsRepairApply   = repairApplyReal
+	opsRepairRestore = repairRestoreReal
+)
+
+func normalizeMask(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	s = strings.ReplaceAll(s, " ", "")
+	s = strings.ReplaceAll(s, "-", "")
+	s = strings.ReplaceAll(s, ",", "")
+	return s
+}
+
+func repairStateReal(id string) (repairState, error) {
+	if _, ok := repairByID(id); !ok {
+		return repairState{}, errors.New("بند إصلاح غير معروف")
+	}
+	out, ok, why := opsPS2Why("repstate", id, 40*time.Second)
+	if !ok {
+		if why == "" {
+			why = "النظام ماردّش"
+		}
+		return repairState{}, errors.New(why)
+	}
+	var raw struct {
+		Applied bool   `json:"applied"`
+		Now     string `json:"now"`
+		Mask    string `json:"mask"`
+	}
+	if err := json.Unmarshal([]byte(strings.TrimSpace(out)), &raw); err != nil {
+		return repairState{}, errors.New("رد قراءة حالة الإصلاح غير مفهوم")
+	}
+	return repairState{Applied: raw.Applied, Now: raw.Now, Mask: raw.Mask}, nil
+}
+
+// repairApplyReal بينفّذ البند وبيرجّع الحالة القديمة كنص جاهز للتراجع.
+func repairApplyReal(id string) (string, error) {
+	if _, ok := repairByID(id); !ok {
+		return "", errors.New("بند إصلاح غير معروف")
+	}
+	out, ok, why := opsPS2Why("repset", id, 60*time.Second)
+	if !ok {
+		if why == "" {
+			why = "النظام ماردّش"
+		}
+		return "", errors.New(why)
+	}
+	var raw struct {
+		Prior string `json:"prior"`
+		Now   string `json:"now"`
+		Mask  string `json:"mask"`
+		Want  string `json:"want"`
+	}
+	if err := json.Unmarshal([]byte(strings.TrimSpace(out)), &raw); err != nil {
+		return "", errors.New("رد تنفيذ الإصلاح غير مفهوم")
+	}
+	// القراءة بعد الكتابة هي الحكم. مش بنفترض إن الأمر نجح لأنه رجع صفر.
+	if strings.TrimSpace(raw.Now) != strings.TrimSpace(raw.Want) {
+		return "", errors.New("القيمة اللي رجعت من القراءة مش اللي كتبتها، فالبند ما اتحفظش")
+	}
+	if id == "fx" && normalizeMask(raw.Mask) != bestPerfMaskHex {
+		return "", errors.New("قناع مؤثرات الواجهة ما اتغيّرش زي المتوقع")
+	}
+	if !validRepairPrior(id, raw.Prior) {
+		return "", errors.New("مش قادر أحدد الحالة القديمة بدقة، فمفيش تنفيذ ومفيش تراجع")
+	}
+	return raw.Prior, nil
+}
+
+// validRepairPrior بيرفض أي حالة قديمة مش من الشكل المعروف، قبل ما توصل للريجستري.
+func validRepairPrior(id, prior string) bool {
+	var p struct {
+		V string `json:"v"`
+		M string `json:"m"`
+	}
+	if json.Unmarshal([]byte(prior), &p) != nil {
+		return false
+	}
+	okV := p.V == "absent" || p.V == "0" || p.V == "1" || p.V == "2" || p.V == "3"
+	if !okV {
+		return false
+	}
+	if id == "bgapps" {
+		return p.M == "" && p.V != "2" && p.V != "3"
+	}
+	if id == "fx" {
+		if p.M == "absent" || p.M == "" {
+			return true
+		}
+		m := normalizeMask(p.M)
+		if len(m) != 16 {
+			return false
+		}
+		for _, c := range m {
+			if !strings.ContainsRune("0123456789abcdef", c) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+func repairRestoreReal(id, prior string) error {
+	if _, ok := repairByID(id); !ok {
+		return errors.New("بند إصلاح غير معروف")
+	}
+	if !validRepairPrior(id, prior) {
+		return errors.New("الحالة القديمة المسجّلة غير صالحة، فالتراجع ما اتنفّذش")
+	}
+	out, ok, why := opsPS2Why("repback", id+"|"+prior, 60*time.Second)
+	if !ok {
+		if why == "" {
+			why = "النظام ماردّش"
+		}
+		return errors.New("فشل التراجع: " + why)
+	}
+	var raw struct {
+		Now  string `json:"now"`
+		Mask string `json:"mask"`
+	}
+	if err := json.Unmarshal([]byte(strings.TrimSpace(out)), &raw); err != nil {
+		return errors.New("رد التراجع غير مفهوم")
+	}
+	var p struct {
+		V string `json:"v"`
+		M string `json:"m"`
+	}
+	json.Unmarshal([]byte(prior), &p)
+	if strings.TrimSpace(raw.Now) != p.V {
+		return errors.New("التراجع رجع لكن القيمة مش زي ما كانت")
+	}
+	if id == "fx" && p.M != "" && p.M != "absent" && normalizeMask(raw.Mask) != normalizeMask(p.M) {
+		return errors.New("التراجع رجع القيمة لكن قناع المؤثرات مش زي ما كان")
+	}
+	return nil
+}
+
+// repairItemJSON: بند واحد زي ما بيتعرض. err مش فاضي = الحالة مش مقروءة،
+// والبند مايتنفّذش من الشاشة قبل ما تتقرا.
+func repairItemJSON(r repairDef, st repairState, errText string) map[string]any {
+	return map[string]any{
+		"id": r.ID, "title": r.Title, "what": r.What, "risk": r.Risk,
+		"needs_restart": r.NeedsRestart,
+		"applied":       st.Applied, "now": st.Now, "err": errText,
+	}
+}
+
+// repairList: كل البنود بحالتها. بنود مش مقروءة بتظهر بسببها مش مخفية.
+func repairList() ([]map[string]any, int) {
+	out := []map[string]any{}
+	runnable := 0
+	for _, r := range repairCatalog {
+		st, err := opsRepairState(r.ID)
+		errText := ""
+		if err != nil {
+			errText = firstN(scrubOut(err.Error()), 140)
+		} else if !st.Applied {
+			runnable++
+		}
+		item := repairItemJSON(r, st, errText)
+		tok, tat, tseen := trialStateForPanel(r.ID)
+		item["tested"] = tok
+		item["test_at"] = tat
+		item["test_seen"] = tseen
+		if tr, seen := trialGet(r.ID); seen && !tr.OK {
+			item["test_why"] = tr.Why
+			item["test_left"] = tr.Left
+		}
+		out = append(out, item)
+	}
+	return out, runnable
+}
+
+func registerRepairs(mux *http.ServeMux) {
+	mux.HandleFunc("/api/repair/list", guard(func(w http.ResponseWriter, r *http.Request) {
+		items, runnable := repairList()
+		js(w, map[string]any{"ok": true, "items": items, "runnable": runnable})
+	}))
+
+	mux.HandleFunc("/api/repair/apply", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
+			return
+		}
+		var in struct {
+			ID        string
+			Confirmed bool
+		}
+		json.NewDecoder(http.MaxBytesReader(w, r.Body, 512)).Decode(&in)
+		id := strings.TrimSpace(in.ID)
+		if !in.Confirmed {
+			js(w, map[string]any{"ok": false, "why": "مرفوض: تلزم موافقة صريحة على الشاشة."})
+			return
+		}
+		if _, ok := repairByID(id); !ok {
+			js(w, map[string]any{"ok": false, "why": "مرفوض: بند إصلاح غير معروف."})
+			return
+		}
+		// البند مقفول لحد ما «جرّب وارجّع» ينجح على الجهاز ده.
+		if ok, why := trialGate(id); !ok {
+			js(w, map[string]any{"ok": false, "why": why})
+			return
+		}
+		// لو مطبّق خلاص، مفيش تنفيذ تاني: التراجع هو الخطوة المتاحة.
+		st, err := opsRepairState(id)
+		if err == nil && st.Applied {
+			js(w, map[string]any{"ok": false, "why": "البند مطبّق بالفعل. التراجع من كارت التراجع."})
+			return
+		}
+		prior, err := opsRepairApply(id)
+		if err != nil {
+			logEv("repair-apply-failed", map[string]any{"id": id})
+			js(w, map[string]any{"ok": false, "why": "مقدرتش أنفّذ البند: " + firstN(scrubOut(err.Error()), 140)})
+			return
+		}
+		undoID := undoAddRepair(id, prior)
+		logEv("repair-apply", map[string]any{"id": id})
+		js(w, map[string]any{"ok": true, "undo_id": undoID, "applied": true})
+	}))
+}
