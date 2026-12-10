@@ -70,13 +70,26 @@ func TestWindowsInstallReaders(t *testing.T) {
 	key := runReader(t, "readerKey", psOEMKey)
 	t.Logf("CRYPT status=%q OEMkeyLen=%d", strOf(crypt, "Status"), len(strOf(key, "Key")))
 
-	// ٥) التحويل النهائي: القياسات اللي هتتعرض على المستخدم.
-	src := adviceSources{Probe: os1, BitLocker: "unknown", OEMKey: "unknown"}
+	// ٥) التحويل النهائي من المسار الحقيقي: probeInstall نفسها (بتدمج كل
+	// الأجزاء في خريطة واحدة) — مش نسخة يدوية، عشان نثبت إن الدمج مش بيضيّع
+	// مفاتيح زي عدد البرامج.
+	merged, mergeErr := probeInstall()
+	t.Logf("MERGED err=%q keys=%d", mergeErr, len(merged))
+	for _, k := range []string{"Caption", "Build", "DisplayVersion", "RAM", "Free", "Total", "Apps", "Sized", "Firmware", "SecureBoot", "Tpm"} {
+		t.Logf("MERGED key %s = %v", k, merged[k])
+	}
+	if numOf(merged, "Apps") <= 0 {
+		t.Fatalf("الدمج ضيّع عدد البرامج: %v", merged["Apps"])
+	}
+	src := adviceSources{Probe: merged, BitLocker: "unknown", OEMKey: "unknown"}
 	m := measurementsFrom(src)
 	t.Logf("MEASURED build=%d name=%q ram=%d total=%d free=%d apps=%d sized=%d iswin11=%v",
 		m.Build, m.BuildName, m.RAMBytes, m.TotalC, m.FreeC, m.Programs, m.ProgramsSized, m.IsWin11)
 	if m.Build <= 0 || m.BuildName == "" || m.RAMBytes <= 0 || m.TotalC <= 0 {
 		t.Fatalf("التحويل ضيّع قيم مقروءة: %+v", m)
+	}
+	if m.Programs <= 0 {
+		t.Fatalf("التحويل ضيّع عدد البرامج: %+v", m)
 	}
 	a := buildAdvice(m)
 	for _, l := range a.Lines {
