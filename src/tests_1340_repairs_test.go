@@ -347,6 +347,12 @@ func TestQA1340RepairSectionWiredInPanel(t *testing.T) {
 	if !strings.Contains(j, "showRepairs();") {
 		t.Fatal("دالة الإصلاحات مش متوصّلة بفتح التاب")
 	}
+	if strings.Count(j, "if (row.childNodes.length) d.appendChild(row);") != 2 {
+		t.Fatal("فيه كارت بيطلع إطار فاضي لما مفيش إجراء — الشرط لازم في الإصلاحات وفي بنود بدء التشغيل")
+	}
+	if strings.Contains(j, "    d.appendChild(row);\n    d.appendChild(out);") {
+		t.Fatal("الصف بيتضاف من غير شرط، فبيطلع صندوق فاضي")
+	}
 	if !strings.Contains(j, "ده بيتنفّذ من قسم «إصلاح» فوق") {
 		t.Fatal("قسم التشخيص لسه بيعرض زرار تنفيذ بدل ما يشاور على قسم الإصلاح")
 	}

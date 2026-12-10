@@ -130,6 +130,7 @@ async function showActs() {
           c.textContent = res.ok ? 'التجربة نجحت والقيمة رجعت زي ما كانت.' : 'التجربة ما نجحتش.';
           out.textContent = '';
           out.appendChild(trialView(res));
+          if (!out.parentNode) d.appendChild(out);
           if (res.ok) showActs();
         });
       });
@@ -153,8 +154,9 @@ async function showActs() {
       });
       row.appendChild(b); row.appendChild(c);
     }
-    d.appendChild(row);
-    d.appendChild(out);
+    // 1.3.40: مفيش إطار فاضي — الصف بيتعرض بس لو فيه إجراء أو نص.
+    if (row.childNodes.length) d.appendChild(row);
+    if (out.childNodes.length) d.appendChild(out);
     box.appendChild(d);
   });
 }
@@ -200,6 +202,7 @@ async function showRepairs() {
           c.textContent = res.ok ? 'التجربة نجحت والقيمة رجعت زي ما كانت.' : 'التجربة ما نجحتش.';
           out.textContent = '';
           out.appendChild(trialView(res));
+          if (!out.parentNode) d.appendChild(out);
           if (res.ok) showRepairs();
         });
       });
@@ -223,8 +226,9 @@ async function showRepairs() {
     } else if (it.applied) {
       row.appendChild(el('span', 'note', 'التراجع من كارت التراجع.'));
     }
-    d.appendChild(row);
-    d.appendChild(out);
+    // 1.3.40: مفيش إطار فاضي — الكارت بيخلص عند آخر سطر فيه معنى.
+    if (row.childNodes.length) d.appendChild(row);
+    if (out.childNodes.length) d.appendChild(out);
     box.appendChild(d);
   });
   // العدّاد: إصلاحات متاحة + بنود بدء تشغيل شغّالة (اللي بيتقفل بضغطة).
