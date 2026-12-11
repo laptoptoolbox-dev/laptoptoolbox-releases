@@ -326,3 +326,55 @@ table{border-collapse:collapse}
 
 .rail nav::-webkit-scrollbar:horizontal{height:0}
 .rail .tab{max-width:100%; box-sizing:border-box}
+
+/* 1.3.54: الشريط الجانبي على شاشة قصيرة.
+   كان ١٢ تاب بارتفاع ٤٤ بكسل ما بيسعوش في ارتفاع النافذة، والباقي بيتخبى تحت
+   من غير أي علامة إن فيه المزيد، فالمستخدم يقدر يفتكر إن البرنامج ناقص tabs.
+   الحل: وضع مضغوط لما الارتفاع يقل، وشريط تمرير ظاهر، وتلاشي سفلي لما يفضل
+   فيه حاجة تحت. */
+.rail nav{scrollbar-width:thin; scrollbar-color:rgba(226,194,132,.38) transparent}
+.rail nav::-webkit-scrollbar{width:6px}
+.rail nav::-webkit-scrollbar-track{background:transparent}
+.rail nav::-webkit-scrollbar-thumb{background:rgba(226,194,132,.38); border-radius:3px}
+.rail nav.more{
+  -webkit-mask-image:linear-gradient(to bottom, #000 calc(100% - 22px), transparent 100%);
+  mask-image:linear-gradient(to bottom, #000 calc(100% - 22px), transparent 100%);
+}
+@media (max-height:960px){
+  .rail{padding:var(--sp-6) var(--sp-5); gap:var(--sp-3)}
+  .brandico{width:36px; height:36px}
+  .brandtxt span{display:none}
+  .tab{min-height:36px; font-size:14.5px}
+  .railfoot .btn{min-height:34px}
+}
+@media (max-height:800px){
+  .rail{padding:var(--sp-5) var(--sp-4); gap:var(--sp-2)}
+  .brandtxt{display:none}
+  .tab{min-height:31px; font-size:13.5px; padding:0 var(--sp-3)}
+  .devcard{padding:var(--sp-3)}
+  .devcard .s{display:none}
+  .railfoot{gap:var(--sp-2)}
+  .railfoot .btn{min-height:30px; font-size:13px}
+}
+
+/* 1.3.54: ضمانة أخيرة — الشريط نفسه بيتحرّك لو أطول من النافذة.
+   قبل كده كان height:100vh من غير overflow، فلو أي حاجة فوقه خدت مساحة (شريط
+   تنبيه، تكبير المتصفح، شاشة قصيرة) الجزء اللي تحت كان بيطلع بره الشاشة ومفيش
+   طريقة توصله: التابات الأخيرة والفوتر بيختفوا مع بعض. */
+.rail{max-height:100vh; overflow-y:auto; overscroll-behavior:contain}
+
+/* 1.3.55: السبب الحقيقي ورا اختفاء تاب في الشاشة القصيرة.
+   style.css بيحط على كل nav: flex-wrap:wrap. وشريط التنقل هنا عمود (column)،
+   فمع wrap التاب اللي ما بيسعش بينزل «عمود تاني» على الشمال (RTL) بره الشريط،
+   و .rail{overflow-x:hidden} بيقصّه: مفيش سكرول، ومفيش أي أثر إن فيه تاب ناقص.
+   الحل: عمود واحد ما بيلفّش، والتابات ما بتتقلّصش، والشريط بيسكرول رأسيًا لما يلزم،
+   وعلى أقصر ارتفاع بنضغط أكتر عشان الـ١٢ تاب يسعوا من غير سكرول أصلًا. */
+.rail nav{flex-wrap:nowrap}
+.rail nav .tab{flex:0 0 auto}
+@media (max-height:700px){
+  .rail{padding:var(--sp-4) var(--sp-4)}
+  .rail nav{gap:1px}
+  .tab{min-height:28px; font-size:13px}
+  .railfoot .btn{min-height:26px; font-size:12.5px}
+  .devcard{padding:6px 8px}
+}

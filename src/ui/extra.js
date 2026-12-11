@@ -528,6 +528,26 @@
     const b = document.querySelector('.tab[data-tab="' + id + '"]');
     if (b) b.click();
   }
+  // 1.3.54: لو قايمة التابات أطول من المساحة، بنعلّمها عشان التلاشي السفلي
+  // يقول للمستخدم إن فيه المزيد، بدل ما القايمة تبان خلصت.
+  function navOverflowMark() {
+    const nav = document.querySelector('.rail nav');
+    if (!nav) return;
+    // 1.3.55: بنقيس الاتجاهين. قبل كده كان بيقيس الطول بس، والتابات كانت
+    // بتلفّ لعمود تاني على الجنب فما كانش فيه فايض رأسي أصلًا، فالعلامة
+    // ما كانتش بتظهر والتاب كان مختفي من غير أثر.
+    const tall = nav.scrollHeight - nav.clientHeight > 4;
+    const wide = nav.scrollWidth - nav.clientWidth > 4;
+    nav.classList.toggle('more', tall || wide);
+  }
+  navOverflowMark();
+  window.addEventListener('resize', navOverflowMark);
+  window.addEventListener('load', navOverflowMark);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(navOverflowMark).catch(() => {});
+  if (window.ResizeObserver) {
+    try { new ResizeObserver(navOverflowMark).observe(document.querySelector('.rail nav')); } catch (e) { /* مش مشكلة */ }
+  }
+
   const hash = (location.hash || '').replace('#', '');
   if (hash) selectTab(hash);
   // أول ما تفتح تبويب التسطيب أو التحكم: نقرا الحالة
