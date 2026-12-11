@@ -1,0 +1,31 @@
+=== RUN   TestWindowsInstallReaders
+    windows_readers_test.go:38: نظام التشغيل: Windows/
+    windows_readers_test.go:41: READER readerOS raw="{\"Caption\":\"Microsoft Windows Server 2025 Datacenter\",\"Build\":\"26100\",\"Arch\":\"64-bit\",\"RAM\":17174360064,\"Cpu\":\"AMD EPYC 9V74 80-Core Processor                \",\"CpuCores\":2,\"Free\":28714594304,\"Total\":160939618304,\"DisplayVersion\":\"24H2\"}" ok=true
+    windows_readers_test.go:55: READER readerFW raw="{\"Firmware\":\"\",\"SecureBoot\":null,\"Tpm\":\"\",\"TpmErr\":\"\",\"TpmEnabled\":false,\"TpmActivated\":false}" ok=true
+    windows_readers_test.go:56: FIRMWARE map[Firmware: SecureBoot:<nil> Tpm: TpmActivated:false TpmEnabled:false TpmErr:]
+    windows_readers_test.go:59: READER readerApps raw="{\"Apps\":59,\"Sized\":54}" ok=true
+    windows_readers_test.go:69: READER readerCrypt raw="{\"Status\":null}" ok=true
+    windows_readers_test.go:70: READER readerKey raw="{\"Key\":\"\"}" ok=true
+    windows_readers_test.go:71: CRYPT status="" OEMkeyLen=0
+    windows_readers_test.go:77: MERGED err="" keys=20
+    windows_readers_test.go:79: MERGED key Caption = Microsoft Windows Server 2025 Datacenter
+    windows_readers_test.go:79: MERGED key Build = 26100
+    windows_readers_test.go:79: MERGED key DisplayVersion = 24H2
+    windows_readers_test.go:79: MERGED key RAM = 1.7174360064e+10
+    windows_readers_test.go:79: MERGED key Free = 2.8714328064e+10
+    windows_readers_test.go:79: MERGED key Total = 1.60939618304e+11
+    windows_readers_test.go:79: MERGED key Apps = 59
+    windows_readers_test.go:79: MERGED key Sized = 54
+    windows_readers_test.go:79: MERGED key Firmware = 
+    windows_readers_test.go:79: MERGED key SecureBoot = <nil>
+    windows_readers_test.go:79: MERGED key Tpm = 
+    windows_readers_test.go:86: MEASURED build=26100 name="24H2" ram=17174360064 total=160939618304 free=28714328064 apps=59 sized=54 iswin11=false
+    windows_readers_test.go:96: LINE النسخة: جهازك 24H2 (بناء 26100) · أحدث إصدار عام: مش قادر أقرا من Release Health.
+    windows_readers_test.go:96: LINE قرص C: السعة 149.9 جيجا · الفاضي 26.7 جيجا
+    windows_readers_test.go:96: LINE الإقلاع: مش مقروء · Secure Boot مش مقروء (السبب: مفيش قيمة مقروءة) · TPM مش مقروء (السبب: مفيش قراءة للـTPM) · تشفير القرص مش مقروء
+    windows_readers_test.go:96: LINE المسار: الجهاز مش مطابق لمواصفات ويندوز 11: TPM 2.0 مش مقروء · الإقلاع مش مقروء
+    windows_readers_test.go:96: LINE الزرار مقفول. الناقص: الجهاز مش مطابق لمواصفات ويندوز 11: TPM 2.0 مش مقروء · الإقلاع مش مقروء · مفيش نسخة احتياطية متحققة مسجّلة في التطبيق
+--- PASS: TestWindowsInstallReaders (7.78s)
+PASS
+ok  	laptopbox	7.800s
+GO_TEST_EXIT=0

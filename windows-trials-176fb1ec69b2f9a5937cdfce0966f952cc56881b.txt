@@ -1,0 +1,13 @@
+=== RUN   TestWindowsRegistryTrials
+    windows_registry_trials_test.go:32: نظام التشغيل: Windows/
+    windows_registry_trials_test.go:39: === البند: إيقاف تطبيقات الخلفية (bgapps)
+    windows_registry_trials_test.go:24: TRIAL bgapps before="مش موجودة" wrote="1|2" read="1" restored="{\"v\":\"absent\"}" final="مش موجودة" ok=true
+    windows_registry_trials_test.go:71: MASK bgapps before="" after="" final="" prior={"v":"absent"}
+    windows_registry_trials_test.go:39: === البند: تقليل مؤثرات الواجهة (fx)
+    windows_registry_trials_test.go:24: TRIAL fx before="مش موجودة" wrote="1|2" read="2" restored="{\"v\":\"absent\",\"m\":\"9e3e078012000000\"}" final="مش موجودة" ok=true
+    windows_registry_trials_test.go:71: MASK fx before="9e3e078012000000" after="9012038010000000" final="9e3e078012000000" prior={"v":"absent","m":"9e3e078012000000"}
+    windows_registry_trials_test.go:24: TRIAL speed:LaptopToolboxSelfTest before="on" wrote="off" read="off" restored="on" final="on" ok=true
+--- PASS: TestWindowsRegistryTrials (10.84s)
+PASS
+ok  	laptopbox	10.852s
+GO_TEST_EXIT=0
