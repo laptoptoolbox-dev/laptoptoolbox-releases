@@ -1,10 +1,13 @@
-# E2E على ويندوز حقيقي: بيشغّل الملف التنفيذي المبني فعلًا وبيتعامل معاه من الـAPI
-# بتاعه على 127.0.0.1 — فحص صحة حقيقي، نسخة احتياطية حقيقية في مجلد صريح، ورفض
-# القرص D:، وفحص تحديث حقيقي على المانيفست الحي مع تنزيل والتحقق من البصمة.
+# E2E على ويندوز حقيقي: بيشغّل الملف التنفيذي المبني فعلًا ويتعامل معاه من الـAPI
+# بتاعه على 127.0.0.1 — فحص صحة حقيقي، نسخة احتياطية في مجلد صريح مع التأكد إن
+# الملفات نفسها وصلت، ورفض القرص D:، وفحص تحديث على المانيفست الحي مع تحقق
+# مستقل من التوقيع والبصمة (مش بكلام البرنامج عن نفسه).
 #
 # كل خطوة بتطبع PASS أو FAIL، والسكربت بيرجع 1 لو فيه أي FAIL.
+
 param(
   [Parameter(Mandatory = $true)][string]$Exe,
+  [Parameter(Mandatory = $true)][string]$ExpectVersion,
   [string]$Work = "C:\ltb-e2e"
 )
 
@@ -14,7 +17,20 @@ function Pass($m) { Write-Host "PASS: $m" }
 function Fail($m) { Write-Host "FAIL: $m"; $script:fail++ }
 function Note($m) { Write-Host "INFO: $m" }
 
+if (Test-Path $Work) { Remove-Item -Recurse -Force $Work -ErrorAction SilentlyContinue }
 New-Item -ItemType Directory -Force -Path $Work | Out-Null
+
+# ---------- 0) مجلد مستخدم معزول: مفيش لمس لبيانات المستخدم الحقيقي ----------
+$home2 = Join-Path $Work "user"
+$appdata = Join-Path $home2 "AppData\Roaming"
+$local = Join-Path $home2 "AppData\Local"
+$docs = Join-Path $home2 "Documents"
+foreach ($d in @($home2, $appdata, $local, $docs)) { New-Item -ItemType Directory -Force -Path $d | Out-Null }
+$env:USERPROFILE = $home2
+$env:APPDATA = $appdata
+$env:LOCALAPPDATA = $local
+Note "مجلد مستخدم معزول: $home2"
+
 $stdout = Join-Path $Work "app-stdout.txt"
 $stderr = Join-Path $Work "app-stderr.txt"
 
@@ -22,12 +38,11 @@ $stderr = Join-Path $Work "app-stderr.txt"
 $p = Start-Process -FilePath $Exe -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
 Note "started pid $($p.Id)"
 
-$url = $null
+$url = $null; $port = $null
 for ($i = 0; $i -lt 60; $i++) {
   Start-Sleep -Milliseconds 500
   if (Test-Path $stdout) {
-    $txt = Get-Content $stdout -Raw
-    $m = [regex]::Match($txt, "http://127\.0\.0\.1:(\d+)/t/([A-Za-z0-9]+)")
+    $m = [regex]::Match((Get-Content $stdout -Raw), "http://127\.0\.0\.1:(\d+)/t/([A-Za-z0-9]+)")
     if ($m.Success) { $url = $m.Value; $port = $m.Groups[1].Value; break }
   }
   if ($p.HasExited) { break }
@@ -44,112 +59,127 @@ $base = "http://127.0.0.1:$port"
 $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
 try {
   Invoke-WebRequest -Uri $url -WebSession $session -UseBasicParsing -TimeoutSec 30 | Out-Null
-  Pass "الدخول بالتكيت نجح (الكوكي اتظبط)"
+  Pass "الدخول بالتكيت نجح"
 } catch {
   Fail "الدخول بالتكيت فشل: $($_.Exception.Message)"
   exit 1
 }
 
 function Api([string]$method, [string]$path, $body = $null) {
-  $args = @{ Uri = "$base$path"; Method = $method; WebSession = $session; UseBasicParsing = $true; TimeoutSec = 120 }
+  $a = @{ Uri = "$base$path"; Method = $method; WebSession = $session; UseBasicParsing = $true; TimeoutSec = 180 }
   if ($null -ne $body) {
-    $args.Body = ($body | ConvertTo-Json -Compress)
-    $args.ContentType = "application/json"
+    $a.Body = ($body | ConvertTo-Json -Compress)
+    $a.ContentType = "application/json"
   }
-  return Invoke-RestMethod @args
+  return Invoke-RestMethod @a
 }
 
-# ---------- 2) فحص صحة حقيقي ----------
+# ---------- 2) النسخة اللي بنختبرها هي اللي اتوقعت ----------
 try {
+  $notice = Api "GET" "/api/update/notice"
+  if ($notice.current -eq $ExpectVersion) {
+    Pass "الملف اللي بنختبره بيقول إنه $($notice.current) زي المتوقع"
+  } else {
+    Fail "الملف اللي بنختبره بيقول $($notice.current) والمتوقع $ExpectVersion"
+  }
+} catch { Fail "قراءة نسخة البرنامج: $($_.Exception.Message)" }
+
+# ---------- 3) فحص صحة حقيقي ----------
+try {
+  $scanAt = Get-Date
   $scan = Api "POST" "/api/scan" @{}
   Note "scan: $($scan | ConvertTo-Json -Compress)"
-  $deadline = (Get-Date).AddMinutes(6)
-  $done = $false
+  $deadline = (Get-Date).AddMinutes(8)
+  $finished = $false
+  $sawTotal = $false
   while ((Get-Date) -lt $deadline) {
     Start-Sleep -Seconds 5
     $pr = Api "GET" "/api/scan/progress"
-    if (-not $pr.running) { $done = $true; break }
+    if ([int]$pr.total -gt 0) { $sawTotal = $true }
+    # لازم الفحص يبدأ فعلًا (total>0) وبعدين يخلص. مجرد running=false مش دليل.
+    if ($sawTotal -and (-not $pr.running) -and [int]$pr.done -ge [int]$pr.total) { $finished = $true; break }
   }
-  if (-not $done) { Fail "الفحص ما خلصش في 6 دقايق" } else { Pass "الفحص خلص" }
+  if (-not $sawTotal) { Fail "الفحص ما بدأش خالص (total فضل صفر)" }
+  elseif (-not $finished) { Fail "الفحص ما خلصش في 8 دقايق" }
+  else { Pass "الفحص بدأ وخلص فعلًا ($($pr.done)/$($pr.total) قياس)" }
 
   $rep = (Invoke-WebRequest -Uri "$base/report.txt" -WebSession $session -UseBasicParsing -TimeoutSec 60).Content
-  if ($rep -match "تقرير صحة اللابتوب") {
-    Pass "تقرير الفحص الحقيقي اتقرا ($($rep.Length) حرف)"
-  } else {
-    Fail "تقرير الفحص مش جاهز أو مش مفهوم: $($rep.Substring(0, [Math]::Min(120, $rep.Length)))"
+  if ($rep -notmatch "تقرير صحة اللابتوب") { Fail "تقرير الفحص مش جاهز أو مش مفهوم" }
+  else {
+    Pass "تقرير الفحص اتقرا ($($rep.Length) حرف)"
+    # لازم التقرير يكون بتاع الفحص اللي شغّلناه دلوقتي، مش تقرير قديم.
+    $tm = [regex]::Match($rep, "(\d{4}-\d{2}-\d{2} \d{2}:\d{2})")
+    if (-not $tm.Success) { Fail "التقرير مفيهوش وقت، مش قادر أتأكد إنه بتاع الفحص ده" }
+    else {
+      $repTime = [datetime]::ParseExact($tm.Groups[1].Value, "yyyy-MM-dd HH:mm", $null)
+      if ($repTime -ge $scanAt.AddMinutes(-2)) { Pass "التقرير بتاع الفحص ده (وقته $($tm.Groups[1].Value))" }
+      else { Fail "التقرير قديم (وقته $($tm.Groups[1].Value) والفحص بدأ $($scanAt.ToString('yyyy-MM-dd HH:mm')))" }
+    }
   }
-  # لازم يكون فيه قياسات فعلية، مش تقرير فاضي.
-  if ($rep -match "القياسات:") { Pass "التقرير فيه قسم القياسات" } else { Fail "التقرير مفيهوش قسم قياسات" }
-} catch {
-  Fail "مسار الفحص: $($_.Exception.Message)"
-}
+} catch { Fail "مسار الفحص: $($_.Exception.Message)" }
 
-# ---------- 3) النسخة الاحتياطية: مكان صريح، ورفض D: ----------
+# ---------- 4) النسخة الاحتياطية ----------
 try {
   $dst = Join-Path $Work "backup-dst"
   New-Item -ItemType Directory -Force -Path $dst | Out-Null
-  $docs = Join-Path $env:USERPROFILE "Documents"
-  New-Item -ItemType Directory -Force -Path $docs | Out-Null
-  "e2e file one" | Set-Content (Join-Path $docs "e2e-one.txt")
-  "e2e file two" | Set-Content (Join-Path $docs "e2e-two.txt")
+  $f1 = Join-Path $docs "e2e-one.txt"; $f2 = Join-Path $docs "e2e-two.txt"
+  "e2e file one" | Set-Content $f1
+  "e2e file two" | Set-Content $f2
 
   $r = Api "POST" "/api/backup/dest" @{ dst = "D:\Backups" }
-  if ($r.ok -eq $false -and $r.why -match "مستثنى") {
-    Pass "القرص D: اترفض كمكان نسخة: $($r.why)"
-  } else {
-    Fail "القرص D: ما اترفضش زي المتوقع: $($r | ConvertTo-Json -Compress)"
-  }
+  if ($r.ok -eq $false -and $r.why -match "مستثنى") { Pass "القرص D: اترفض كمكان نسخة" }
+  else { Fail "القرص D: ما اترفضش: $($r | ConvertTo-Json -Compress)" }
 
   $r = Api "POST" "/api/backup/dest" @{ dst = $dst }
-  if ($r.ok -eq $true) { Pass "مكان النسخة الصريح اتحفظ: $dst" } else { Fail "مكان النسخة اترفض: $($r | ConvertTo-Json -Compress)" }
+  if ($r.ok -eq $true) { Pass "مكان النسخة الصريح اتحفظ" } else { Fail "مكان النسخة اترفض: $($r | ConvertTo-Json -Compress)" }
 
   $plan = Api "GET" "/api/backup/plan"
-  Note "plan: $($plan | ConvertTo-Json -Compress)"
-  if ($plan.ok -eq $true -and [int]$plan.files -gt 0) { Pass "الخطة شافت $($plan.files) ملف للنسخ" } else { Fail "الخطة مش سليمة" }
+  if ($plan.ok -eq $true -and [int]$plan.files -gt 0) { Pass "الخطة شافت $($plan.files) ملف" } else { Fail "الخطة مش سليمة: $($plan | ConvertTo-Json -Compress)" }
 
   $run = Api "POST" "/api/backup/run" @{}
-  if ($run.ok -eq $true) { Pass "النسخة الاحتياطية اتنفذت وتحققت" } else { Fail "النسخة فشلت: $($run | ConvertTo-Json -Compress)" }
+  if ($run.ok -eq $true) { Pass "النسخة اتنفذت وتحققت" } else { Fail "النسخة فشلت: $($run | ConvertTo-Json -Compress)" }
 
   $made = Get-ChildItem -Path $dst -Directory -Filter "LaptopToolbox-backup-*" -ErrorAction SilentlyContinue
-  if ($made) {
-    $n = (Get-ChildItem -Path $made[0].FullName -Recurse -File | Measure-Object).Count
-    if ($n -gt 0) { Pass "الملفات وصلت فعلًا: $n ملف في $($made[0].Name)" } else { Fail "مجلد النسخة موجود بس فاضي" }
-  } else {
-    Fail "مفيش مجلد نسخة في المكان اللي اخترناه"
+  if (-not $made) { Fail "مفيش مجلد نسخة في المكان اللي اخترناه" }
+  else {
+    $copied = Get-ChildItem -Path $made[0].FullName -Recurse -File
+    foreach ($want in @("e2e-one.txt", "e2e-two.txt")) {
+      $hit = $copied | Where-Object { $_.Name -eq $want }
+      if ($hit) {
+        $orig = Get-FileHash (Join-Path $docs $want) -Algorithm SHA256
+        if ($hit.Count -eq 1 -and (Get-FileHash $hit[0].FullName -Algorithm SHA256).Hash -eq $orig.Hash) {
+          Pass "الملف $want وصل نسخة مطابقة بالبصمة"
+        } else { Fail "الملف $want موجود بس مش مطابق أو مكرر" }
+      } else { Fail "الملف $want مش موجود في النسخة" }
+    }
   }
-} catch {
-  Fail "مسار النسخة الاحتياطية: $($_.Exception.Message)"
-}
+} catch { Fail "مسار النسخة الاحتياطية: $($_.Exception.Message)" }
 
-# ---------- 4) التحديث: مانيفست حي، تنزيل، وبصمة ----------
+# ---------- 5) التحديث: تحقق مستقل من التوقيع والبصمة ----------
 try {
-  $notice = Api "GET" "/api/update/notice"
-  Note "notice: $($notice | ConvertTo-Json -Compress)"
-  if ($notice.current) { Pass "البرنامج بيقول نسخته الحالية: $($notice.current)" } else { Fail "مفيش رقم نسخة من البرنامج" }
-
   $chk = Api "POST" "/api/update/check" @{}
   Note "check: $($chk | ConvertTo-Json -Compress)"
   if ($chk.ok -eq $true) {
-    Pass "فيه تحديث أحدث معلن: $($chk.version) (الحالي $($chk.current))"
-    $tmp = Join-Path $Work "manifest-exe.exe"
-    Invoke-WebRequest -Uri $chk.url -OutFile $tmp -UseBasicParsing -TimeoutSec 300
-    $h = (Get-FileHash -Path $tmp -Algorithm SHA256).Hash.ToLower()
-    $size = (Get-Item $tmp).Length
-    if ($h -eq $chk.sha256.ToLower() -and $size -eq [int64]$chk.size) {
-      Pass "الملف اللي المانيفست بيشاور عليه اتنزّل وبصمته وحجمه مطابقين"
-    } else {
-      Fail "بصمة/حجم الملف المنزّل مش مطابق للمانيفست ($h / $size)"
-    }
+    Pass "فيه تحديث أحدث معلن: $($chk.version)"
+    $man = Join-Path $Work "manifest.b64"
+    Invoke-WebRequest -Uri "https://raw.githubusercontent.com/laptoptoolbox-dev/laptoptoolbox-releases/main/manifest.json" -OutFile $man -UseBasicParsing -TimeoutSec 120
+    $dl = Join-Path $Work "manifest-exe.exe"
+    Invoke-WebRequest -Uri $chk.url -OutFile $dl -UseBasicParsing -TimeoutSec 600
+    Push-Location (Join-Path $PSScriptRoot "..\..")
+    $vout = & go run ./src/tools/verify-manifest -manifest $man -exe $dl -source ./src/update.go 2>&1
+    $vcode = $LASTEXITCODE
+    Pop-Location
+    $vout | ForEach-Object { Write-Host $_ }
+    if ($vcode -eq 0) { Pass "تحقق مستقل: توقيع المانيفست صحيح والملف مطابق للبصمة" }
+    else { Fail "التحقق المستقل فشل (كود $vcode)" }
   } elseif ($chk.upToDate -eq $true) {
     Pass "المانيفست الحي اتحقق والنسخة الحالية مش أقدم منه: $($chk.why)"
   } else {
     Fail "فحص التحديث فشل: $($chk | ConvertTo-Json -Compress)"
   }
-} catch {
-  Fail "مسار التحديث: $($_.Exception.Message)"
-}
+} catch { Fail "مسار التحديث: $($_.Exception.Message)" }
 
-# ---------- 5) قفل البرنامج ----------
+# ---------- 6) قفل البرنامج ----------
 try { Api "POST" "/api/quit" @{} | Out-Null } catch {}
 Start-Sleep -Seconds 2
 if (-not $p.HasExited) { try { Stop-Process -Id $p.Id -Force } catch {} }

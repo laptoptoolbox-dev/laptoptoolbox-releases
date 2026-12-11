@@ -28,7 +28,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.3.50"
+const version = "1.3.51"
 const GB = 1 << 30
 const MB = 1 << 20
 
