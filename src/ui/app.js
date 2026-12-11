@@ -1574,9 +1574,18 @@ $('#bupdchk').addEventListener('click', async () => {
   } catch (e) { txt('#updinfo', netWhy(e)); }
 });
 // ت٢: إشعار تحديث من الفحص اللي في الخلفية (كل ٦ ساعات). إشعار بس، مفيش تنزيل.
+// 1.3.57: مسار البرنامج لو مش مكانه، ده أول حاجة المستخدم يشوفها.
+function showPathWarn(msg) {
+  const box = $('#pathbanner');
+  if (!box) return;
+  if (!msg) { box.hidden = true; box.textContent = ''; return; }
+  box.hidden = false;
+  box.textContent = msg;
+}
 async function pollUpdateNotice() {
   try {
     const n = await fetch('/api/update/notice').then((r) => r.json());
+    showPathWarn(n && n.pathWarn);
     if (!n || !n.ok || !n.newer) return;
     const box = $('#updnotice');
     box.hidden = false;
@@ -1590,6 +1599,7 @@ setInterval(pollUpdateNotice, 600000);
   try {
     const n = await fetch('/api/update/notice').then((r) => r.json());
     if (n && n.current) txt('#updcur', n.current);
+    showPathWarn(n && n.pathWarn);
   } catch (e) {}
 })();
 

@@ -62,6 +62,7 @@ var allowedCmds = map[string]string{
 	"clean-list":    "قائمة بنود التنظيف بالحجم والحالة (قراءة فقط)",
 	"clean-last":    "نتيجة آخر تنفيذ تنظيف: أرقام وأسباب الفشل بالعربي، دون أي مسار (قراءة فقط)",
 	"recycle-probe": "فحص سلة المحذوفات: عدّ الملفات القابلة للمسح والمرفوضة وسبب كل رفض، دون أي مسار (قراءة فقط)",
+	"space-top":     "أكبر المجلدات على قرص النظام بأحجامها (قراءة فقط، أسماء مجلدات فقط بلا مسارات)",
 	"speed-apply":   "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
 	"clean-apply":   "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
 	"update":        "تحديث ذاتي: قراءة المانيفست والتحقق منه وتنزيل النسخة الجديدة وتجهيز المساعد",
@@ -81,6 +82,7 @@ var cmdTitles = map[string]string{
 	"clean-list":    "قائمة بنود التنظيف",
 	"clean-last":    "نتيجة آخر تنظيف",
 	"recycle-probe": "فحص سلة المحذوفات",
+	"space-top":     "أكبر مجلدات القرص",
 	"speed-apply":   "تنفيذ بنود التسريع",
 	"clean-apply":   "تنفيذ بنود التنظيف",
 	"update":        "تحديث البرنامج",
@@ -118,7 +120,7 @@ func cmdItems() []map[string]any {
 var readOnly = map[string]bool{
 	"ping": true, "scan": true, "scan-detail": true, "log": true,
 	"diag": true, "detail": true, "speed-list": true, "clean-list": true,
-	"clean-last": true, "recycle-probe": true,
+	"clean-last": true, "recycle-probe": true, "space-top": true,
 }
 
 // approvalCmds: أوامر بتغيّر حاجة — كلها بتمر على مسار الموافقة على الشاشة.
@@ -166,11 +168,41 @@ func queueApproval(c *command) {
 	pendings[c.ID] = c
 	pendHash[c.ID] = cmdHash(c)
 	pendOrder = append(pendOrder, c.ID)
+	// 1.3.57: أمر مستني موافقة واللوحة مقفولة = مفيش أي حاجة على الشاشة.
+	// بنفتح اللوحة بنفسنا على الأمر المستني بدل ما يفضل مستني في صمت.
+	go notifyPendingCommand()
 	if len(pendOrder) > 50 {
 		delete(pendings, pendOrder[0])
 		delete(pendHash, pendOrder[0])
 		pendOrder = pendOrder[1:]
 	}
+}
+
+// notifyPendingCommand (1.3.57): أمر محتاج موافقة، واللوحة مش مفتوحة، فمفيش
+// أي إشارة على الشاشة. بنفتح اللوحة على الأمر المستني. لو اللوحة مفتوحة
+// (نبضها حديث) مفيش أي حاجة بنعملها، ومابنفتحش أكتر من مرة كل ٥ دقايق.
+var (
+	pendingNotifyMu   sync.Mutex
+	pendingNotifyLast time.Time
+)
+
+func notifyPendingCommand() {
+	if lp := lastPing.Load(); lp > 0 && time.Since(time.Unix(0, lp)) < 20*time.Second {
+		return
+	}
+	pendingNotifyMu.Lock()
+	if !pendingNotifyLast.IsZero() && time.Since(pendingNotifyLast) < 5*time.Minute {
+		pendingNotifyMu.Unlock()
+		return
+	}
+	pendingNotifyLast = time.Now()
+	pendingNotifyMu.Unlock()
+	port := panelPort
+	if port <= 0 {
+		return
+	}
+	ok := openPanel(fmt.Sprintf("http://127.0.0.1:%d/t/%s", port, newTicket()))
+	logEv("pending-notify", map[string]any{"opened": ok})
 }
 
 // purgeExpiredPendingLocked: أي أمر معلّق عدّى وقته بيتشال من القايمة.
@@ -978,6 +1010,29 @@ func runCommandBounded(c *command, d time.Duration) (map[string]any, error) {
 // الفحص بيكمل بعده في الخلفية؛ الرد بيروح للمستخدم في أقرب وقت.
 var scanFirstPartial = 20 * time.Second
 
+// rawForRead (1.3.57): آخر فحص كامل، أو اللي خلص من الفحص الجاري لو لسه
+// ما خلصش. بيرجع nil بس لما مفيش أي قياس واحد خلص.
+func rawForRead() *Raw {
+	mu.Lock()
+	raw := lastRaw
+	mu.Unlock()
+	if raw != nil {
+		return raw
+	}
+	// الفحص لازم يكون شغال فعلًا؛ لو مفيش فحص جاري، الإجابة الصح «مفيش فحص».
+	scanMu.Lock()
+	running := len(scanRunning) > 0
+	scanMu.Unlock()
+	if !running {
+		return nil
+	}
+	praw, missing := scanPartial()
+	if len(missing) >= len(rawProbeKeys) && len(praw.Mem.Data) == 0 && len(praw.Disks.Data) == 0 {
+		return nil
+	}
+	return praw
+}
+
 // scanSum: أعداد الفحص. partial معناه إن فيه قياسات لسه ما خلصتش، وmissing عدّها.
 func scanSum(rep *Report, missing int, partial bool) map[string]any {
 	high, mid := 0, 0
@@ -1048,9 +1103,7 @@ func runCommand(c *command) (map[string]any, error) {
 		}
 	case "scan-detail":
 		// قراءة بس: مفيش فحص جديد، ومفيش أي تفصيلة شخصية — أسماء من جدول ثابت ونوع فشل.
-		mu.Lock()
-		raw := lastRaw
-		mu.Unlock()
+		raw := rawForRead()
 		if raw == nil {
 			return nil, errors.New("لا يوجد فحص حديث على الجهاز، شغّل فحصًا أولًا")
 		}
@@ -1058,10 +1111,12 @@ func runCommand(c *command) (map[string]any, error) {
 	case "recycle-probe":
 		rep := recycleProbe(recycleRoots(), currentUserSID(), openForDeleteWindows)
 		return probePayload(rep), nil
+	case "space-top":
+		return topFoldersPayload(), nil
 	case "clean-last":
 		if r, ok := readCleanLast(); ok {
 			return map[string]any{"ok": r.OK, "item": r.Item, "freed": r.Freed, "deleted": r.Deleted,
-				"failed": r.Failed, "fails_n": r.Fails, "reasons": r.Reasons, "at": r.At}, nil
+				"failed": r.Failed, "fails_n": r.Fails, "reasons": r.Reasons, "at": r.At, "batch": r.Batch}, nil
 		}
 		return map[string]any{"ok": true, "none": true}, nil
 	case "log":
@@ -1087,8 +1142,18 @@ func runCommand(c *command) (map[string]any, error) {
 		mu.Lock()
 		raw, rep := lastRaw, lastRep
 		mu.Unlock()
-		if raw == nil || rep == nil {
+		// 1.3.57: أول فحص بعد تشغيل البرنامج بياخد دقايق، وكانت الأوامر دي
+		// بترد «مفيش فحص» واللوحة في نفس اللحظة بتعرض نتيجة جزئية. دلوقتي
+		// بنقرا الجزئي بدل ما ننكر وجوده.
+		if raw == nil {
+			raw = rawForRead()
+			rep = nil
+		}
+		if raw == nil {
 			return nil, errors.New("لا يوجد فحص حديث على الجهاز، شغّل فحصًا أولًا")
+		}
+		if rep == nil {
+			rep = analyze(raw)
 		}
 		return detailPayload(raw, rep), nil
 	case "speed-list":
@@ -1293,13 +1358,57 @@ func summaryText(c *command, sum map[string]any, ok bool, why string) string {
 	case "recycle-probe":
 		rep := recycleProbe(recycleRoots(), currentUserSID(), openForDeleteWindows)
 		return rep.Summary
+	case "space-top":
+		items, _ := sum["items"].([]map[string]any)
+		if len(items) == 0 {
+			return "مقدرتش أقرا مجلدات القرص"
+		}
+		parts := []string{}
+		for i, it := range items {
+			if i >= 3 {
+				break
+			}
+			b, _ := it["bytes"].(int64)
+			parts = append(parts, fmt.Sprint(it["name"])+" "+fmtB(float64(b)))
+		}
+		fr, _ := sum["free"].(int64)
+		tt, _ := sum["total"].(int64)
+		return "أكبر المجلدات: " + strings.Join(parts, "، ") + " — والفاضي " + fmtB(float64(fr)) + " من " + fmtB(float64(tt))
 	case "clean-last":
 		if r, ok := readCleanLast(); ok {
+			if len(r.Batch) > 0 {
+				okN, freedMB := 0, int64(0)
+				names := []string{}
+				for _, b := range r.Batch {
+					if b.OK {
+						okN++
+						freedMB += b.Freed / (1024 * 1024)
+					}
+					names = append(names, b.Name)
+				}
+				return fmt.Sprintf("آخر تنفيذ: دفعة تنظيف من %d بند (%s)، نجح %d، تحرّر %d ميجابايت",
+					len(r.Batch), strings.Join(names, "، "), okN, freedMB)
+			}
 			return fmt.Sprintf("آخر تنفيذ %s: أُفرغ %d بايت، اتمسح %d، فشل %d، الأسباب: %v", r.Item, r.Freed, r.Deleted, r.Failed, r.Reasons)
 		}
 		return "مفيش تنفيذ تنظيف مسجّل"
 	case "log":
-		return "سجل: " + strconv.Itoa(n("lines")) + " سطر قُرئ"
+		// 1.3.57: العدّاد نفسه بيطلع في الرد، مش سطر واحد يقول «قُرئ».
+		// أسماء الأحداث من قاموس ثابت ومفيش أي نص حر.
+		head := "سجل: " + strconv.Itoa(n("lines")) + " سطر قُرئ"
+		if evs, ok := sum["events"].(map[string]int); ok && len(evs) > 0 {
+			keys := make([]string, 0, len(evs))
+			for k := range evs {
+				keys = append(keys, k)
+			}
+			sortStrings(keys)
+			parts := make([]string, 0, len(keys))
+			for _, k := range keys {
+				parts = append(parts, k+" "+strconv.Itoa(evs[k]))
+			}
+			head += ". الأنواع: " + strings.Join(parts, "، ")
+		}
+		return head
 	case "diag":
 		return "قُرئ تقرير التشخيص على الجهاز"
 	case "patch":

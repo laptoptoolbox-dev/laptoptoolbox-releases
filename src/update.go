@@ -588,6 +588,36 @@ func checkCurExe(p string) error {
 	return nil
 }
 
+// pathWarning (1.3.57): لو البرنامج شغال من مكان مش مكانه، ده بيبان في شريط
+// فوق اللوحة بجملة واحدة وإجراء واحد. قبل كده كانت الجملة مدفونة في سطر
+// تحت تاب التحديث، وضيّعت على المستخدم عشرين دقيقة وهو بيدوّر ليه التحديث
+// مش بيتركّب. الحالة دي بالظبط: نسخة اتحمّلت باسم «Unconfirmed 356503.exe»
+// من المتصفح وشغالة من مجلد مؤقت.
+func pathWarning() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	exe = filepath.Clean(exe)
+	base := filepath.Base(exe)
+	dir := filepath.Dir(exe)
+	const action = " اقفل البرنامج، ونزّل النسخة من صفحة الإصدارات، وحطها في مجلد ثابت زي C:\\LaptopToolbox، وشغّلها من هناك."
+	if base != "LaptopToolbox.exe" && base != "LaptopToolbox" {
+		return "البرنامج شغال من ملف اسمه «" + base + "»، والاسم ده مش اسم البرنامج، فالتحديث الذاتي مش هيشتغل منه." + action
+	}
+	if tmp := os.TempDir(); tmp != "" {
+		t := strings.ToLower(filepath.Clean(tmp))
+		d := strings.ToLower(dir)
+		if d == t || strings.HasPrefix(d, t+string(filepath.Separator)) {
+			return "البرنامج شغال من مجلد مؤقت (مجلد تنزيلات المتصفح)، فالتحديث الذاتي مش هيشتغل منه." + action
+		}
+	}
+	if insideDir(exe, updateDir()) {
+		return "البرنامج شغال من مجلد التحديث، فالتحديث الذاتي مش هيشتغل منه. اقفل البرنامج وشغّله من مجلده الأصلي."
+	}
+	return ""
+}
+
 // stageVerdict: كل الشروط اللي لازم تتحقق قبل أي استبدال، من غير أي ثقة في argv.
 func stageVerdict(pl updatePlan, now time.Time, current string) (*Manifest, error) {
 	var m Manifest
@@ -1166,9 +1196,10 @@ func startUpdateChecker() {
 // registerUpdateNotice: الإشعار اللي الواجهة بتقراه — قراءة بس.
 func registerUpdateNotice(mux *http.ServeMux) {
 	mux.HandleFunc("/api/update/notice", guard(func(w http.ResponseWriter, r *http.Request) {
+		pw := pathWarning()
 		n, ok := readNotice()
 		if !ok {
-			js(w, map[string]any{"ok": true, "version": "", "newer": false, "current": version})
+			js(w, map[string]any{"ok": true, "version": "", "newer": false, "current": version, "pathWarn": pw})
 			return
 		}
 		newer := false
@@ -1176,6 +1207,6 @@ func registerUpdateNotice(mux *http.ServeMux) {
 			newer = true
 		}
 		js(w, map[string]any{"ok": true, "version": n.Version, "notes": n.Notes, "at": n.At,
-			"newer": newer, "current": version})
+			"newer": newer, "current": version, "pathWarn": pw})
 	}))
 }

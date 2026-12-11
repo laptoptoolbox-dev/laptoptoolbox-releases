@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -578,6 +579,60 @@ func parseApplyIDs(arg string, re *regexp.Regexp) ([]string, error) {
 	return out, nil
 }
 
+// topFoldersPayload (1.3.57): أكبر المجلدات على قرص النظام، أحجام بس.
+// السبب: السؤال «فين راحت الـ٥٨ جيجا» ما كانش ليه أي جواب من القناة، ولا من
+// اللوحة، لأن تبويب المساحة بيقيس عشر مجلدات معروفة بس. ده بيمشي على
+// المستوى الأول من القرص كله + ملفات النظام الكبيرة، ومفيش أي مسار جوه أي
+// مجلد بيطلع بره الجهاز: أسماء المجلدات اللي المستخدم شايفها بنفسه.
+func topFoldersPayload() map[string]any {
+	root := os.Getenv("SystemDrive")
+	if root == "" {
+		root = "C:"
+	}
+	root += `\`
+	type row struct {
+		name    string
+		bytes   int64
+		partial bool
+	}
+	rows := []row{}
+	deadline := time.Now().Add(80 * time.Second)
+	if ents, err := os.ReadDir(root); err == nil {
+		for _, e := range ents {
+			if !e.IsDir() {
+				continue
+			}
+			left := time.Until(deadline)
+			if left <= 0 {
+				break
+			}
+			lim := 12 * time.Second
+			if left < lim {
+				lim = left
+			}
+			n, partial, ok := dirSize(filepath.Join(root, e.Name()), lim)
+			if ok {
+				rows = append(rows, row{e.Name(), n, partial})
+			}
+		}
+	}
+	for _, f := range []string{"hiberfil.sys", "pagefile.sys", "swapfile.sys"} {
+		if st, err := os.Stat(filepath.Join(root, f)); err == nil {
+			rows = append(rows, row{f, st.Size(), false})
+		}
+	}
+	sort.Slice(rows, func(i, j int) bool { return rows[i].bytes > rows[j].bytes })
+	out := []map[string]any{}
+	for i, r := range rows {
+		if i >= 20 {
+			break
+		}
+		out = append(out, map[string]any{"name": r.name, "bytes": r.bytes, "partial": r.partial})
+	}
+	free, total, ok := freeBytes(root)
+	return map[string]any{"items": out, "n": len(rows), "free": free, "total": total, "free_ok": ok}
+}
+
 // cleanApply: تنفيذ بنود تنظيف صادرة من قائمة، بلا بنود نهائية وبلا بنود محتاجة مدير.
 func cleanApply(arg string, now time.Time) (map[string]any, error) {
 	ids, err := parseApplyIDs(arg, reApplyID)
@@ -617,6 +672,7 @@ func cleanApply(arg string, now time.Time) (map[string]any, error) {
 	_, drive := sysVars()
 	before, _, _ := opsFree(drive + `\`)
 	results := []map[string]any{}
+	batch := []cleanLastItem{}
 	changed := 0
 	var freed int64
 	for _, t := range targets {
@@ -636,9 +692,21 @@ func cleanApply(arg string, now time.Time) (map[string]any, error) {
 			freed += f
 		}
 		logEv("chan-clean-apply", map[string]any{"id": r["id"], "ok": r["ok"], "freed_mb": r["freed_mb"]})
+		batch = append(batch, cleanLastItem{Item: it.ID, Name: it.Name, Freed: f, OK: err == nil, Deleted: 0})
 		results = append(results, r)
 	}
 	after, _, _ := opsFree(drive + `\`)
+	// السجل بيتكتب هنا كمان، مش في اللوحة بس: دفعة القناة بتتسجل بالبند والرقم.
+	saveCleanLast(cleanLast{
+		OK:      changed == len(results),
+		Item:    "batch",
+		Freed:   freed,
+		Deleted: 0,
+		Failed:  len(results) - changed,
+		Fails:   0,
+		Reasons: map[string]int{},
+		Batch:   batch,
+	})
 	return map[string]any{
 		"items":          results,
 		"n":              len(results),

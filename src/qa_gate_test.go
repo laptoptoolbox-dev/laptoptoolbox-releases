@@ -74,6 +74,8 @@ func TestQAEveryNonReadOnlyCommandNeedsClick(t *testing.T) {
 		"diag": true, "detail": true, "speed-list": true, "clean-list": true,
 		// 1.3.22: قراءة بس — فحص السلة ونتيجة آخر تنفيذ، مابيغيّروش حاجة.
 		"clean-last": true, "recycle-probe": true,
+		// 1.3.57: أكبر المجلدات — أحجام بس، قراءة فقط.
+		"space-top": true,
 	}
 	for cmd := range allowedCmds {
 		if readOnly[cmd] {

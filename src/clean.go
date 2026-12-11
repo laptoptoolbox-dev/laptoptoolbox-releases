@@ -389,6 +389,18 @@ type cleanLast struct {
 	Fails   int            `json:"fails_n"`
 	Reasons map[string]int `json:"reasons"`
 	At      string         `json:"at"`
+	// 1.3.57: دفعة من القناة بتتسجل بندًا بند. قبل كده القناة ما كانتش
+	// بتكتب السجل خالص، فـ«آخر تنفيذ» كان بيفضل بيقول حاجة قديمة.
+	Batch []cleanLastItem `json:"batch,omitempty"`
+}
+
+// cleanLastItem: بند واحد جوه دفعة تنظيف.
+type cleanLastItem struct {
+	Item    string `json:"item"`
+	Name    string `json:"name"`
+	Freed   int64  `json:"freed"`
+	OK      bool   `json:"ok"`
+	Deleted int    `json:"deleted"`
 }
 
 func cleanLastPath() string { return filepath.Join(dataDirPath(), "clean-last.json") }

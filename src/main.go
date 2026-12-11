@@ -28,7 +28,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.3.56"
+const version = "1.3.57"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -345,6 +345,17 @@ func scanPartial() (*Raw, []string) {
 var probeRun = probeDispatch
 
 func probeDispatch(key string, timeout time.Duration) Probe {
+	p := probeOne(key, timeout)
+	// 1.3.57: كل قياس ناجح بيتسجل بسطر: أي مسار اشتغل (مباشر ولا PowerShell)
+	// وكام مللي. قبل كده كان الفشل بس اللي بيتسجل، فما كانش فيه طريقة تعرف
+	// من السجل إذا كان القياس المباشر شغال على الجهاز ولا لأ.
+	if p.OK {
+		logEv("probe-ok", map[string]any{"probe": key, "provider": p.Provider, "ms": p.Took.Milliseconds(), "attempts": p.Attempts})
+	}
+	return p
+}
+
+func probeOne(key string, timeout time.Duration) Probe {
 	if p, ok := nativeProbe(key, timeout); ok {
 		if p.OK {
 			return p
