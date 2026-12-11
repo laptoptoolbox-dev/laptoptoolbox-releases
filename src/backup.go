@@ -117,6 +117,12 @@ func planBackup(srcs []string, dst string, now time.Time) *BackupPlan {
 		p.Blocked = "اختار مكان النسخة الاحتياطية أولًا."
 		return p
 	}
+	// 1.3.49: أي خطة بتمسك المكان، حتى لو جاية من إعدادات محفوظة أو من مسار
+	// اتكتب بالإيد — القرص المستثنى مابيتكتبش عليه أبدًا.
+	if why := backupVolumeForbidden(dst); why != "" {
+		p.Blocked = why
+		return p
+	}
 	if st, err := os.Stat(dst); err != nil || !st.IsDir() {
 		p.Blocked = "مكان النسخة مش موجود أو مش مجلد."
 		return p

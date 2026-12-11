@@ -470,7 +470,7 @@ func registerAutoReport(mux *http.ServeMux) {
 		}
 		tok, err := loadTGToken()
 		if err != nil {
-			js(w, map[string]any{"ok": false, "why": err.Error()})
+			js(w, map[string]any{"ok": false, "why": errWhy(err)})
 			return
 		}
 		if strings.TrimSpace(tok) == "" {

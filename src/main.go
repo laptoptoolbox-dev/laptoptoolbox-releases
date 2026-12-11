@@ -6,6 +6,7 @@ import (
 	"embed"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net"
@@ -14,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strconv"
@@ -26,7 +28,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.3.44"
+const version = "1.3.49"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -88,6 +90,38 @@ func rotateLogIfBig(p string) {
 	}
 }
 
+// 1.3.45: حدود قفل البرنامج عند سكوت اللوحة.
+var (
+	panelIdleTick    = 2 * time.Second
+	panelIdleLimit   = 90 * time.Second
+	panelResumeGrace = 20 * time.Second
+	// sleepJump: الفرق بين الساعة الجداريّة والرتيبة اللي بنعتبره نوم للجهاز.
+	sleepJump = 20 * time.Second
+)
+
+// sleptBetween: هل الجهاز كان نايم بين تكّتين؟ الساعة الرتيبة (monotonic) مش بتتحرك
+// وقت النوم، فالجداريّة بتكسب الفرق. من غير الفحص ده، أي استئناف من نوم أطول من
+// ٩٠ ثانية كان بيقفل البرنامج فورًا والتاب لسه مفتوح في المتصفح.
+func sleptBetween(wallGap, monoGap time.Duration) bool {
+	if wallGap <= 0 {
+		return false
+	}
+	return wallGap-monoGap > sleepJump
+}
+
+// waitPingChange: بيدّي اللوحة مهلة قصيرة قبل القفل، ويرجّع true لو النبضة وصلت.
+// الساعة بتتمرر من بره عشان الاختبار يشوف إنه استنى فعلًا، مش إنه رجّع صح بالحظ.
+func waitPingChange(before int64, grace time.Duration, now func() time.Time, sleep func(time.Duration), read func() int64) bool {
+	deadline := now().Add(grace)
+	for now().Before(deadline) {
+		sleep(250 * time.Millisecond)
+		if read() != before {
+			return true
+		}
+	}
+	return read() != before
+}
+
 // ---- probes: fixed read-only PowerShell scripts. No text from outside is ever executed. ----
 var ps = map[string]string{
 	"disks":       `Get-CimInstance Win32_LogicalDisk -Filter "DriveType=3" | Select-Object DeviceID,Size,FreeSpace | ConvertTo-Json -Compress`,
@@ -129,7 +163,9 @@ type Probe struct {
 	Check       string // اسم القياس الداخلي
 	Provider    string // الـprovider الحقيقي (بيظهر في السجل عند أي فشل)
 	Detail      string // الاستثناء الأصلي زي ما ويندوز رجّعه
-	Took        time.Duration
+	// Attempts: ١ للجولة الأولى، ٢ لو القياس اتعاد على انفراد بعد ما ماخلصش.
+	Attempts int
+	Took     time.Duration
 }
 
 // مهل الفحص (1.3.1): لكل قياس مهلة كبيرة، وفيه ميزانية كلية للفحص كله.
@@ -318,7 +354,9 @@ func runPSOnce(key string, timeout time.Duration) Probe {
 	script, src := probeScript(key)
 	p := Probe{Check: key, Provider: probeProvider[key]}
 	if strings.TrimSpace(script) == "" {
-		p.Err = "فحص غير معروف: " + key
+		// 1.3.46: اسم الفحص الداخلي بيتسجل بس، والمستخدم بيشوف سبب عربي.
+		logEv("probe-unknown", map[string]any{"probe": key})
+		p.Err = "الفحص المطلوب مش متاح على النسخة دي"
 		return p
 	}
 	_ = src
@@ -330,7 +368,10 @@ func runPSOnce(key string, timeout time.Duration) Probe {
 	start := time.Now()
 	cmd, tmpFile, err := psCommand(script)
 	if err != nil {
-		p.Err = "لا أستطيع تجهيز السكريبت: " + firstN(err.Error(), 120)
+		// 1.3.46: النص الخام (إنجليزي من ويندوز) بيتسجل في السجل بس.
+		logEv("probe-script-fail", map[string]any{"probe": key, "err": err.Error()})
+		p.Detail = firstN(err.Error(), 300)
+		p.Err = "مش قادر أجهّز الفحص: " + errWhy(err)
 		return p
 	}
 	if tmpFile != "" {
@@ -360,9 +401,10 @@ func runPSOnce(key string, timeout time.Duration) Probe {
 			p.Took, p.Detail = took, why
 			if looksUnsupported(why) {
 				p.Unsupported = true
-				p.Err = "غير مدعوم على هذه النسخة من ويندوز: " + firstN(why, 140)
+				p.Err = "غير مدعوم على هذه النسخة من ويندوز"
 			} else {
-				p.Err = firstN(why, 200)
+				// سبب عربي للمستخدم، والنص الأصلي في Detail للسجل.
+				p.Err = errWhy(errors.New(why))
 			}
 			logProbeFail(p)
 			return p
@@ -376,7 +418,7 @@ func runPSOnce(key string, timeout time.Duration) Probe {
 			return probeFrom([]map[string]any{one}, took)
 		}
 		p.Took, p.Detail = took, firstN(t, 300)
-		p.Err = "رد غير مفهوم من ويندوز: " + firstN(t, 160)
+		p.Err = "رد غير مفهوم من ويندوز — الفحص ما رجعش بيانات مفهومة"
 		logProbeFail(p)
 		return p
 	case <-time.After(timeout):
@@ -389,7 +431,9 @@ func runPSOnce(key string, timeout time.Duration) Probe {
 		p.TimedOut = true
 		p.Took = time.Since(start)
 		p.Detail = "timeout after " + timeout.String()
-		p.Err = fmt.Sprintf("انتهت المهلة: استغرق القياس أكثر من %d ثانية فأُوقف", int(timeout.Seconds()))
+		// 1.3.49: المهلة مش «حاجة غامضة» — معناها إن الجهاز بطيء لدرجة إن القياس
+		// ماخلصش في الوقت اللي إدّيناه، وده لازم يظهر للمستخدم بصراحة.
+		p.Err = fmt.Sprintf("الجهاز بطيء جدًا: القياس ماخلصش في %d ثانية فاتوقف", int(timeout.Seconds()))
 		logProbeFail(p)
 		return p
 	}
@@ -403,7 +447,7 @@ func probeFrom(rows []map[string]any, took time.Duration) Probe {
 			p := Probe{Err: why, Took: took, Detail: why}
 			if looksUnsupported(why) {
 				p.Unsupported = true
-				p.Err = "غير مدعوم على هذه النسخة من ويندوز: " + firstN(why, 140)
+				p.Err = "غير مدعوم على هذه النسخة من ويندوز"
 			}
 			logProbeFail(p)
 			return p
@@ -411,6 +455,111 @@ func probeFrom(rows []map[string]any, took time.Duration) Probe {
 	}
 	return Probe{OK: true, Data: rows, Took: took}
 }
+
+// errWhy: سبب عربي يوصّل للمستخدم، من غير ما يخفي الحقيقة.
+// رسالتنا العربية بتفضل زي ما هي. الرسالة الإنجليزية بتتحوّل لتصنيف عربي قصير
+// + أي كود أو رقم فيها (exit status، كود ويندوز 0x…) عشان السبب يفضل جنب القيمة
+// وقابل للمطابقة في السجل. النص الخام كامل بيتسجل في app.log.
+func errWhy(err error) string {
+	if err == nil {
+		return ""
+	}
+	s := strings.TrimSpace(err.Error())
+	for _, r := range s {
+		if r >= 0x0600 && r <= 0x06FF {
+			return s
+		}
+	}
+	low := strings.ToLower(s)
+	code := errCode(s)
+	suffix := ""
+	if code != "" {
+		suffix = " (كود " + code + ")"
+	}
+	switch {
+	case strings.Contains(low, "exit status"):
+		return "الأمر انتهى من غير نجاح" + suffix
+	case strings.Contains(low, "not supported") || strings.Contains(low, "not recognized") ||
+		strings.Contains(low, "no msft_") || strings.Contains(low, "invalid namespace") ||
+		strings.Contains(low, "cannot find") && strings.Contains(low, "class"):
+		return "مش مدعوم على النسخة دي من ويندوز" + suffix
+	case strings.Contains(low, "being used") || strings.Contains(low, "in use") ||
+		strings.Contains(low, "sharing violation") || strings.Contains(low, "locked"):
+		return "الملف مستخدم من برنامج تاني" + suffix
+	case strings.Contains(low, "access is denied") || strings.Contains(low, "permission") ||
+		strings.Contains(low, "unauthorized") || strings.Contains(low, "denied"):
+		return "النظام رفض الصلاحية" + suffix
+	case strings.Contains(low, "not found") || strings.Contains(low, "no such file") ||
+		strings.Contains(low, "does not exist") || strings.Contains(low, "cannot find the file") ||
+		strings.Contains(low, "cannot find path"):
+		return "الملف أو الأمر مش موجود" + suffix
+	case strings.Contains(low, "timeout") || strings.Contains(low, "deadline") || strings.Contains(low, "timed out"):
+		return "الطلب اتأخر عن الوقت المحدد" + suffix
+	case strings.Contains(low, "connection refused") || strings.Contains(low, "connection reset") ||
+		strings.Contains(low, "broken pipe") || strings.Contains(low, "eof"):
+		return "الاتصال اتقطع" + suffix
+	case strings.Contains(low, "no such host") || strings.Contains(low, "dns"):
+		return "اسم الخادم مش معروف" + suffix
+	}
+	// 1.3.48: السبب مايتشالش. تصنيف عربي + آخر جزء قصير من السبب الأصلي جنبه،
+	// والخام الكامل بيتسجل في السجل المحلي.
+	logEv("err-why-raw", map[string]any{"err": s})
+	parts := []string{}
+	if code != "" {
+		parts = append(parts, "كود "+code)
+	}
+	if tail := errWhyTail(s, errTailMax); tail != "" {
+		parts = append(parts, "السبب: "+tail)
+	}
+	if len(parts) == 0 {
+		return "حصل خطأ داخلي"
+	}
+	return "حصل خطأ داخلي (" + strings.Join(parts, " · ") + ")"
+}
+
+// errTailMax: أقصى طول لآخر جزء من السبب الأصلي اللي بيظهر للمستخدم.
+const errTailMax = 60
+
+// errWhyTail: آخر جزء قصير من السبب الأصلي. الأسطر والمسافات المتكررة بتتوحد،
+// والحروف اللي مش مطبوعة بتتشال، وبناخد آخر errTailMax حرف. الغرض إن السبب يفضل
+// جنب القيمة (قاعدة الصدق)، والخام الكامل يفضل في السجل.
+func errWhyTail(s string, max int) string {
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case r == '\n' || r == '\r' || r == '\t':
+			return ' '
+		case r < 0x20 || r == 0x7f:
+			return -1
+		}
+		return r
+	}, s)
+	s = strings.Join(strings.Fields(s), " ")
+	if s == "" {
+		return ""
+	}
+	r := []rune(s)
+	if len(r) > max {
+		return "…" + string(r[len(r)-max:])
+	}
+	return s
+}
+
+// errCode: كود قابل للمطابقة من نص الخطأ — رقم exit status أو كود ويندوز 0x…
+// (بنسيب الأرقام بس، فمفيش نص إنجليزي بيوصل للمستخدم).
+func errCode(s string) string {
+	if m := reHexCode.FindString(s); m != "" {
+		return m
+	}
+	if m := reExitCode.FindStringSubmatch(s); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+var (
+	reHexCode  = regexp.MustCompile(`0x[0-9a-fA-F]+`)
+	reExitCode = regexp.MustCompile(`exit status (\d+)`)
+)
 
 func firstN(s string, n int) string {
 	if len(s) <= n {
@@ -502,34 +651,59 @@ func str(m map[string]any, k string) string {
 	return ""
 }
 
+// probeOrder: القياسات بترتيب التكلفة، الرخيص الأول.
+// الترتيب مش تفصيلة: على جهاز بطيء القياسات الرخيصة بتخلص في ثواني قبل ما
+// الثقيلة تاخد وقتها، فمفيش قياس بيرجع فاضي لأنه اتزاح ورا قياس تاني.
+var probeOrder = []string{"mem", "disks", "procs", "startup", "events", "battery", "batteryWear", "physical"}
+
+// مهل الفحص (1.3.49): كل قياس له مهلته، ومفيش ميزانية مشتركة بتاكل وقت الباقي.
+//
+// قبل كده كانت ميزانية واحدة (scanBudget) بتتقسم على القياسات المتوازية: أول
+// أربع قياسات تاخد الميزانية كلها، والباقي ياخد الحد الأدنى (٥ ثواني) ويفشل.
+// النتيجة على جهاز بطيء كانت تقرير فاضي بالكامل — وهو بالظبط الجهاز اللي محتاج
+// الفحص. دلوقتي: الجولة الأولى متوازية بمهلة قصيرة، وكل قياس ماخلصش بيتعاد
+// لوحده بمهلة أطول، فقياس واحد بطيء مش بيضيّع الباقي.
+var (
+	scanProbeConcurrency = 2                // اثنان مش أربعة: أربع عمليات PowerShell بتخنق جهاز بطيء
+	scanProbeFirst       = 30 * time.Second // مهلة القياس في الجولة الأولى
+	scanRetryTimeout     = 60 * time.Second // مهلة القياس في إعادة المحاولة، لوحده
+	scanRetryBudget      = 120 * time.Second
+)
+
+// scanPartsGet: قراءة قياس من اللي خلص لحد دلوقتي.
+func scanPartsGet(k string) (Probe, bool) {
+	scanPartMu.Lock()
+	defer scanPartMu.Unlock()
+	p, ok := scanParts[k]
+	return p, ok
+}
+
 func collect() *Raw {
 	r := &Raw{At: time.Now()}
 	dsts := map[string]*Probe{"disks": &r.Disks, "physical": &r.Physical, "battery": &r.Battery, "batteryWear": &r.Wear, "startup": &r.Startup, "procs": &r.Procs, "events": &r.Events, "mem": &r.Mem}
 	scanMu.Lock()
-	scanStart, scanTotal, scanRunning = time.Now(), len(dsts), map[string]bool{}
+	scanStart, scanTotal, scanRunning = time.Now(), len(probeOrder), map[string]bool{}
 	scanMu.Unlock()
 	scanPartsReset(scanStart)
-	deadline := scanStart.Add(scanBudget)
+
 	var wg sync.WaitGroup
-	sem := make(chan struct{}, 4) // ٤ في نفس الوقت: توازي من غير ما نخنق جهاز بطيء
-	for k, dst := range dsts {
+	sem := make(chan struct{}, scanProbeConcurrency)
+	for _, k := range probeOrder {
 		wg.Add(1)
 		go func(k string, dst *Probe) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			to := checkTimeout(k)
-			if rem := time.Until(deadline); rem < to {
-				to = rem
-			}
-			if to < 5*time.Second {
-				to = 5 * time.Second
+			// الجولة الأولى ليها سقف زمني. القياس اللي ما جاش دوره بيتساب
+			// لإعادة المحاولة لوحده، بدل ما ياخد مهلة مقطوعة ومتعدّيش.
+			if time.Since(scanStart) > scanBudget {
+				return
 			}
 			markRunning(k, true)
-			*dst = probeRun(k, to)
+			*dst = probeRun(k, scanProbeFirst)
 			scanPartsPut(k, *dst)
 			markRunning(k, false)
-		}(k, dst)
+		}(k, dsts[k])
 	}
 	// tempSize بتشتغل بالتوازي مع القياسات، والاتنين لازم يخلصوا قبل أي قراءة من r.
 	var twg sync.WaitGroup
@@ -541,6 +715,30 @@ func collect() *Raw {
 	}()
 	wg.Wait()
 	twg.Wait()
+	// إعادة المحاولة: أي قياس ماخلصش في الجولة الأولى بيتقاس تاني لوحده وبمهلة
+	// أطول. السبب الغالب لفشل الجولة الأولى هو إن عمليتين PowerShell كانوا
+	// بيتخانقوا على جهاز بطيء، والقياس لوحده بينجح.
+	retryStart := time.Now()
+	for _, k := range probeOrder {
+		prev, done := scanPartsGet(k)
+		if done && !prev.TimedOut {
+			continue
+		}
+		left := scanRetryBudget - time.Since(retryStart)
+		if left <= 0 {
+			break
+		}
+		to := scanRetryTimeout
+		if left < to {
+			to = left
+		}
+		markRunning(k, true)
+		p := probeRun(k, to)
+		p.Attempts = 2
+		*dsts[k] = p
+		scanPartsPut(k, p)
+		markRunning(k, false)
+	}
 	scanMu.Lock()
 	scanRunning = map[string]bool{}
 	scanMu.Unlock()
@@ -808,6 +1006,19 @@ func analyze(r *Raw) *Report {
 		}
 		rep.Missing = append(rep.Missing, p.name+" ("+why+")")
 		add("mid", "unmeasured", "لا أستطيع القياس: "+p.name, "السبب: "+why+". هذا القياس ناقص في الفحص الحالي.")
+	}
+	// 1.3.49: لو كتير من القياسات ماخلصتش، ده نفسه نتيجة: الجهاز بطيء جدًا
+	// للقياس. قبل كده كان المستخدم بياخد تقرير شبه فاضي من غير ما يعرف السبب.
+	timedOut, total := 0, 0
+	for _, p := range scanProbes(r) {
+		total++
+		if p.Pr.TimedOut {
+			timedOut++
+		}
+	}
+	if timedOut >= 3 {
+		add("high", "unmeasured", fmt.Sprintf("الجهاز بطيء جدًا للقياس: %d من %d قياسات ماخلصتش", timedOut, total),
+			"كل قياس اتعاد على انفراد وبمهلة أطول وبرضه ماخلصش. ده مش معناه إن النقط دي سليمة — معناه إننا مش قادرين نقيسها، والبطء نفسه هو أول حاجة محتاجة حل.")
 	}
 	rank := map[string]int{"high": 0, "mid": 1, "low": 2, "info": 3}
 	sort.SliceStable(rep.Items, func(i, j int) bool { return rank[rep.Items[i].Sev] < rank[rep.Items[j].Sev] })
@@ -1131,6 +1342,9 @@ type config struct {
 	Approved []approvedDev `json:"approvedDevices,omitempty"`
 	// UpdateManifest: عنوان https للمانيفست الموقّع. فاضي = التحديث الذاتي مقفول.
 	UpdateManifest string `json:"updateManifest,omitempty"`
+	// BackupDst: المكان اللي المستخدم اختاره بنفسه للنسخة الاحتياطية.
+	// فاضي = مفيش نسخة بتتعمل. مفيش مكان بيتحدد تلقائيًا، ومفيش قيمة افتراضية.
+	BackupDst string `json:"backupDst,omitempty"`
 	// ChannelOn: قناة أوامر أنيس. مقفولة افتراضيًا، والفتح بقرار المستخدم من الواجهة.
 	ChannelOn bool `json:"channelOn,omitempty"`
 	// AutoAgentOn: المساعد المستقل. مقفول افتراضيًا، والفتح بقرار المستخدم من الواجهة.
@@ -1142,11 +1356,11 @@ type config struct {
 func registerLog(mux *http.ServeMux) {
 	mux.HandleFunc("/api/log", guard(func(w http.ResponseWriter, r *http.Request) {
 		// 1.3.1: أول سطرين في تاب السجل بيقولوا النسخة وعنوان التحديث الحالي
-		u := updateManifestURL()
-		if u == "" {
-			u = "لا يوجد عنوان تحديث مضبوط"
+		upd := "مضبوط: البرنامج بيقرا مانيفست موقّع من عنوانه المدمج"
+		if updateManifestURL() == "" {
+			upd = "لا يوجد عنوان تحديث مضبوط"
 		}
-		out := []string{"نسخة البرنامج: " + version, "عنوان التحديث: " + u}
+		out := []string{"نسخة البرنامج: " + version, "عنوان التحديث: " + upd}
 		if b, err := os.ReadFile(filepath.Join(dataDirPath(), "app.log")); err == nil {
 			for _, l := range strings.Split(string(b), "\n") {
 				if l == "" {
@@ -1162,24 +1376,150 @@ func registerLog(mux *http.ServeMux) {
 	}))
 }
 
-// logLineForUser: لو السطر فيه جملة عربية جاهزة (msg) بنعرضها زي ما هي بالساعة،
-// عشان تاب السجل يبقى مقروء لصاحبه. غير كده بنسيب السطر الخام.
+// logLineForUser: تاب السجل سطح للمستخدم، فمفيش JSON خام ولا مفاتيح إنجليزية.
+// بنحوّل كل سطر لسطر عربي: الوقت، ونوع الحدث، والقيم اللي ليها معنى (أرقام ونصوص
+// عربية)، وأي نص إنجليزي أو مسار أو بصمة بيتشال — أصله باقي في ملف السجل نفسه.
 func logLineForUser(l string) string {
-	var e struct {
-		T   string `json:"t"`
-		Msg string `json:"msg"`
-	}
-	if err := json.Unmarshal([]byte(l), &e); err != nil || strings.TrimSpace(e.Msg) == "" {
-		return l
+	var raw map[string]any
+	if err := json.Unmarshal([]byte(l), &raw); err != nil {
+		return "سطر في السجل مش مفهوم"
 	}
 	hhmm := ""
-	if t, err := time.Parse(time.RFC3339, e.T); err == nil {
+	if t, err := time.Parse(time.RFC3339, fmt.Sprint(raw["t"])); err == nil {
 		hhmm = t.Format("01-02 15:04")
 	}
-	if hhmm == "" {
-		return e.Msg
+	ev, _ := raw["ev"].(string)
+	parts := []string{logEventArabic(ev)}
+	for _, k := range logValueOrder {
+		v, ok := raw[k]
+		if !ok {
+			continue
+		}
+		if s := logValueArabic(k, v); s != "" {
+			parts = append(parts, s)
+		}
 	}
-	return hhmm + " · " + e.Msg
+	if msg, _ := raw["msg"].(string); strings.TrimSpace(msg) != "" {
+		parts = append(parts, msg)
+	}
+	line := strings.Join(parts, "، ")
+	if hhmm != "" {
+		return hhmm + " · " + line
+	}
+	return line
+}
+
+// logValueOrder: ترتيب القيم في السطر عشان يبقى مقروء.
+var logValueOrder = []string{
+	"version", "port", "idle", "gapSec", "files", "bytes", "item", "count", "ok",
+	"verified", "seconds", "inputs", "ms", "stage", "why", "err", "reason",
+}
+
+var logKeyArabic = map[string]string{
+	"version": "النسخة", "port": "المنفذ", "idle": "مدة السكوت", "gapSec": "مدة الغياب",
+	"files": "عدد الملفات", "bytes": "الحجم بالبايت", "item": "البند", "count": "العدد",
+	"ok": "النتيجة", "verified": "متحقَّق", "seconds": "بالثواني", "inputs": "عدد الأوامر",
+	"ms": "بالملي ثانية", "stage": "المرحلة", "why": "السبب", "err": "الخطأ", "reason": "السبب",
+}
+
+// logEventArabic: اسم عربي لكل حدث مسجّل. اللي مش هنا بيوصف بالعائلة بتاعته.
+var logEventNames = map[string]string{
+	"app-start": "بدء التشغيل", "app-exit": "قفل البرنامج", "app-resume": "الجهاز صحّى من نوم",
+	"app-quit": "إغلاق بطلب منك", "app-quit-requested": "طلب إغلاق",
+	"app-second-copy-silent": "نسخة تانية حاولت تفتح وقفلت نفسها",
+	"panel-open-failed":      "مش قادر أفتح نافذة اللوحة", "panel-reopen": "إعادة فتح اللوحة",
+	"port-busy": "المنفذ مشغول", "port-fallback": "فتح على منفذ بديل",
+	"port-busy-after-takeover": "المنفذ لسه مشغول بعد الاستلام", "port-held-by-older": "نسخة أقدم ماسكة المنفذ",
+	"priv-mismatch": "فرق صلاحيات بين نسختين", "scan-start": "بدأ الفحص", "scan-done": "خلص الفحص",
+	"scan-panic": "الفحص وقع", "probe-fail": "فحص فرعي فشل", "probe-unknown": "فحص غير متاح",
+	"probe-script-fail": "مش قادر أجهّز الفحص", "clean-start": "بدأ التنظيف",
+	"clean-done": "خلص التنظيف", "clean-scan": "فحص مساحة التنظيف", "clean-cancel": "إلغاء التنظيف",
+	"clean-job-start": "بدأت عملية تنظيف", "clean-job-done": "خلصت عملية تنظيف",
+	"clean-save-list": "حفظ قايمة نتايج التنظيف", "clean-admin-unknown": "بند محتاج مدير وصلاحيتك مش معروفة",
+	"update-check": "فحص تحديث", "update-check-fail": "فحص التحديث فشل", "update-available": "فيه تحديث أحدث",
+	"update-apply": "تثبيت تحديث", "update-result": "نتيجة التحديث",
+	"manifest-fetch-fail": "مانيفست التحديث مش متاح", "manifest-parse-fail": "مانيفست التحديث مش مفهوم",
+	"update-url-missing": "مفيش عنوان تحديث مضبوط",
+	"backup-run":         "نسخة احتياطية", "backup-state-save": "حفظ حالة النسخة الاحتياطية",
+	"security-check": "فحص الأمان", "security-deep-check": "الفحص العميق للأمان",
+	"security-updates-check": "فحص تحديثات الأمان", "threat-remove": "إزالة تهديد",
+	"log-cleared": "مسح السجل", "config-broken": "ملف الإعدادات تالف", "config-rebuilt": "إعادة بناء الإعدادات",
+	"channel-on": "فتح قناة أنيس", "channel-off": "قفل قناة أنيس", "cmd": "أمر من القناة",
+	"cmd-refused": "أمر مرفوض", "cmd-timeout": "أمر اتأخر", "cmd-reject": "رفض أمر",
+	"remote-enable": "تفعيل التحكم من الهاتف", "remote-stop": "إيقاف التحكم",
+	"remote-session-start": "بدأت جلسة تحكم", "remote-session-end": "خلصت جلسة تحكم",
+	"remote-device-approved": "اعتماد جهاز", "remote-device-forgotten": "نسيان جهاز",
+	"helper-started": "فتح جلسة صلاحية", "helper-close": "قفل جلسة الصلاحية",
+	"install-check": "فحص الجهاز للتثبيت", "install-tool-start": "بدأ تنزيل أداة مايكروسوفت",
+	"install-tool-done": "خلص تنزيل الأداة", "install-tool-failed": "تنزيل الأداة فشل",
+	"report-saved": "حفظ التقرير", "report-folder": "فتح مجلد التقرير",
+	"auto-report-sent": "تقرير يومي اتبعت", "auto-report-fail": "التقرير اليومي فشل",
+	"advisor-run": "المستشار اشتغل", "undo-run": "تراجع عن تغيير", "repair-apply": "إصلاح",
+	"space-check": "قياس المساحة", "system-check": "قراءة معلومات النظام",
+	"handler-panic": "خطأ داخلي في طلب", "panic": "خطأ داخلي",
+}
+
+// logCategoryArabic: عائلة الحدث لما مفيش اسم عربي صريح.
+func logEventArabic(ev string) string {
+	if s, ok := logEventNames[ev]; ok {
+		return s
+	}
+	switch {
+	case strings.HasPrefix(ev, "clean-"), strings.HasPrefix(ev, "recycle-"):
+		return "عملية تنظيف"
+	case strings.HasPrefix(ev, "scan-"), strings.HasPrefix(ev, "probe-"):
+		return "فحص الجهاز"
+	case strings.HasPrefix(ev, "update-"), strings.HasPrefix(ev, "manifest-"), strings.HasPrefix(ev, "install-"):
+		return "التحديث والتثبيت"
+	case strings.HasPrefix(ev, "remote-"):
+		return "التحكم من الهاتف"
+	case strings.HasPrefix(ev, "helper-"), strings.HasPrefix(ev, "elevate-"), strings.HasPrefix(ev, "priv-"):
+		return "الصلاحية"
+	case strings.HasPrefix(ev, "sec"), strings.HasPrefix(ev, "threat-"):
+		return "الأمان"
+	case strings.HasPrefix(ev, "channel-"), strings.HasPrefix(ev, "cmd-"):
+		return "قناة أنيس"
+	case strings.HasPrefix(ev, "backup-"):
+		return "النسخة الاحتياطية"
+	case strings.HasPrefix(ev, "auto-report"), strings.HasPrefix(ev, "autoagent-"):
+		return "التقرير والتشخيص التلقائي"
+	case strings.HasPrefix(ev, "port-"), strings.HasPrefix(ev, "panel-"), strings.HasPrefix(ev, "app-"):
+		return "البرنامج"
+	}
+	return "حدث داخلي"
+}
+
+// logValueArabic: قيمة عربية للعرض. النصوص الإنجليزية والمسارات والبصمات بتتشال
+// (بتفضل في الملف)، والأرقام والقيم المنطقية بتتعرض.
+func logValueArabic(k string, v any) string {
+	label, ok := logKeyArabic[k]
+	if !ok {
+		return ""
+	}
+	switch x := v.(type) {
+	case bool:
+		if x {
+			return label + " نجح"
+		}
+		return label + " فشل"
+	case float64:
+		return label + " " + strconv.FormatFloat(x, 'f', -1, 64)
+	case int:
+		return label + " " + strconv.Itoa(x)
+	case int64:
+		return label + " " + strconv.FormatInt(x, 10)
+	case string:
+		if strings.TrimSpace(x) == "" {
+			return ""
+		}
+		for _, r := range x {
+			if r < 0x0600 && ((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')) {
+				return "" // نص إنجليزي: مكانه الملف مش الشاشة
+			}
+		}
+		return label + ": " + x
+	}
+	return ""
 }
 
 // registerUpdateURL: اللوحة تعرض بصراحة إن البناء ده مش فيه عنوان تحديث مدمج.
@@ -1241,7 +1581,7 @@ func registerConfigHealth(mux *http.ServeMux) {
 		before, _ := os.ReadFile(cfgPath())
 		bad := cfgPath() + ".bad"
 		if err := os.WriteFile(bad, before, 0o600); err != nil {
-			js(w, map[string]any{"ok": false, "why": "مش قادر أحتفظ بنسخة من الملف التالف: " + err.Error()})
+			js(w, map[string]any{"ok": false, "why": "مش قادر أحتفظ بنسخة من الملف التالف: " + errWhy(err)})
 			return
 		}
 		appCfg = config{Port: 8099, RemoteMinutes: 20, KeepScreenOn: true}
@@ -1528,21 +1868,39 @@ func main() {
 	// قفل البرنامج لما تاب اللوحة يسكت (مفيش خدمة في الخلفية ومفيش تشغيل تلقائي مع ويندوز).
 	// استثناء واحد: لو فيه جلسة تحكم شغالة، البرنامج بيفضل شغال من غير نافذة لحد ما الجلسة تخلص
 	// (أقصاها 20 دقيقة) وبعدها بيقف لوحده. ولو حاولت تقفل التاب وانت في جلسة، المتصفح بيسألك الأول.
+	// 1.3.45: النوم مش خمول. زمان كان بيقيس الفرق بساعة جداريّة، فأول ما الجهاز يصحّى من
+	// نوم أطول من ٩٠ ثانية كان بيعتبر التاب مات ويقفل نفسه، والتاب لسه مفتوح — وأي زرار
+	// بعدها كان بيرجّع «Failed to fetch» خام. بقى فيه فحصين: قفزة جداريّة أكبر من الرتيبة
+	// = نوم (بنكمّل وناخد النبضة من جديد)، ومهلة قصيرة قبل القفل عشان النبضة المتأخرة توصل.
+	prevWall, prevMono := time.Now(), time.Now()
 	for {
-		time.Sleep(2 * time.Second)
-		idle := time.Since(time.Unix(0, lastPing.Load()))
-		if idle > 90*time.Second {
-			rMu.Lock()
-			active := rSess != nil && time.Now().Before(rSess.Expires)
-			rMu.Unlock()
-			// جلسة تحكم شغالة = البرنامج بيفضل شغال لحد ما الجلسة تخلص، مهما كان تاب اللوحة ساكت
-			if active {
-				continue
-			}
-			rStop("app-exit")
-			logEv("app-exit", map[string]any{"idle": int(idle.Seconds())})
-			return
+		time.Sleep(panelIdleTick)
+		now := time.Now()
+		wallGap, monoGap := now.Sub(prevWall), now.Sub(prevMono)
+		prevWall, prevMono = now, now
+		if sleptBetween(wallGap, monoGap) {
+			lastPing.Store(now.UnixNano())
+			logEv("app-resume", map[string]any{"gapSec": int(wallGap.Seconds())})
+			continue
 		}
+		idle := now.Sub(time.Unix(0, lastPing.Load()))
+		if idle <= panelIdleLimit {
+			continue
+		}
+		rMu.Lock()
+		active := rSess != nil && time.Now().Before(rSess.Expires)
+		rMu.Unlock()
+		// جلسة تحكم شغالة = البرنامج بيفضل شغال لحد ما الجلسة تخلص، مهما كان تاب اللوحة ساكت
+		if active {
+			continue
+		}
+		before := lastPing.Load()
+		if waitPingChange(before, panelResumeGrace, time.Now, time.Sleep, func() int64 { return lastPing.Load() }) {
+			continue
+		}
+		rStop("app-exit")
+		logEv("app-exit", map[string]any{"idle": int(idle.Seconds())})
+		return
 	}
 }
 
@@ -1574,7 +1932,7 @@ func newMux(port int) *http.ServeMux {
 		info, err := helperStart(in.Single, 25*time.Second)
 		if err != nil {
 			logEv("helper-start-fail", map[string]any{"why": err.Error()})
-			js(w, map[string]any{"ok": false, "why": err.Error()})
+			js(w, map[string]any{"ok": false, "why": errWhy(err)})
 			return
 		}
 		js(w, map[string]any{"ok": true, "port": info.Port, "idleSec": info.Idle, "single": in.Single,
@@ -1588,7 +1946,7 @@ func newMux(port int) *http.ServeMux {
 		}
 		st, err := helperAsk(info)
 		if err != nil {
-			js(w, map[string]any{"ok": true, "active": false, "why": err.Error()})
+			js(w, map[string]any{"ok": true, "active": false, "why": errWhy(err)})
 			return
 		}
 		st["ok"] = true
@@ -1607,7 +1965,7 @@ func newMux(port int) *http.ServeMux {
 		}
 		if err := helperClose(info); err != nil {
 			logEv("helper-close-fail", map[string]any{"why": err.Error()})
-			js(w, map[string]any{"ok": false, "why": "مش قادر أقفل الجلسة: " + err.Error()})
+			js(w, map[string]any{"ok": false, "why": "مش قادر أقفل الجلسة: " + errWhy(err)})
 			return
 		}
 		logEv("helper-close", nil)

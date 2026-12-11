@@ -288,9 +288,14 @@ func TestLogTabShowsArabicLine(t *testing.T) {
 	if !strings.Contains(got, "نفّذت") || strings.Contains(got, "\"ev\"") {
 		t.Fatalf("السطر مش مقروء: %q", got)
 	}
+	// 1.3.47: حتى السطر اللي مفيهوش جملة عربية بقى بيتحوّل لعرض عربي، مش JSON خام.
 	raw := `{"t":"2026-12-09T17:00:00Z","ev":"clean-scan"}`
-	if logLineForUser(raw) != raw {
-		t.Fatal("سطر مش فيه جملة اتغيّر")
+	gotRaw := logLineForUser(raw)
+	if strings.Contains(gotRaw, "ev") || strings.Contains(gotRaw, "clean-scan") || strings.Contains(gotRaw, "{") {
+		t.Fatalf("سطر من غير جملة فضل JSON خام: %q", gotRaw)
+	}
+	if !strings.Contains(gotRaw, "فحص مساحة التنظيف") {
+		t.Fatalf("السطر مش مقروء: %q", gotRaw)
 	}
 }
 

@@ -1,54 +1,78 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// بيختار أكبر قرص غير C: فيه مساحة كافية.
-func TestPickBackupDrivePrefersLargest(t *testing.T) {
-	disks := []autoDisk{
-		{Letter: "C:", Total: 237, Free: 400},
-		{Letter: "D:", Total: 465, Free: 200.4},
-		{Letter: "E:", Total: 930, Free: 500},
+// 1.3.49: مفيش اختيار تلقائي لمكان النسخة. المكان الفاضي مرفوض، ومفيش استنتاج.
+func TestBackupDstRefusesEmpty(t *testing.T) {
+	why := backupDstProblem("", nil)
+	if why == "" || !strings.Contains(why, "اختار مكان") {
+		t.Fatalf("المكان الفاضي ما اترفضش بسبب واضح: %q", why)
 	}
-	got, why := pickBackupDrive(disks, 150, "C:")
-	if got != "E:" || why != "" {
-		t.Fatalf("اختار %q (%s) والمفروض E:", got, why)
+	if why := backupDstProblem("   ", nil); why == "" {
+		t.Fatal("المسافات بس لازم تترفض كمان")
 	}
 }
 
-// مايختارش C: أبدًا حتى لو هي أكبر واحدة.
-func TestPickBackupDriveNeverSystemDisk(t *testing.T) {
-	disks := []autoDisk{{Letter: "C:", Total: 2000, Free: 1500}}
-	got, why := pickBackupDrive(disks, 100, "C:")
-	if got != "" || !strings.Contains(why, "مفيش قرص تاني") {
-		t.Fatalf("رجع %q (%s) والمفروض يرفض", got, why)
+// D: مستثنى دائمًا، حتى لو الطلب جه بمساره صريح.
+func TestBackupDstRefusesForbiddenVolume(t *testing.T) {
+	for _, dst := range []string{`D:\Backups`, `d:\`, `D:`} {
+		why := backupDstProblem(dst, nil)
+		if why == "" || !strings.Contains(why, "D:") || !strings.Contains(why, "مستثنى") {
+			t.Fatalf("المسار %q ما اترفضش كقرص مستثنى: %q", dst, why)
+		}
 	}
 }
 
-// قرص صغير مش كفاية: بيترفض، والسبب بيقول الرقم المطلوب.
-func TestPickBackupDriveRefusesWhenTooSmall(t *testing.T) {
-	disks := []autoDisk{{Letter: "C:", Total: 237, Free: 100}, {Letter: "D:", Total: 60, Free: 20}}
-	got, why := pickBackupDrive(disks, 100, "C:")
-	if got != "" || !strings.Contains(why, "مساحة") {
-		t.Fatalf("رجع %q (%s) والمفروض يرفض", got, why)
+// حرف القرص بيتقرا صح على أي نظام (الاختبارات بتشتغل على لينكس).
+func TestVolumeOfPath(t *testing.T) {
+	cases := map[string]string{
+		`C:\Backups`:     "C:",
+		`d:\x\y`:         "D:",
+		`E:`:             "E:",
+		"/home/sandbox":  "",
+		"":               "",
+		`1:\x`:           "",
+		`  f:\backups  `: "F:",
+	}
+	for in, want := range cases {
+		if got := volumeOfPath(in); got != want {
+			t.Fatalf("volumeOfPath(%q) = %q، المفروض %q", in, got, want)
+		}
 	}
 }
 
-// لو فيه قرصين، واحد مش كفاية والتاني كفاية: بياخد الكفاية.
-func TestPickBackupDriveSkipsTightDisk(t *testing.T) {
-	disks := []autoDisk{{Letter: "D:", Total: 60, Free: 20}, {Letter: "E:", Total: 500, Free: 300}}
-	got, why := pickBackupDrive(disks, 200, "C:")
-	if got != "E:" || why != "" {
-		t.Fatalf("اختار %q (%s) والمفروض E:", got, why)
+// المكان لازم يكون موجود ومجلد، ومش جوه مجلد بيتنسخ.
+func TestBackupDstValidatesFolder(t *testing.T) {
+	base := t.TempDir()
+	src := filepath.Join(base, "Documents")
+	mkTree(t, src, map[string]string{"a.txt": "x"})
+
+	if why := backupDstProblem(filepath.Join(base, "not-here"), []string{src}); why == "" {
+		t.Fatal("مجلد مش موجود ما اترفضش")
+	}
+	if why := backupDstProblem(src, []string{src}); why == "" || !strings.Contains(why, "جوه") {
+		t.Fatalf("مكان جوه المصدر ما اترفضش: %q", why)
+	}
+	dst := filepath.Join(base, "Backups")
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if why := backupDstProblem(dst, []string{src}); why != "" {
+		t.Fatalf("مكان صالح اترفض: %q", why)
+	}
+	if why := backupDstProblem("relative\\dir", []string{src}); why == "" {
+		t.Fatal("مسار نسبي ما اترفضش")
 	}
 }
 
-// حرف صغير أو مسافات: بيتطبّع.
-func TestPickBackupDriveNormalizes(t *testing.T) {
-	disks := []autoDisk{{Letter: "d:", Total: 465, Free: 200}}
-	if got, why := pickBackupDrive(disks, 100, "c"); got != "D:" || why != "" {
-		t.Fatalf("رجع %q (%s)", got, why)
+// اسم مجلد النسخة ثابت ومفهوم.
+func TestBackupFolderNameUnchanged(t *testing.T) {
+	if backupFolderName() != "LaptopToolbox-backup" {
+		t.Fatalf("اسم مجلد النسخة اتغير: %q", backupFolderName())
 	}
 }

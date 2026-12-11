@@ -3,6 +3,18 @@
   const q = (s) => document.querySelector(s);
   const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
   const setT = (id, t) => { const e = q(id); if (e) e.textContent = t; };
+  // 1.3.46: نفس القاعدة هنا — مفيش نص إنجليزي خام في أي رسالة.
+  function errText(e) {
+    if (!e) return 'سبب غير معروف.';
+    if (typeof e === 'string') return /[\u0600-\u06FF]/.test(e) ? e : 'مشكلة غير متوقعة في اللوحة.';
+    if (e.name === 'AbortError') return 'البرنامج ما ردّش في الوقت المحدد. جرّب تاني.';
+    const m = String(e.message || '');
+    if (/Failed to fetch|NetworkError|Load failed|fetch|JSON|Unexpected token|SyntaxError/i.test(m)) {
+      return 'البرنامج نفسه مش شغال دلوقتي، فاللوحة مش قادرة تكلّمه. شغّل LaptopToolbox.exe من أيقونته، واللوحة دي هتوصل تاني لوحدها أول ما يرجع.';
+    }
+    if (/[\u0600-\u06FF]/.test(m)) return m;
+    return 'مشكلة غير متوقعة في اللوحة. جرّب تحديث الصفحة، ولو اتكررت ابعت السجل من تبويب السجل.';
+  }
 
   // ---------- شريط الأخطاء: أي مشكلة تبان بالنص الحقيقي على الشاشة ----------
   function banner(msg) {
@@ -12,26 +24,22 @@
   }
   const bc = q('#errclose');
   if (bc) bc.addEventListener('click', () => { const b = q('#errbar'); if (b) b.hidden = true; });
-  window.addEventListener('error', (e) => banner('خطأ في الصفحة: ' + (e.message || e.type)));
+  window.addEventListener('error', (e) => banner('خطأ في الصفحة: ' + errText(e)));
+  // 1.3.46: كل رفض غير متوقع بيعدي على نفس المحوّل، فمفيش نص إنجليزي خام.
   window.addEventListener('unhandledrejection', (e) => {
-  const m = String((e.reason && e.reason.message) || e.reason || '');
-  // مفيش نص إنجليزي خام للمستخدم: أي فشل اتصال بيتحوّل لرسالة عربية مفهومة.
-  const why = /Failed to fetch|NetworkError|Load failed|fetch/i.test(m)
-    ? 'البرنامج لا يستجيب للطلب الآن. أغلق اللوحة وافتحها مرة أخرى من أيقونة البرنامج، وإن استمرت المشكلة فأرسل السجل من تبويب السجل.'
-    : m;
-  banner('خطأ غير متوقع: ' + why);
-});
+    banner('خطأ غير متوقع: ' + errText(e.reason));
+  });
 
   async function api(url, body) {
     let r;
     try {
       r = await fetch(url, { method: body === undefined ? 'GET' : 'POST', body: body === undefined ? null : JSON.stringify(body) });
     } catch (e) {
-      throw new Error('لا يوجد اتصال بالبرنامج (' + url + '): ' + e.message);
+      throw new Error('البرنامج نفسه مش شغال دلوقتي، فاللوحة مش قادرة تكلّمه. شغّل LaptopToolbox.exe من أيقونته، واللوحة دي هتوصل تاني لوحدها أول ما يرجع.');
     }
     const txt = await r.text();
-    if (!r.ok) throw new Error('البرنامج رفض الطلب (' + r.status + ') من ' + url + ': ' + txt.slice(0, 200));
-    try { return JSON.parse(txt); } catch (e) { throw new Error('رد غير مفهوم من ' + url + ': ' + txt.slice(0, 200)); }
+    if (!r.ok) throw new Error('البرنامج رفض الطلب (' + r.status + ') من ' + url + '. جرّب تاني، ولو اتكرر ابعت السجل من تبويب السجل.');
+    try { return JSON.parse(txt); } catch (e) { throw new Error('رد غير مفهوم من ' + url + '. جرّب تحديث الصفحة، ولو اتكرر ابعت السجل من تبويب السجل.'); }
   }
   const mb = (b) => (b / 1048576).toFixed(1) + ' ميجابايت';
   const gbT = (b) => (b / 1073741824).toFixed(1) + ' جيجابايت';
@@ -106,13 +114,13 @@
   if (ba) ba.addEventListener('click', async () => {
     setT('#advicebox', 'بيقرا الجهاز و Release Health…');
     try { drawAdvice(await api('/api/install/advice', {})); }
-    catch (e) { setT('#advicebox', e.message); banner(e.message); }
+    catch (e) { setT('#advicebox', errText(e)); banner(errText(e)); }
   });
 
   const bi = q('#binst');
   if (bi) bi.addEventListener('click', async () => {
     setT('#instbox', 'جارٍ فحص الجهاز… (تعمل الأجزاء بالتوازي، وقد تصل إلى دقيقتين إن كان الجهاز بطيئًا)');
-    try { drawCheck(await api('/api/install/check', {})); } catch (e) { setT('#instbox', e.message); banner(e.message); }
+    try { drawCheck(await api('/api/install/check', {})); } catch (e) { setT('#instbox', errText(e)); banner(errText(e)); }
   });
   const bs = q('#binststeps');
   if (bs) bs.addEventListener('click', () => { location.href = '/install-steps.txt'; });
@@ -145,9 +153,9 @@
           const s = await api('/api/install/toolstatus');
           drawDl(s);
           if (!s.active) { clearInterval(poll); poll = null; if (s.done) { const rr = await api('/api/install/iso'); drawIso(rr.iso, rr.downloads); } }
-        } catch (e) { clearInterval(poll); poll = null; banner(e.message); }
+        } catch (e) { clearInterval(poll); poll = null; banner(errText(e)); }
       }, 800);
-    } catch (e) { banner(e.message); }
+    } catch (e) { banner(errText(e)); }
   }
   const d11 = q('#bdl11'), d10 = q('#bdl10');
   if (d11) d11.addEventListener('click', () => startDl('11'));
@@ -155,7 +163,7 @@
   const bp = q('#bpage');
   if (bp) bp.addEventListener('click', async () => {
     try { const r = await api('/api/install/openpage?ver=11', {}); setT('#dlbox', 'فُتحت صفحة مايكروسوفت الرسمية: ' + r.url); }
-    catch (e) { banner(e.message); }
+    catch (e) { banner(errText(e)); }
   });
 
   // ---------- تبويب التحكم من الموبايل ----------
@@ -312,14 +320,14 @@
       if (r.ok === false) { banner(r.reason || 'لم أستطع اعتماد الجهاز'); if (r.state) drawRemote(r.state); return; }
       banner('اعتُمد الجهاز. وسيستطيع الهاتف الدخول بالكود.');
       drawRemote(r.state);
-    } catch (e) { banner(e.message); }
+    } catch (e) { banner(errText(e)); }
   }
   async function forgetDev(stable, all) {
     try {
       const r = await api('/api/r/forget', { Stable: stable, All: !!all });
       banner(all ? 'نُسيَت كل الأجهزة. يلزم الاعتماد من جديد.' : 'نُسيَ الجهاز ومُنع من الدخول.');
       drawRemote(r.state);
-    } catch (e) { banner(e.message); }
+    } catch (e) { banner(errText(e)); }
   }
   ['rmode-lan', 'rmode-tailnet'].forEach((id) => {
     const r = q('#' + id);
@@ -329,7 +337,7 @@
         const st = await api('/api/r/mode', { Mode: mode });
         drawRemote(st);
         banner(mode === 'tailnet' ? 'الوضع الخارجي متاح الآن، اضغط «فعّل التحكم» حين تكون جاهزًا.' : 'عُدنا إلى الوضع المحلي.');
-      } catch (e) { banner(e.message); }
+      } catch (e) { banner(errText(e)); }
     });
   });
   const rfa = q('#rforgetall');
@@ -341,7 +349,7 @@
   }
   const ro = q('#reopen');
   if (ro) ro.addEventListener('click', async () => {
-    try { await api('/api/reopen', {}); banner('فُتحت اللوحة في نافذة جديدة.'); } catch (e) { banner(e.message); }
+    try { await api('/api/reopen', {}); banner('فُتحت اللوحة في نافذة جديدة.'); } catch (e) { banner(errText(e)); }
   });
   const re = q('#renable');
   if (re) re.addEventListener('click', async () => {
@@ -350,21 +358,21 @@
       const r = await api('/api/r/enable', { On: !cur.enabled });
       if (r.ok === false) { banner(r.reason || 'لم أستطع تفعيل التحكم'); if (r.state) drawRemote(r.state); return; }
       drawRemote(r.state);
-    } catch (e) { banner(e.message); }
+    } catch (e) { banner(errText(e)); }
   });
   const rl = q('#rlock');
   if (rl) rl.addEventListener('click', async () => {
-    try { drawRemote(await api('/api/r/lock', {})); } catch (e) { banner(e.message); }
+    try { drawRemote(await api('/api/r/lock', {})); } catch (e) { banner(errText(e)); }
   });
   const rc = q('#rcopy');
   if (rc) rc.addEventListener('click', () => copyText(remoteUrl, 'نُسخ العنوان'));
   const rcc = q('#rcopycode');
   if (rcc) rcc.addEventListener('click', async () => {
-    try { const s = await api('/api/r/state'); copyText(s.code, 'نُسخ الكود'); } catch (e) { banner(e.message); }
+    try { const s = await api('/api/r/state'); copyText(s.code, 'نُسخ الكود'); } catch (e) { banner(errText(e)); }
   });
   const rk = q('#rkeep');
   if (rk) rk.addEventListener('change', async () => {
-    try { drawRemote(await api('/api/r/keepscreen', { On: rk.checked })); } catch (e) { banner(e.message); }
+    try { drawRemote(await api('/api/r/keepscreen', { On: rk.checked })); } catch (e) { banner(errText(e)); }
   });
   rtimer = setInterval(pullRemote, 3000);
 
@@ -425,18 +433,18 @@
   }
   const baron = q('#baron');
   if (baron) baron.addEventListener('click', async () => {
-    try { await api('/api/autoreport', { Enabled: !arOn }); await arLoad(); } catch (e) { banner(e.message); }
+    try { await api('/api/autoreport', { Enabled: !arOn }); await arLoad(); } catch (e) { banner(errText(e)); }
   });
   const arcopy = q('#arcopy');
   if (arcopy) arcopy.addEventListener('click', async () => {
     if (!arCode) return;
     copyText(arCode, 'نُسخ كود الاقتران');
-    try { await api('/api/autoreport', { CodeShown: true }); await arLoad(); } catch (e) { banner(e.message); }
+    try { await api('/api/autoreport', { CodeShown: true }); await arLoad(); } catch (e) { banner(errText(e)); }
   });
   const barrepair = q('#barrepair');
   if (barrepair) barrepair.addEventListener('click', async () => {
     if (!confirm('إعادة الاقتران بتولّد كود جديد وموضوع جديد، والكود القديم بيبقى لاغي. تكمل؟')) return;
-    try { await api('/api/autoreport/repair', {}); await arLoad(); } catch (e) { banner(e.message); }
+    try { await api('/api/autoreport/repair', {}); await arLoad(); } catch (e) { banner(errText(e)); }
   });
   const barsend = q('#barsend');
   if (barsend) barsend.addEventListener('click', async () => {
@@ -446,7 +454,7 @@
       if (!r.ok) banner(r.why || 'لم يُرسل التقرير.');
       else setT('#arstate', 'اتبعت دلوقتي على ' + (r.ch === 'telegram' ? 'تليجرام' : 'ntfy'));
       await arLoad();
-    } catch (e) { banner(e.message); }
+    } catch (e) { banner(errText(e)); }
     barsend.disabled = false;
   });
   const tgsave = q('#tgsave');
@@ -464,12 +472,12 @@
       if (chk.ok) setT('#tgstate', 'التوكن مظبوط ومتصل بالبوت @' + chk.bot + '. اتحفظ مشفّر ومش هيظهر تاني.');
       else setT('#tgstate', 'التوكن اتحفظ بس تليجرام رفضه: ' + (chk.why || 'سبب غير معروف'));
       await arLoad();
-    } catch (e) { banner(e.message); }
+    } catch (e) { banner(errText(e)); }
     tgsave.disabled = false;
   });
   const tgon = q('#tgon');
   if (tgon) tgon.addEventListener('click', async () => {
-    try { await api('/api/autoreport/telegram', { On: !tgOn }); await arLoad(); } catch (e) { banner(e.message); }
+    try { await api('/api/autoreport/telegram', { On: !tgOn }); await arLoad(); } catch (e) { banner(errText(e)); }
   });
   arLoad();
 
@@ -485,7 +493,7 @@
           '\nمجلد البيانات: ' + d.dataDir + '\nالسجل: ' + d.log + '\nالتحكم مفعّل: ' + (d.remoteEnabled ? 'نعم' : 'لا') +
           '\nمجلد التنزيلات: ' + d.downloads + '\nمدة التشغيل: ' + d.uptimeSec + ' ثانية';
       }
-    } catch (e) { banner(e.message); }
+    } catch (e) { banner(errText(e)); }
   });
 
 
@@ -512,7 +520,7 @@
   if (bcl) bcl.addEventListener('click', async () => {
     if (!confirm('أمسح محتوى السجل؟ (يبقى الملف نفسه، لكنه يُفرَّغ)')) return;
     try { const r = await api('/api/log/clear', {}); banner('مُسح السجل (' + (r.files || 0) + ' ملف)'); const box = q('#diagboxlog'); if (box) box.hidden = true; }
-    catch (e) { banner(e.message); }
+    catch (e) { banner(errText(e)); }
   });
 
   // فتح تبويب مباشرة من العنوان (مفيد للتشخيص ولقطات الشاشة)
@@ -531,6 +539,29 @@
   // ---------- النسخة الاحتياطية قبل التسطيب (1.3.5) ----------
   let bkReady = false;
   const bkplanB = q('#bkplan'), bkrunB = q('#bkrun'), bkbox = q('#bkbox'), bktext = q('#bktext');
+  // المكان اللي المستخدم اختاره: هو المصدر الوحيد لأي مكان نسخة.
+  const bkdstI = q('#bkdst'), bkdstB = q('#bkdstsave'), bkdstS = q('#bkdststate');
+  async function bkDstLoad() {
+    try {
+      const r = await api('/api/backup/dest');
+      if (bkdstI && r.dst) bkdstI.value = r.dst;
+      if (bkdstS) bkdstS.textContent = r.dst
+        ? ('المكان المحفوظ: ' + r.dst + (r.why ? ' — ' + r.why : ''))
+        : 'لسه مفيش مكان محفوظ. اكتب مكانًا واحفظه الأول.';
+    } catch (e) { /* الشاشة تفضل زي ما هي */ }
+  }
+  if (bkdstB) bkdstB.addEventListener('click', async () => {
+    const dst = ((bkdstI && bkdstI.value) || '').trim();
+    try {
+      const r = await api('/api/backup/dest', { dst });
+      if (bkdstS) bkdstS.textContent = r.ok ? ('اتحفظ: ' + r.dst) : ('مرفوض: ' + (r.why || 'سبب غير معروف'));
+      bkReady = false;
+      if (bkrunB) bkrunB.disabled = true;
+    } catch (e) {
+      if (bkdstS) bkdstS.textContent = 'مش قادر أحفظ: ' + errText(e);
+    }
+  });
+  bkDstLoad();
   async function bkPlan() {
     if (bkbox) bkbox.textContent = 'بيحسب الحجم والمساحة…';
     try {
@@ -543,7 +574,7 @@
     } catch (e) {
       bkReady = false;
       if (bkrunB) bkrunB.disabled = true;
-      if (bkbox) bkbox.textContent = 'مش قادر أحسب: ' + e.message;
+      if (bkbox) bkbox.textContent = 'مش قادر أحسب: ' + errText(e);
     }
   }
   if (bkplanB) bkplanB.addEventListener('click', bkPlan);
@@ -558,7 +589,7 @@
         : 'النسخة ما عدّتش: ' + (rep.reason || r.why || 'سبب غير معروف');
       if (bktext) { bktext.hidden = false; bktext.textContent = JSON.stringify(rep, null, 2); }
     } catch (e) {
-      if (bkbox) bkbox.textContent = 'فشل: ' + e.message;
+      if (bkbox) bkbox.textContent = 'فشل: ' + errText(e);
     }
     bkrunB.disabled = !bkReady;
   });

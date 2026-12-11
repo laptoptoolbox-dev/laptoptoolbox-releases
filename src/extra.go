@@ -27,7 +27,9 @@ var ps2 = map[string]string{
 func runPS2Why(key, envPath string, timeout time.Duration) (string, bool, string) {
 	script, ok := ps2[key]
 	if !ok {
-		return "", false, "فحص غير معروف: " + key
+		// 1.3.46: مفتاح الفحص الداخلي بيتسجل بس — المستخدم بيشوف عربي.
+		logEv("probe-unknown", map[string]any{"probe": key})
+		return "", false, "الفحص المطلوب مش متاح على النسخة دي"
 	}
 	if runtime.GOOS != "windows" {
 		return "", false, "هذا الفحص يعمل على ويندوز فقط"

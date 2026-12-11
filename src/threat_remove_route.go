@@ -45,7 +45,7 @@ func threatRemoveHandler(w http.ResponseWriter, r *http.Request) {
 			if serr != nil {
 				logEv("threat-remove-helper-start-fail", map[string]any{"why": serr.Error()})
 				js(w, map[string]any{"ok": false,
-					"why": "مقدرتش أفتح جلسة الصلاحية: " + serr.Error() + " — مفيش حاجة اتغيرت."})
+					"why": "مقدرتش أفتح جلسة الصلاحية: " + errWhy(serr) + " — مفيش حاجة اتغيرت."})
 				return
 			}
 			info = started
@@ -54,7 +54,7 @@ func threatRemoveHandler(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			logEv("threat-remove-helper-fail", map[string]any{"threatId": in.ThreatID, "why": err.Error()})
 			js(w, map[string]any{"ok": false,
-				"why": "الجلسة المرفوعة ماردّتش على أمر الإزالة: " + err.Error() +
+				"why": "الجلسة المرفوعة ماردّتش على أمر الإزالة: " + errWhy(err) +
 					" — مش معروف إذا الإزالة حصلت. اقرا السجل تاني."})
 			return
 		}

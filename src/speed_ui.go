@@ -20,7 +20,7 @@ func registerSpeedUI(mux *http.ServeMux) {
 	mux.HandleFunc("/api/speed/list", guard(func(w http.ResponseWriter, r *http.Request) {
 		rows, err := startupList()
 		if err != nil {
-			js(w, map[string]any{"ok": false, "why": "مش قادر أقرا بنود بدء التشغيل: " + firstN(scrubOut(err.Error()), 120)})
+			js(w, map[string]any{"ok": false, "why": "مش قادر أقرا بنود بدء التشغيل: " + firstN(errWhy(err), 120)})
 			return
 		}
 		out := []map[string]any{}
@@ -67,7 +67,7 @@ func registerSpeedUI(mux *http.ServeMux) {
 		}
 		rows, err := startupList()
 		if err != nil {
-			js(w, map[string]any{"ok": false, "why": "مش قادر أقرا بنود بدء التشغيل: " + firstN(scrubOut(err.Error()), 120)})
+			js(w, map[string]any{"ok": false, "why": "مش قادر أقرا بنود بدء التشغيل: " + firstN(errWhy(err), 120)})
 			return
 		}
 		before := ""
@@ -84,7 +84,7 @@ func registerSpeedUI(mux *http.ServeMux) {
 		}
 		if err := startupSet("HKCU", in.Name, in.Mode); err != nil {
 			logEv("ui-speed-apply-failed", map[string]any{"mode": in.Mode})
-			js(w, map[string]any{"ok": false, "why": "مقدرتش أعدّل البند: " + firstN(scrubOut(err.Error()), 120)})
+			js(w, map[string]any{"ok": false, "why": "مقدرتش أعدّل البند: " + firstN(errWhy(err), 120)})
 			return
 		}
 		undoID := undoAddSpeed(in.Name, "HKCU", before)

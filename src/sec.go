@@ -32,20 +32,41 @@ const secUpd = `$s=New-Object -ComObject Microsoft.Update.Session;$r=$s.CreateUp
 func registerSec(mux *http.ServeMux) {
 	mux.HandleFunc("/api/sec", guard(func(w http.ResponseWriter, r *http.Request) {
 		logEv("security-check", nil)
+		// 1.3.46: لو الرد فشل لازم سبب عربي — قبل كده كان بيرجع ok=false من غير
+		// أي نص، فالتاب كان بيبان فاضي من غير ما يقول للمستخدم إيه اللي حصل.
+		if runtime.GOOS != "windows" {
+			js(w, map[string]any{"platform": runtime.GOOS, "ok": false, "data": nil,
+				"why": "قسم الأمان بيقرا حالة حماية ويندوز، وده متاح على ويندوز بس."})
+			return
+		}
 		ps2["secUser"] = secUser
 		s, ok := runPS2("secUser", "", 40*time.Second)
-		js(w, map[string]any{"platform": runtime.GOOS, "ok": ok, "data": parseJSON(s)})
+		m := map[string]any{"platform": runtime.GOOS, "ok": ok, "data": parseJSON(s)}
+		if !ok {
+			m["why"] = "مش قادر أقرا حالة الحماية دلوقتي (الفحص اتأخر أو اتلغى). جرّب الزر تاني، ولو اتكرر ابعت السجل من تبويب السجل."
+		}
+		js(w, m)
 	}))
 	mux.HandleFunc("/api/secupd", guard(func(w http.ResponseWriter, r *http.Request) {
 		logEv("security-updates-check", nil)
+		if runtime.GOOS != "windows" {
+			js(w, map[string]any{"ok": false, "data": nil,
+				"why": "تحديثات الأمان بتتقرا من خدمة تحديث ويندوز، وده متاح على ويندوز بس."})
+			return
+		}
 		ps2["secUpd"] = secUpd
 		s, ok := runPS2("secUpd", "", 100*time.Second)
-		js(w, map[string]any{"ok": ok, "data": parseJSON(s)})
+		m := map[string]any{"ok": ok, "data": parseJSON(s)}
+		if !ok {
+			m["why"] = "مش قادر أقرا تحديثات الأمان دلوقتي (الفحص اتأخر أو اتلغى). جرّب الزر تاني."
+		}
+		js(w, m)
 	}))
 	// قراءة فقط، من غير أي صلاحيات مدير: Secure Boot وSMB1 من الريجستري، وBitLocker لو مسموح.
 	mux.HandleFunc("/api/secadmin", guard(func(w http.ResponseWriter, r *http.Request) {
 		if runtime.GOOS != "windows" {
-			js(w, map[string]any{"ok": false})
+			js(w, map[string]any{"ok": false,
+				"why": "الفحص العميق (Secure Boot وSMB1 وBitLocker) بيتقرا من ويندوز، وده متاح على ويندوز بس."})
 			return
 		}
 		logEv("security-deep-check", nil)

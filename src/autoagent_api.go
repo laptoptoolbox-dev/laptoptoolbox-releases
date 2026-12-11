@@ -82,7 +82,7 @@ func registerAutoAgent(mux *http.ServeMux) {
 		}
 		res, err := autoAgentApprove(in.ID, in.Confirmed)
 		if err != nil {
-			js(w, map[string]any{"ok": false, "reason": err.Error()})
+			js(w, map[string]any{"ok": false, "reason": errWhy(err)})
 			return
 		}
 		js(w, res)

@@ -184,7 +184,7 @@ func registerInstall(mux *http.ServeMux) {
 			in.Ver = "11"
 		}
 		if err := startToolDownload(in.Ver); err != nil {
-			js(w, map[string]any{"ok": false, "reason": err.Error()})
+			js(w, map[string]any{"ok": false, "reason": errWhy(err)})
 			return
 		}
 		js(w, map[string]any{"ok": true})

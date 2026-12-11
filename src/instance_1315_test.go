@@ -153,9 +153,12 @@ func TestPanelDeclaresDeadCopy(t *testing.T) {
 	}
 	// QA 1.3.15: البحث عن «b.hidden = false» لوحده كان بيمرّي الاختبار وهو مش بيثبت
 	// حاجة، لأن السطر ده موجود في أماكن تانية. بنطالب بالسطر كامل في مسار الفشل.
-	failLine := "if (!dead) { dead = true; const b = $('#deadbanner'); if (b) b.hidden = false; }"
-	if !strings.Contains(s, failLine) {
-		t.Fatal("مسار فشل النبضة مش موجود بالكامل — البانر مش مضمون")
+	// 1.3.45: مسار الفشل بقى بيتنادى showDead برسالة عربية صريحة، ومسار النجاح
+	// بيمسح البانر بـhideDead. الاختبار بيتأكد إن الاتنين موجودين ومربوطين بالنبضة.
+	for _, need := range []string{"showDead(DEAD_GONE)", "hideDead()", "deadKind = 'stale'", "DEAD_STALE"} {
+		if !strings.Contains(s, need) {
+			t.Fatalf("مسار النبضة ناقص: %q مش موجود في app.js", need)
+		}
 	}
 	if !strings.Contains(s, "beat();") {
 		t.Fatal("النبضة معرّفة ومش بتتنادى")

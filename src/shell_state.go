@@ -31,7 +31,7 @@ func shellState(now time.Time) map[string]any {
 				sess["why"] = "الجلسة شغالة بس مش قادر أقرا الوقت الباقي"
 			}
 		} else {
-			sess["why"] = err.Error()
+			sess["why"] = errWhy(err)
 		}
 	}
 	out["sess"] = sess

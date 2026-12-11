@@ -649,7 +649,7 @@ func registerClean(mux *http.ServeMux) {
 				if err != nil {
 					logEv("clean-via-helper-fail", map[string]any{"item": it.ID, "why": err.Error()})
 					js(w, map[string]any{"ok": false, "needAdmin": true, "item": it.ID,
-						"why":         "الجلسة المرفوعة رفضت الأمر أو مش متاحة: " + err.Error(),
+						"why":         "الجلسة المرفوعة رفضت الأمر أو مش متاحة: " + errWhy(err),
 						"instruction": "افتح جلسة صلاحية جديدة من زرار «شغّلني كمسؤول»، وبعدها جرّب البند تاني."})
 					return
 				}
@@ -689,7 +689,7 @@ func registerClean(mux *http.ServeMux) {
 		logEv("clean-elevate-retry", map[string]any{"item": it.ID})
 		if err := elevateSelf(); err != nil {
 			clearCleanPending()
-			js(w, map[string]any{"ok": false, "why": err.Error()})
+			js(w, map[string]any{"ok": false, "why": errWhy(err)})
 			return
 		}
 		js(w, map[string]any{"ok": true, "item": it.ID})
@@ -747,7 +747,7 @@ func registerClean(mux *http.ServeMux) {
 		p, err := saveRowsCSV(f)
 		if err != nil {
 			logEv("clean-save-list-fail", map[string]any{"why": err.Error()})
-			js(w, map[string]any{"ok": false, "why": "مقدرتش أكتب الملف: " + err.Error()})
+			js(w, map[string]any{"ok": false, "why": "مقدرتش أكتب الملف: " + errWhy(err)})
 			return
 		}
 		logEv("clean-save-list", map[string]any{"path": p, "rows": len(f.Rows)})

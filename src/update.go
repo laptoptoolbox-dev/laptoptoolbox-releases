@@ -188,7 +188,9 @@ func parseManifest(raw []byte) (*Manifest, error) {
 	dec.DisallowUnknownFields()
 	var m Manifest
 	if err := dec.Decode(&m); err != nil {
-		return nil, fmt.Errorf("المانيفست ليس JSON مطابقًا للشكل: %v", err)
+		// النص الخام بيتسجل بس، والمستخدم بيشوف سبب عربي.
+		logEv("manifest-parse-fail", map[string]any{"err": err.Error()})
+		return nil, fmt.Errorf("%w: شكل المانيفست مش مطابق", errManifestUnavailable)
 	}
 	if dec.More() {
 		return nil, errors.New("المانيفست يحتوي بيانات زائدة بعد الكائن")
@@ -360,21 +362,45 @@ var updateClient = &http.Client{
 
 func updateHTTP() *http.Client { return updateClient }
 
+// errManifestUnavailable: المانيفست نفسه مش متاح (شبكة أو حالة أو صيغة).
+// منفصل عن «البرنامج مش شغال»: دي مشكلة في خادم التحديث، والبرنامج شغال وسليم.
+var errManifestUnavailable = errors.New("مانيفست التحديث مش متاح")
+
+// netErrArabic: سبب عربي قصير لأي فشل شبكة، من غير أي نص إنجليزي خام للمستخدم.
+// النص الأصلي بيتسجل في السجل المحلي بس.
+func netErrArabic(err error) string {
+	s := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(s, "timeout") || strings.Contains(s, "deadline") || strings.Contains(s, "timed out"):
+		return "الخادم ما ردّش في الوقت المحدد (الشبكة بطيئة أو مقطوعة)"
+	case strings.Contains(s, "no such host") || strings.Contains(s, "dns") || strings.Contains(s, "name resolution"):
+		return "اسم الخادم مش معروف (مشكلة في الشبكة أو في العنوان)"
+	case strings.Contains(s, "connection refused") || strings.Contains(s, "connection reset") || strings.Contains(s, "eof"):
+		return "الخادم رفض الاتصال"
+	case strings.Contains(s, "certificate") || strings.Contains(s, "x509") || strings.Contains(s, "tls"):
+		return "الاتصال الآمن مرفوض (شهادة الخادم)"
+	default:
+		return "تعذّر الاتصال بخادم التحديث"
+	}
+}
+
 func fetchManifest(url string) (*Manifest, error) {
 	if !strings.HasPrefix(url, "https://") {
-		return nil, errors.New("عنوان المانيفست لازم يكون https")
+		return nil, fmt.Errorf("%w: عنوان المانيفست لازم يكون https", errManifestUnavailable)
 	}
 	resp, err := updateHTTP().Get(url)
 	if err != nil {
-		return nil, fmt.Errorf("لا أستطيع تنزيل المانيفست: %v", err)
+		logEv("manifest-fetch-fail", map[string]any{"err": err.Error()})
+		return nil, fmt.Errorf("%w: %s", errManifestUnavailable, netErrArabic(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return nil, fmt.Errorf("أرجع المانيفست %d", resp.StatusCode)
+		return nil, fmt.Errorf("%w: الخادم رد بحالة %d", errManifestUnavailable, resp.StatusCode)
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, manifestLimit+1))
 	if err != nil {
-		return nil, fmt.Errorf("لا أستطيع قراءة المانيفست: %v", err)
+		logEv("manifest-read-fail", map[string]any{"err": err.Error()})
+		return nil, fmt.Errorf("%w: انقطع تحميل المانيفست", errManifestUnavailable)
 	}
 	if len(raw) > manifestLimit {
 		return nil, errors.New("المانيفست أكبر من الحد")
@@ -389,7 +415,7 @@ func downloadUpdate(m *Manifest, dst string) error {
 	}
 	resp, err := updateHTTP().Get(m.URL)
 	if err != nil {
-		return fmt.Errorf("لا أستطيع تنزيل التحديث: %v", err)
+		return fmt.Errorf("لا أستطيع تنزيل التحديث: %s", netErrArabic(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
@@ -405,7 +431,7 @@ func downloadUpdate(m *Manifest, dst string) error {
 	closeErr := f.Close()
 	if copyErr != nil {
 		os.Remove(tmp)
-		return fmt.Errorf("انقطع التنزيل: %v", copyErr)
+		return fmt.Errorf("انقطع التنزيل — جرّب تاني، ولو اتكرر فالشبكة مش مستقرة")
 	}
 	if closeErr != nil {
 		os.Remove(tmp)
@@ -430,14 +456,14 @@ func downloadUpdate(m *Manifest, dst string) error {
 func swapExe(newExe, curExe string) (func() error, error) {
 	old := curExe + ".old"
 	if err := os.Remove(old); err != nil && !os.IsNotExist(err) {
-		return nil, fmt.Errorf("لا أستطيع حذف النسخة القديمة المحفوظة: %v", err)
+		return nil, fmt.Errorf("لا أستطيع حذف النسخة القديمة المحفوظة: %s", errWhy(err))
 	}
 	if err := os.Rename(curExe, old); err != nil {
-		return nil, fmt.Errorf("لا أستطيع حجز النسخة الحالية: %v", err)
+		return nil, fmt.Errorf("لا أستطيع حجز النسخة الحالية: %s", errWhy(err))
 	}
 	if err := os.Rename(newExe, curExe); err != nil {
 		_ = os.Rename(old, curExe)
-		return nil, fmt.Errorf("لا أستطيع وضع النسخة الجديدة: %v", err)
+		return nil, fmt.Errorf("لا أستطيع وضع النسخة الجديدة: %s", errWhy(err))
 	}
 	rollback := func() error {
 		_ = os.Remove(curExe)
@@ -568,7 +594,7 @@ func stageVerdict(pl updatePlan, now time.Time, current string) (*Manifest, erro
 	dec := json.NewDecoder(strings.NewReader(string(pl.Manifest)))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&m); err != nil {
-		return nil, fmt.Errorf("مانيفست المساعد غير صالح: %v", err)
+		return nil, fmt.Errorf("مانيفست المساعد غير صالح — رُفض قبل أي تنفيذ")
 	}
 	if err := verifyManifest(&m, now, current); err != nil {
 		return nil, err
@@ -581,7 +607,7 @@ func stageVerdict(pl updatePlan, now time.Time, current string) (*Manifest, erro
 	}
 	got, err := fileSHA256(pl.NewExe)
 	if err != nil {
-		return nil, fmt.Errorf("لا أستطيع قراءة الملف الجديد: %v", err)
+		return nil, fmt.Errorf("لا أستطيع قراءة الملف الجديد: %s", errWhy(err))
 	}
 	if !strings.EqualFold(got, m.SHA256) {
 		return nil, errors.New("بصمة الملف الجديد غير مطابقة للمانيفست الموقّع، فلا استبدال")
@@ -876,7 +902,15 @@ func registerUpdate(mux *http.ServeMux) {
 		}
 		m, err := fetchManifest(u)
 		if err != nil {
-			js(w, map[string]any{"ok": false, "why": err.Error()})
+			// سببين منفصلين: المانيفست نفسه مش متاح (stage=manifest) أو مشكلة في
+			// التحقق منه. الاتنين مش معناهم إن البرنامج مش شغال.
+			stage := "manifest"
+			if !errors.Is(err, errManifestUnavailable) {
+				stage = "verify"
+			}
+			logEv("update-check-fail", map[string]any{"stage": stage, "why": err.Error()})
+			js(w, map[string]any{"ok": false, "stage": stage, "why": err.Error() +
+				" — البرنامج شغال، والمشكلة في خادم التحديث. جرّب تاني بعد شوية."})
 			return
 		}
 		if err := verifyManifest(m, time.Now(), version); err != nil {
@@ -914,12 +948,25 @@ func registerUpdate(mux *http.ServeMux) {
 // بيرجّع رقم النسخة الجديدة. مفيش أي إغلاق للبرنامج جوه الدالة دي — كل مستدعي
 // بيبلّغ نتيجته الأول، وبعدين يقفل.
 func selfUpdate(now time.Time) (string, error) {
+	// 1.3.47: القفل بيتظبط قبل أول بايت تنزيل، مش بعده. زمان ضغطة تانية (أو
+	// إعادة محاولة بعد رسالة مهلة) كانت بتبدأ تنزيل تاني على نفس ملف .part.
+	if !updating.CompareAndSwap(false, true) {
+		return "", errors.New("فيه تحديث شغال بالفعل. استنى لحد ما يخلص؛ ولو البرنامج ما قفلش بعدها، جرّب تاني.")
+	}
+	v, err := selfUpdateLocked(now)
+	if err != nil {
+		updating.Store(false)
+	}
+	return v, err
+}
+
+func selfUpdateLocked(now time.Time) (string, error) {
 	// أمان: نفس القاعدة — مفيش تحديث من نسخة مرفوعة.
 	if isElevated() {
 		return "", errors.New("البرنامج شغال كمسؤول، والتحديث الذاتي مقفول في الوضع ده عن قصد. اضغط «اقفل وحدّث» في اللوحة.")
 	}
-	if remoteBusy() || updating.Load() {
-		return "", errors.New("هناك جلسة تحكم من الهاتف جارية أو تحديث جارٍ. أغلقها أولًا ثم حدّث.")
+	if remoteBusy() {
+		return "", errors.New("هناك جلسة تحكم من الهاتف جارية. أغلقها أولًا ثم حدّث.")
 	}
 	u := updateManifestURL()
 	if u == "" {
@@ -949,7 +996,7 @@ func selfUpdate(now time.Time) (string, error) {
 	}
 	_ = os.Remove(resultPath())
 	// من هنا ممنوع أي جلسة تحكم جديدة، والمستمع بيتقفل قبل الاستبدال.
-	updating.Store(true)
+	// (القفل مرفوع من أول الدالة — السطر ده للتأكيد بس.)
 	rStop("update")
 	if remoteBusy() {
 		updating.Store(false)

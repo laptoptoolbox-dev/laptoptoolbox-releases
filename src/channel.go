@@ -63,8 +63,52 @@ var allowedCmds = map[string]string{
 	"clean-last":    "نتيجة آخر تنفيذ تنظيف: أرقام وأسباب الفشل بالعربي، دون أي مسار (قراءة فقط)",
 	"recycle-probe": "فحص سلة المحذوفات: عدّ الملفات القابلة للمسح والمرفوضة وسبب كل رفض، دون أي مسار (قراءة فقط)",
 	"speed-apply":   "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
-	"clean-apply":   "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة، للبنود القابلة للتراجع فقط",
+	"clean-apply":   "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
 	"update":        "تحديث ذاتي: قراءة المانيفست والتحقق منه وتنزيل النسخة الجديدة وتجهيز المساعد",
+}
+
+// cmdTitles: الاسم العربي اللي بيظهر للمستخدم في تاب «التحكم من الهاتف».
+// المعرّف التقني بيفضل ظاهر جنبه بخط صغير، لأنه هو اللي بيتكتب في واتساب.
+var cmdTitles = map[string]string{
+	"ping":          "نبضة تأكيد",
+	"scan":          "فحص شامل",
+	"scan-detail":   "تفاصيل آخر فحص",
+	"log":           "عدّاد أحداث السجل",
+	"diag":          "تشخيص كامل",
+	"restart":       "إعادة تشغيل البرنامج",
+	"detail":        "تفاصيل آخر فحص (أرقام)",
+	"speed-list":    "قائمة بنود التسريع",
+	"clean-list":    "قائمة بنود التنظيف",
+	"clean-last":    "نتيجة آخر تنظيف",
+	"recycle-probe": "فحص سلة المحذوفات",
+	"speed-apply":   "تنفيذ بنود التسريع",
+	"clean-apply":   "تنفيذ بنود التنظيف",
+	"update":        "تحديث البرنامج",
+}
+
+// cmdTitle: الاسم العربي لأمر. أي أمر من غير اسم معروف بيرجع «أمر»، ومش بيرجع المعرّف الإنجليزي.
+func cmdTitle(id string) string {
+	if t := cmdTitles[id]; t != "" {
+		return t
+	}
+	return "أمر"
+}
+
+// cmdItems: الأوامر بشكل جاهز للعرض — الاسم العربي الأول، والمعرّف التقني معاه،
+// ونوع الأمر (قراءة ولا محتاج موافقة). مرتبة بالمعرّف.
+func cmdItems() []map[string]any {
+	ids := make([]string, 0, len(allowedCmds))
+	for k := range allowedCmds {
+		ids = append(ids, k)
+	}
+	sortStrings(ids)
+	out := make([]map[string]any, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, map[string]any{
+			"id": id, "title": cmdTitle(id), "desc": allowedCmds[id], "ro": readOnly[id],
+		})
+	}
+	return out
 }
 
 // readOnly: أوامر قراءة فقط، مابتغيّرش حاجة على الجهاز ولا على البرنامج.
@@ -236,7 +280,7 @@ func chanPendingList() []map[string]any {
 			continue
 		}
 		out = append(out, map[string]any{
-			"id": c.ID, "cmd": c.Cmd, "arg": c.Arg,
+			"id": c.ID, "cmd": c.Cmd, "arg": c.Arg, "title": cmdTitle(c.Cmd),
 			"hash":    pendHash[id],
 			"preview": pendingPreview(c),
 			"content": pendingContent(c),
@@ -1284,7 +1328,8 @@ func registerChannel(mux *http.ServeMux) {
 		sortStrings(cmds)
 		id := loadChanID()
 		js(w, map[string]any{"on": on, "last": last, "lastErr": lastErr, "stale": stale, "cmds": cmds, "dev": deviceID(),
-			"topic": chanTopic(), "hasPub": id.Pub != "", "hasResPub": id.ResPub != ""})
+			"cmdItems": cmdItems(),
+			"topic":    chanTopic(), "hasPub": id.Pub != "", "hasResPub": id.ResPub != ""})
 	}))
 	mux.HandleFunc("/api/channel/pending", guard(func(w http.ResponseWriter, r *http.Request) {
 		js(w, map[string]any{"items": chanPendingList()})
@@ -1320,7 +1365,7 @@ func registerChannel(mux *http.ServeMux) {
 		// إعادة تحقق كاملة لحظة التنفيذ: التوقيع والعمر — مفيش TOCTOU بين المعاينة والتنفيذ.
 		if err := verifyCommand(c, time.Now()); err != nil {
 			logEv("external-msg-rejected", nil)
-			js(w, map[string]any{"ok": false, "why": firstN(err.Error(), 160)})
+			js(w, map[string]any{"ok": false, "why": firstN(errWhy(err), 160)})
 			return
 		}
 		if !in.Approve {
@@ -1355,11 +1400,11 @@ func registerChannel(mux *http.ServeMux) {
 			return
 		}
 		if _, err := ensureChanSuffix(); err != nil {
-			js(w, map[string]any{"ok": false, "why": "لا أستطيع توليد رمز القناة: " + firstN(err.Error(), 120)})
+			js(w, map[string]any{"ok": false, "why": "لا أستطيع توليد رمز القناة: " + firstN(errWhy(err), 120)})
 			return
 		}
 		if err := refreshChanKeys(); err != nil {
-			js(w, map[string]any{"ok": false, "why": firstN(err.Error(), 200)})
+			js(w, map[string]any{"ok": false, "why": firstN(errWhy(err), 200)})
 			return
 		}
 		setChannelOn(true)

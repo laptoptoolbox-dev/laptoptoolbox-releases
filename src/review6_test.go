@@ -114,8 +114,12 @@ func TestLogShowsVersionAndUpdateURL(t *testing.T) {
 	if err := json.Unmarshal(body, &lines); err != nil {
 		t.Fatalf("رد مش JSON: %v", err)
 	}
-	if len(lines) < 2 || !strings.Contains(lines[0], version) || !strings.Contains(lines[1], defaultUpdateManifest) {
+	// 1.3.47: الرابط نفسه مش بيتعرض (نص إنجليزي)، بس السطر بيقول إن العنوان مضبوط.
+	if len(lines) < 2 || !strings.Contains(lines[0], version) || !strings.Contains(lines[1], "مضبوط") {
 		t.Fatalf("السطرين الأولانيين غلط: %v", lines)
+	}
+	if strings.Contains(lines[1], "https://") {
+		t.Fatalf("رابط إنجليزي ظاهر في تاب السجل: %q", lines[1])
 	}
 }
 

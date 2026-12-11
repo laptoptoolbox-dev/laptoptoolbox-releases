@@ -284,7 +284,7 @@ func registerRepairs(mux *http.ServeMux) {
 		prior, err := opsRepairApply(id)
 		if err != nil {
 			logEv("repair-apply-failed", map[string]any{"id": id})
-			js(w, map[string]any{"ok": false, "why": "مقدرتش أنفّذ البند: " + firstN(scrubOut(err.Error()), 140)})
+			js(w, map[string]any{"ok": false, "why": "مقدرتش أنفّذ البند: " + firstN(errWhy(err), 140)})
 			return
 		}
 		undoID := undoAddRepair(id, prior)

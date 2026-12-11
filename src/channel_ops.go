@@ -628,7 +628,7 @@ func cleanApply(arg string, now time.Time) (map[string]any, error) {
 		r := map[string]any{"id": issueID(t.Kind, t.Key), "name": it.Name, "freed_mb": int(f / MB)}
 		if err != nil {
 			r["ok"] = false
-			r["why"] = firstN(scrubOut(err.Error()), 120)
+			r["why"] = firstN(errWhy(err), 120)
 		} else {
 			r["ok"] = true
 			r["left"] = left
@@ -702,7 +702,7 @@ func speedApply(arg string, now time.Time) (map[string]any, error) {
 		r := map[string]any{"id": id, "name": name, "before": b, "after": after}
 		if err := startupSet("HKCU", name, mode); err != nil {
 			r["ok"] = false
-			r["why"] = firstN(scrubOut(err.Error()), 120)
+			r["why"] = firstN(errWhy(err), 120)
 		} else {
 			r["ok"] = true
 			changed++

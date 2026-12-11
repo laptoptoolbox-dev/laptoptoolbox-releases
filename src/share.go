@@ -108,7 +108,7 @@ func registerShare(mux *http.ServeMux) {
 		}
 		text, err := reportPlain()
 		if err != nil {
-			js(w, map[string]any{"ok": false, "reason": err.Error()})
+			js(w, map[string]any{"ok": false, "reason": errWhy(err)})
 			return
 		}
 		file, ferr := writeReportFile(text)
@@ -152,7 +152,7 @@ func registerShare(mux *http.ServeMux) {
 	mux.HandleFunc("/api/report/save-copy", guard(func(w http.ResponseWriter, r *http.Request) {
 		text, err := reportPlain()
 		if err != nil {
-			js(w, map[string]any{"ok": false, "reason": err.Error()})
+			js(w, map[string]any{"ok": false, "reason": errWhy(err)})
 			return
 		}
 		p, e2 := writeReportFile(text)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -71,25 +72,21 @@ func backupEstimate(srcs []string) (int64, int) {
 	return total, n
 }
 
-// backupTargetWith: بيختار القرص ويبني الخطة. مفصولة عن الشبكة عشان تتختبر.
-// بيرجع (رسالة منع أو فاضي، الخطة، سبب اختيار المسار).
-func backupTargetWith(disks []autoDisk, srcs []string, sys string, now time.Time) (string, *BackupPlan, string) {
+// backupTargetWith: بيبني الخطة من المكان اللي اختاره المستخدم بنفسه.
+// مفصولة عن الشبكة عشان تتختبر. بيرجع (رسالة منع أو فاضي، الخطة، وصف المكان).
+// 1.3.49: مفيش أي اختيار تلقائي لقرص — المكان بييجي من المستخدم وحده.
+func backupTargetWith(dst string, srcs []string, now time.Time) (string, *BackupPlan, string) {
 	if len(srcs) == 0 {
 		return "مفيش مجلدات معروفة تنسخ منها.", nil, ""
 	}
-	est, _ := backupEstimate(srcs)
-	needGB := float64(est) / (1 << 30)
-	letter, why := pickBackupDrive(disks, needGB, sys)
-	if letter == "" {
+	if why := backupDstProblem(dst, srcs); why != "" {
 		return why, nil, ""
 	}
-	root := letter + string(os.PathSeparator)
-	plan := planBackup(srcs, root, now)
+	plan := planBackup(srcs, dst, now)
 	if plan.Blocked != "" {
 		return plan.Blocked, plan, ""
 	}
-	chooseWhy := "أكبر قرص غير قرص النظام وفيه مساحة كافية: " + letter
-	return "", plan, chooseWhy
+	return "", plan, "المكان اللي اختارته إنت: " + dst
 }
 
 // backupPlanView: الشكل اللي بيوصل للواجهة.
@@ -116,24 +113,49 @@ func backupPlanView(plan *BackupPlan, chooseWhy, blocked string) map[string]any 
 func registerBackup(mux *http.ServeMux) {
 	mux.HandleFunc("/api/backup/plan", guard(func(w http.ResponseWriter, r *http.Request) {
 		srcs := defaultBackupSources(backupHome())
-		var disks []autoDisk
-		probeWhy := ""
-		if out, ok, why := runPS2Why("disks", "", 45*time.Second); ok {
-			disks = disksFromProbe(out)
-		} else {
-			probeWhy = why
+		dst := strings.TrimSpace(appCfg.BackupDst)
+		blocked, plan, why := backupTargetWith(dst, srcs, time.Now())
+		out := backupPlanView(plan, why, blocked)
+		// 1.3.46: نفس السبب في الحقلين (blocked و why) عشان اللوحة تعرضه مهما
+		// كان اسم الحقل اللي بتقراه.
+		if blocked != "" {
+			out["why"] = blocked
 		}
-		if len(disks) == 0 {
-			js(w, map[string]any{"ok": false, "blocked": "مش قادر أقرأ قايمة الأقراص" + reasonTail(probeWhy)})
+		out["dst"] = dst
+		js(w, out)
+	}))
+
+	// /api/backup/dest: المكان اللي المستخدم اختاره بنفسه. ده المصدر الوحيد
+	// لأي مكان نسخة — مفيش قيمة افتراضية ومفيش استنتاج.
+	mux.HandleFunc("/api/backup/dest", guard(func(w http.ResponseWriter, r *http.Request) {
+		srcs := defaultBackupSources(backupHome())
+		if r.Method == "POST" {
+			var in struct {
+				Dst string `json:"dst"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+				js(w, map[string]any{"ok": false, "why": "الطلب مش مفهوم", "dst": strings.TrimSpace(appCfg.BackupDst)})
+				return
+			}
+			dst := strings.TrimSpace(in.Dst)
+			if why := backupDstProblem(dst, srcs); why != "" {
+				js(w, map[string]any{"ok": false, "why": why, "dst": strings.TrimSpace(appCfg.BackupDst)})
+				return
+			}
+			appCfg.BackupDst = dst
+			saveConfig()
+			// المسار نفسه مايتسجلش: السجل بيتقرا ويتشارك، والمسار بيانات شخصية.
+			logEv("backup-dst-set", map[string]any{"ok": true})
+			js(w, map[string]any{"ok": true, "dst": dst})
 			return
 		}
-		blocked, plan, why := backupTargetWith(disks, srcs, systemLetter(), time.Now())
-		js(w, backupPlanView(plan, why, blocked))
+		dst := strings.TrimSpace(appCfg.BackupDst)
+		js(w, map[string]any{"ok": true, "dst": dst, "why": backupDstProblem(dst, srcs)})
 	}))
 
 	mux.HandleFunc("/api/backup/run", guard(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {
-			js(w, map[string]any{"ok": false, "why": "لازم POST"})
+			js(w, map[string]any{"ok": false, "why": "الطلب لازم يكون إرسالًا (POST)"})
 			return
 		}
 		bkMu.Lock()
@@ -151,14 +173,7 @@ func registerBackup(mux *http.ServeMux) {
 		}()
 
 		srcs := defaultBackupSources(backupHome())
-		var disks []autoDisk
-		if out, ok, why := runPS2Why("disks", "", 45*time.Second); ok {
-			disks = disksFromProbe(out)
-		} else if why != "" {
-			js(w, map[string]any{"ok": false, "why": "مش قادر أقرأ قايمة الأقراص: " + why})
-			return
-		}
-		blocked, plan, _ := backupTargetWith(disks, srcs, systemLetter(), time.Now())
+		blocked, plan, _ := backupTargetWith(strings.TrimSpace(appCfg.BackupDst), srcs, time.Now())
 		if blocked != "" || plan == nil {
 			js(w, map[string]any{"ok": false, "why": blocked})
 			return

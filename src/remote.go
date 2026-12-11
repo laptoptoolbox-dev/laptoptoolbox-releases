@@ -643,7 +643,7 @@ func registerRemotePanel(mux *http.ServeMux) {
 			}
 			if err := rStart(); err != nil {
 				logEv("remote-listen-failed", map[string]any{"err": err.Error()})
-				js(w, map[string]any{"ok": false, "reason": err.Error(), "state": rState()})
+				js(w, map[string]any{"ok": false, "reason": errWhy(err), "state": rState()})
 				return
 			}
 		} else {
