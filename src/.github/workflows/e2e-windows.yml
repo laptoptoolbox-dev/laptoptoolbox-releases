@@ -37,11 +37,18 @@ jobs:
           cd src
           bash tools/build-release.sh "$RUNNER_TEMP/LaptopToolbox.exe" 2>&1 | tee "$RUNNER_TEMP/build.txt"
 
+      - name: Read the version this build claims
+        shell: bash
+        run: |
+          v=$(grep -m1 'const version' src/main.go | sed -E 's/.*"([0-9.]+)".*/\1/')
+          echo "EXPECT_VERSION=$v" >> "$GITHUB_ENV"
+          echo "version under test: $v"
+
       - name: Run the real program and drive it
         shell: pwsh
         run: |
           $log = "$env:RUNNER_TEMP/e2e.txt"
-          pwsh -NoProfile -File src/tools/e2e-windows.ps1 -Exe "$env:RUNNER_TEMP/LaptopToolbox.exe" *>&1 |
+          pwsh -NoProfile -File src/tools/e2e-windows.ps1 -Exe "$env:RUNNER_TEMP/LaptopToolbox.exe" -ExpectVersion "$env:EXPECT_VERSION" *>&1 |
             Tee-Object -FilePath $log
           $code = $LASTEXITCODE
           "E2E_EXIT=$code" | Tee-Object -FilePath $log -Append

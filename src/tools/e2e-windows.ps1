@@ -159,21 +159,32 @@ try {
 try {
   $chk = Api "POST" "/api/update/check" @{}
   Note "check: $($chk | ConvertTo-Json -Compress)"
-  if ($chk.ok -eq $true) {
-    Pass "فيه تحديث أحدث معلن: $($chk.version)"
+  # التحقق المستقل من المانيفست الحي بيحصل في الحالتين: سواء فيه تحديث أحدث
+  # أو النسخة الحالية هي الأحدث. الحالة التانية هي حالة المرشح نفسه، وكانت
+  # بتعدي من غير أي تحقق من التوقيع.
+  if ($chk.ok -eq $true -or $chk.upToDate -eq $true) {
     $man = Join-Path $Work "manifest.b64"
     Invoke-WebRequest -Uri "https://raw.githubusercontent.com/laptoptoolbox-dev/laptoptoolbox-releases/main/manifest.json" -OutFile $man -UseBasicParsing -TimeoutSec 120
-    $dl = Join-Path $Work "manifest-exe.exe"
-    Invoke-WebRequest -Uri $chk.url -OutFile $dl -UseBasicParsing -TimeoutSec 600
-    Push-Location (Join-Path $PSScriptRoot "..\..")
-    $vout = & go run ./src/tools/verify-manifest -manifest $man -exe $dl -source ./src/update.go 2>&1
+    $dl = $null
+    if ($chk.ok -eq $true) {
+      Pass "فيه تحديث أحدث معلن: $($chk.version)"
+      $dl = Join-Path $Work "manifest-exe.exe"
+      Invoke-WebRequest -Uri $chk.url -OutFile $dl -UseBasicParsing -TimeoutSec 600
+    } else {
+      Note "النسخة الحالية هي الأحدث: $($chk.why)"
+    }
+    # الوحدة (go.mod) جوه src، فلازم go run يتنفّذ من هناك.
+    Push-Location (Join-Path $PSScriptRoot "..")
+    if ($dl) {
+      $vout = & go run ./tools/verify-manifest -manifest $man -exe $dl -source update.go 2>&1
+    } else {
+      $vout = & go run ./tools/verify-manifest -manifest $man -source update.go 2>&1
+    }
     $vcode = $LASTEXITCODE
     Pop-Location
     $vout | ForEach-Object { Write-Host $_ }
-    if ($vcode -eq 0) { Pass "تحقق مستقل: توقيع المانيفست صحيح والملف مطابق للبصمة" }
+    if ($vcode -eq 0) { Pass "تحقق مستقل: توقيع المانيفست صحيح وصلاحيته سارية" }
     else { Fail "التحقق المستقل فشل (كود $vcode)" }
-  } elseif ($chk.upToDate -eq $true) {
-    Pass "المانيفست الحي اتحقق والنسخة الحالية مش أقدم منه: $($chk.why)"
   } else {
     Fail "فحص التحديث فشل: $($chk | ConvertTo-Json -Compress)"
   }

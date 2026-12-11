@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type Manifest struct {
@@ -114,6 +115,28 @@ func main() {
 		fail("توقيع المانيفست مش مطابق للمفتاح المشحون في البرنامج")
 	}
 	fmt.Printf("VERIFY_OK: التوقيع مطابق للمفتاح المشحون — الإصدار %s، الحجم %d\n", m.Version, m.Size)
+
+	// نفس حدود البرنامج على الصلاحية: مانيفست منتهي أو بتاريخ مستقبلي أو
+	// مدة أطول من ٣٠ يوم كان هيعدي هنا والبرنامج يرفضه — وده تضليل.
+	issued, err := time.Parse(time.RFC3339, strings.TrimSpace(m.Issued))
+	if err != nil {
+		fail("تاريخ إصدار المانيفست غير صالح")
+	}
+	exp, err := time.Parse(time.RFC3339, strings.TrimSpace(m.Expires))
+	if err != nil {
+		fail("تاريخ انتهاء المانيفست غير صالح")
+	}
+	now := time.Now().UTC()
+	if !now.Before(exp) {
+		fail("المانيفست منتهي الصلاحية (%s)", m.Expires)
+	}
+	if exp.Sub(issued) > 30*24*time.Hour {
+		fail("مدة صلاحية المانيفست أطول من ٣٠ يوم")
+	}
+	if issued.After(now.Add(time.Hour)) {
+		fail("تاريخ إصدار المانيفست في المستقبل")
+	}
+	fmt.Printf("VERIFY_OK: الصلاحية سارية (إصدار %s، انتهاء %s)\n", m.Issued, m.Expires)
 
 	if *exePath != "" {
 		f, err := os.Open(*exePath)
