@@ -1,0 +1,101 @@
+package main
+
+// 1.3.19: النسخة المرفوعة بتاخد اللوحة دايمًا.
+// كان العيب: لو النسخة القديمة ما ردّتش على طلب فتح اللوحة في ٣ ثواني (لأنها
+// كانت مشغولة)، النسخة المرفوعة كانت تطلّع ديالوج «نسخة تانية ماسكة اللوحة»
+// وتقفل. يعني المستخدم يرفع البرنامج ويقابله ديالوج بدل ما يشتغل.
+// الترتيب الجديد: نطلب من القديمة تقفل بنفسها، نستنى ٥ ثواني، ولو ما قفلتش
+// ننهيها، وبعدها نكمل. إحنا مش بنقفل.
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+)
+
+type takeOverEnv struct {
+	Instance    func() *instInfo
+	RequestExit func(port int, secret string) error
+	TryLock     func() bool
+	Terminate   func(pid int) error
+	Sleep       func(time.Duration)
+}
+
+const takeOverWait = 5 * time.Second
+
+// takeOverRunning: (نجح، سبب الفشل).
+func takeOverRunning(env takeOverEnv) (bool, string) {
+	waitLock := func(d time.Duration) bool {
+		deadline := time.Now().Add(d)
+		for {
+			if env.TryLock() {
+				return true
+			}
+			if time.Now().After(deadline) {
+				return false
+			}
+			env.Sleep(200 * time.Millisecond)
+		}
+	}
+	in := env.Instance()
+	if in == nil {
+		if waitLock(takeOverWait) {
+			return true, ""
+		}
+		return false, "مفيش ملف نسخة شغالة، ومقدرتش أحجز القفل"
+	}
+	exitErr := error(nil)
+	if in.Port > 0 && in.Secret != "" {
+		exitErr = env.RequestExit(in.Port, in.Secret)
+	}
+	if waitLock(takeOverWait) {
+		return true, ""
+	}
+	if in.Pid > 0 && env.Terminate != nil {
+		if err := env.Terminate(in.Pid); err != nil {
+			return false, fmt.Sprintf("النسخة القديمة (رقم العملية %d) ما قفلتش لوحدها، ومقدرتش أنهيها: %v", in.Pid, err)
+		}
+		if waitLock(takeOverWait) {
+			return true, ""
+		}
+		return false, fmt.Sprintf("أنهيت النسخة القديمة (رقم العملية %d) بس القفل لسه ماسك", in.Pid)
+	}
+	why := ""
+	if exitErr != nil {
+		why = "، وطلب القفل رجع: " + exitErr.Error()
+	}
+	return false, fmt.Sprintf("النسخة القديمة (رقم العملية %d) ما قفلتش في ٥ ثواني%s", in.Pid, why)
+}
+
+// requestExitRunning: طلب خروج مهذّب للنسخة الشغالة، بنفس سر ملف النسخة.
+func requestExitRunning(port int, secret string) error {
+	c := &http.Client{Timeout: 3 * time.Second}
+	req, err := http.NewRequest("POST", fmt.Sprintf("http://127.0.0.1:%d/api/exit", port), nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("X-LTB-Secret", secret)
+	resp, err := c.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusOK {
+		return nil
+	}
+	if resp.StatusCode == http.StatusConflict {
+		return fmt.Errorf("النسخة القديمة مشغولة (409)")
+	}
+	return fmt.Errorf("رمز %d", resp.StatusCode)
+}
+
+// takeOverFailedMsg: آخر رسالة قبل ما نقفل — بالعربي وبسبب واضح.
+func takeOverFailedMsg(why string) string {
+	m := "شغّلت البرنامج كمسؤول، بس مقدرتش أستلم اللوحة من النسخة اللي شغالة."
+	if strings.TrimSpace(why) != "" {
+		m += "\n\nالسبب: " + why
+	}
+	m += "\n\nآخر حل: اعمل ريستارت للجهاز وشغّل البرنامج كمسؤول."
+	return m
+}

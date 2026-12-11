@@ -1,0 +1,61 @@
+name: Windows end-to-end
+
+# بيشغّل البرنامج المبني فعلًا على ويندوز حقيقي ويتعامل معاه من الـAPI بتاعه:
+# فحص صحة حقيقي وتقرير مقروء، نسخة احتياطية في مكان صريح مع رفض D:،
+# وفحص تحديث على المانيفست الحي مع تنزيل والتحقق من البصمة.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ 'qa*' ]
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: تشغيل حقيقي على ويندوز
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: src/go.mod
+          cache: true
+
+      - name: Show Go version
+        shell: bash
+        run: go version
+
+      - name: Build the release exe (same command as publishing)
+        shell: bash
+        run: |
+          set -o pipefail
+          cd src
+          bash tools/build-release.sh "$RUNNER_TEMP/LaptopToolbox.exe" 2>&1 | tee "$RUNNER_TEMP/build.txt"
+
+      - name: Run the real program and drive it
+        shell: pwsh
+        run: |
+          $log = "$env:RUNNER_TEMP/e2e.txt"
+          pwsh -NoProfile -File src/tools/e2e-windows.ps1 -Exe "$env:RUNNER_TEMP/LaptopToolbox.exe" *>&1 |
+            Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          "E2E_EXIT=$code" | Tee-Object -FilePath $log -Append
+          exit $code
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-evidence
+          path: |
+            ${{ runner.temp }}/e2e.txt
+            ${{ runner.temp }}/build.txt
+            C:/ltb-e2e/app-stdout.txt
+            C:/ltb-e2e/app-stderr.txt
+          if-no-files-found: warn
+          retention-days: 14
