@@ -835,6 +835,7 @@ func handleChannelMessage(envID, msg string, now time.Time) {
 	}
 	if err := verifyCommand(&c, now); err != nil {
 		logEv("external-msg-rejected", map[string]any{"reason": "verify-failed"})
+		noteChanReject(&c, err)
 		return
 	}
 	if !markSeenIfNew(c.ID) {
@@ -868,6 +869,48 @@ func handleChannelMessage(envID, msg string, now time.Time) {
 	}
 	logEv("cmd", map[string]any{"id": c.ID, "cmd": c.Cmd, "ok": ok, "why": why})
 	publishResult(&c, sum, ok, why)
+}
+
+// noteChanReject (1.3.56): آخر أمر اترفض بيظهر في اللوحة بكلام واضح.
+// قبل كده الأمر كان بيترفض في صمت: أنيس يشوف نشاط على القناة ومافيش أي رد،
+// ومافيش أي حاجة على شاشته تقول ليه.
+var (
+	chanRejectMu   sync.Mutex
+	chanLastReject map[string]any
+)
+
+func noteChanReject(c *command, err error) {
+	if c == nil || err == nil {
+		return
+	}
+	why := err.Error()
+	// حالة النسخة ليها جملة صريحة: هي أكتر سبب بيحصل فعلًا.
+	if c.Ver != "" && c.Ver != version {
+		why = "الأمر جاي من نسخة " + c.Ver + " والبرنامج شغال " + version
+	}
+	chanRejectMu.Lock()
+	chanLastReject = map[string]any{
+		"at":   time.Now().UTC().Format(time.RFC3339),
+		"why":  firstN(why, 200),
+		"cmd":  c.Cmd,
+		"ver":  c.Ver,
+		"runs": version,
+	}
+	chanRejectMu.Unlock()
+}
+
+// chanRejectGet: آخر رفض مقروء للواجهة.
+func chanRejectGet() map[string]any {
+	chanRejectMu.Lock()
+	defer chanRejectMu.Unlock()
+	if chanLastReject == nil {
+		return nil
+	}
+	out := map[string]any{}
+	for k, v := range chanLastReject {
+		out[k] = v
+	}
+	return out
 }
 
 var startedAt = time.Now()
@@ -1328,6 +1371,7 @@ func registerChannel(mux *http.ServeMux) {
 		sortStrings(cmds)
 		id := loadChanID()
 		js(w, map[string]any{"on": on, "last": last, "lastErr": lastErr, "stale": stale, "cmds": cmds, "dev": deviceID(),
+			"reject":   chanRejectGet(),
 			"cmdItems": cmdItems(),
 			"topic":    chanTopic(), "hasPub": id.Pub != "", "hasResPub": id.ResPub != ""})
 	}))

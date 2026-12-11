@@ -28,7 +28,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.3.55"
+const version = "1.3.56"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -338,7 +338,28 @@ func scanPartial() (*Raw, []string) {
 
 // probeRun: نقطة التشغيل الفعلية — بتتبدل في الاختبارات عشان نتأكد إن الفحص
 // مبيرجعش قبل ما كل القياسات تخلص.
-var probeRun = runPSWith
+// probeRun: نقطة التشغيل الفعلية — بتتبدل في الاختبارات عشان نتأكد إن الفحص
+// 1.3.56: القياسات الرخيصة بتتقري جوه البرنامج (nativeProbe) وباقي القياسات
+// بترجع لـPowerShell. على جهاز ذاكرته ممتلئة، كل عملية PowerShell جديدة هي
+// التكلفة الحقيقية، فالثلاثة الرخيصة مابيشغلوش عملية خالص.
+var probeRun = probeDispatch
+
+func probeDispatch(key string, timeout time.Duration) Probe {
+	if p, ok := nativeProbe(key, timeout); ok {
+		if p.OK {
+			return p
+		}
+		// القياس المباشر فشل (نداء ويندوز مش متاح على النسخة دي مثلًا):
+		// بنجرب PowerShell قبل ما نقول للمستخدم إن القياس فشل. المسار ده
+		// مش بيفتح عملية إلا لو المباشر نفسه فشل.
+		if ps := runPSWith(key, timeout); ps.OK {
+			ps.Provider = ps.Provider + " (بعد فشل القياس المباشر)"
+			return ps
+		}
+		return p
+	}
+	return runPSWith(key, timeout)
+}
 
 func runPS(key string) Probe { return runPSWith(key, checkTimeout(key)) }
 
@@ -638,9 +659,22 @@ type Raw struct {
 }
 
 func num(m map[string]any, k string) float64 {
+	// 1.3.56: القياسات المباشرة بترجّع أرقام Go مش JSON، فلازم تتقرا كلها.
 	switch v := m[k].(type) {
 	case float64:
 		return v
+	case float32:
+		return float64(v)
+	case int:
+		return float64(v)
+	case int32:
+		return float64(v)
+	case int64:
+		return float64(v)
+	case uint32:
+		return float64(v)
+	case uint64:
+		return float64(v)
 	}
 	return 0
 }
@@ -664,7 +698,7 @@ var probeOrder = []string{"mem", "disks", "procs", "startup", "events", "battery
 // الفحص. دلوقتي: الجولة الأولى متوازية بمهلة قصيرة، وكل قياس ماخلصش بيتعاد
 // لوحده بمهلة أطول، فقياس واحد بطيء مش بيضيّع الباقي.
 var (
-	scanProbeConcurrency = 2                // اثنان مش أربعة: أربع عمليات PowerShell بتخنق جهاز بطيء
+	scanProbeConcurrency = 1                // 1.3.56: واحد واحد. القياسات الرخيصة بقت جوه البرنامج، فالمتبقي هو PowerShell، وكل عملية زيادة على جهاز ممتلئ الذاكرة بتضيّع الباقي.
 	scanProbeFirst       = 30 * time.Second // مهلة القياس في الجولة الأولى
 	scanRetryTimeout     = 60 * time.Second // مهلة القياس في إعادة المحاولة، لوحده
 	scanRetryBudget      = 120 * time.Second
@@ -1029,16 +1063,18 @@ func analyze(r *Raw) *Report {
 // ده الجدول الوحيد المسموح يستخدمه أي مخرج بيطلع بره الجهاز (scan-detail)،
 // عشان مفيش أي نص حر (مسار أو اسم برنامج) يقدر يتسرّب منه.
 func scanProbes(r *Raw) []struct {
+	Key  string
 	Name string
 	Pr   Probe
 } {
 	return []struct {
+		Key  string
 		Name string
 		Pr   Probe
 	}{
-		{"الذاكرة", r.Mem}, {"الأقراص", r.Disks}, {"صحة القرص", r.Physical},
-		{"البطارية", r.Battery}, {"البرامج الثقيلة", r.Procs}, {"أحداث النظام", r.Events},
-		{"برامج بدء التشغيل", r.Startup},
+		{"mem", "الذاكرة", r.Mem}, {"disks", "الأقراص", r.Disks}, {"physical", "صحة القرص", r.Physical},
+		{"battery", "البطارية", r.Battery}, {"procs", "البرامج الثقيلة", r.Procs}, {"events", "أحداث النظام", r.Events},
+		{"startup", "برامج بدء التشغيل", r.Startup},
 	}
 }
 
@@ -1053,6 +1089,31 @@ func failKind(p Probe) string {
 		return "error"
 	}
 	return "empty"
+}
+
+// batteryReason (1.3.56): سبب فشل قياس البطارية من قاموس ثابت — ثلاث قيم بس،
+// عشان الفشل يبقى مفهوم من غير الجهاز ومن غير أي نص خام من ويندوز.
+func batteryReason(p Probe) string {
+	switch {
+	case p.TimedOut:
+		return "الاستعلام عن البطارية اتأخر عن المهلة"
+	case p.Unsupported:
+		return "تعريف البطارية مش مدعوم على النسخة دي"
+	case p.OK && len(p.Data) == 0:
+		return "مفيش بطارية على الجهاز"
+	case p.Err != "":
+		low := strings.ToLower(p.Detail + " " + p.Err)
+		for _, sig := range []string{"invalid class", "class not registered", "not supported", "access is denied", "access denied", "0x800410"} {
+			if strings.Contains(low, sig) {
+				return "تعريف البطارية رفض الاستعلام"
+			}
+		}
+		return "الاستعلام عن البطارية فشل"
+	}
+	if len(p.Data) == 0 {
+		return "مفيش بطارية على الجهاز"
+	}
+	return ""
 }
 
 // scanDetail: تفاصيل آخر فحص بشكل آمن للعرض بره الجهاز.
@@ -1070,7 +1131,12 @@ func scanDetail(r *Raw) map[string]any {
 		}
 		k := failKind(p.Pr)
 		failed = append(failed, p.Name)
-		labels = append(labels, p.Name+" ("+kindArabic(k)+")")
+		// 1.3.56: البطارية ليها سبب ثابت بيتقرا من غير الجهاز.
+		if p.Key == "battery" {
+			labels = append(labels, p.Name+" ("+kindArabic(k)+": "+batteryReason(p.Pr)+")")
+		} else {
+			labels = append(labels, p.Name+" ("+kindArabic(k)+")")
+		}
 		counts[k]++
 		partial = true
 	}

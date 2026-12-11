@@ -374,7 +374,15 @@ function renderCmds(box, c) {
   });
   box.appendChild(wrap);
 }
-function chanLine(on, last, lastErr, stale) {
+// 1.3.56: آخر أمر اترفض بيظهر هنا بكلام واضح — مش يختفي في صمت.
+function chanRejectLine(rj) {
+  if (!rj || !rj.at) return '';
+  let when = '';
+  try { when = ' (' + new Date(rj.at).toLocaleTimeString('ar-EG') + ')'; } catch (e) { when = ''; }
+  const why = rj.why || 'سبب غير معروف';
+  return 'آخر أمر اترفض' + when + ': ' + why + '. الأمر اللي بيتبعت لازم يبقى بنفس نسخة البرنامج الشغال، ومفيش أي أمر بيترفض في صمت.';
+}
+function chanLine(on, last, lastErr, stale, reject) {
   const box = $('#chanstate');
   if (!box) return;
   if (!on) { box.textContent = 'قناة أوامر أنيس: مغلقة. لا يحدث أي اتصال خارجي.'; return; }
@@ -384,12 +392,14 @@ function chanLine(on, last, lastErr, stale) {
   if (last) s += ' آخر فحص ناجح: ' + new Date(last).toLocaleTimeString('ar-EG') + '.';
   if (lastErr) s += ' آخر محاولة فشلت (' + lastErr + ')، والبرنامج يعيد المحاولة تلقائيًا دون أن يتوقف.';
   if (stale) s += ' لو فضلت متوقفة، اقفل القناة وافتحها من الزر.';
+  const rl = chanRejectLine(reject);
+  if (rl) s += ' ' + rl;
   box.textContent = s;
 }
 async function loadChan() {
   try {
     const c = await fetch('/api/channel').then((r) => r.json());
-    chanLine(c.on, c.last, c.lastErr, c.stale);
+    chanLine(c.on, c.last, c.lastErr, c.stale, c.reject);
     const b = $('#bchantoggle');
     if (b) b.textContent = c.on ? 'أغلق قناة أنيس' : 'افتح قناة أنيس';
     const cm = $('#chancmds');
