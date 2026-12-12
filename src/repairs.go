@@ -338,30 +338,34 @@ func registerRepairs(mux *http.ServeMux) {
 			js(w, map[string]any{"ok": false, "why": "مرفوض: بند إصلاح غير معروف."})
 			return
 		}
-		// البند مقفول لحد ما «جرّب وارجّع» ينجح على الجهاز ده.
-		if ok, why := trialGate(id); !ok {
-			js(w, map[string]any{"ok": false, "why": why})
-			return
-		}
-		// لو مطبّق خلاص، مفيش تنفيذ تاني: التراجع هو الخطوة المتاحة.
-		st, err := opsRepairState(id)
-		if err == nil && st.Applied {
-			js(w, map[string]any{"ok": false, "why": "البند مطبّق بالفعل. التراجع من كارت التراجع."})
-			return
-		}
-		prior, err := opsRepairApply(id)
-		if err != nil {
-			logEv("repair-apply-failed", map[string]any{"id": id})
-			js(w, map[string]any{"ok": false, "why": "مقدرتش أنفّذ البند: " + firstN(errWhy(err), 140)})
-			return
-		}
-		undoID := undoAddRepair(id, prior)
-		logEv("repair-apply", map[string]any{"id": id})
-		if def, ok := repairByID(id); ok {
-			appendOpsLog(opEntry{Kind: "repair", Item: def.Title, OK: true, UndoID: undoID})
-		}
-		js(w, map[string]any{"ok": true, "undo_id": undoID, "applied": true})
+		js(w, repairApplyCatalogConfirmed(id))
 	}))
+}
+
+// repairApplyCatalogConfirmed: تنفيذ بند من كتالوج الإصلاح. مستخدم من اللوحة
+// (بعد موافقة صريحة) ومن القناة (بعد موافقة المستخدم على الشاشة) — نفس الكود
+// بالظبط، عشان مفيش نسختين من قواعد الأمان.
+func repairApplyCatalogConfirmed(id string) map[string]any {
+	// البند مقفول لحد ما «جرّب وارجّع» ينجح على الجهاز ده.
+	if ok, why := trialGate(id); !ok {
+		return map[string]any{"ok": false, "why": why}
+	}
+	// لو مطبّق خلاص، مفيش تنفيذ تاني: التراجع هو الخطوة المتاحة.
+	st, err := opsRepairState(id)
+	if err == nil && st.Applied {
+		return map[string]any{"ok": false, "why": "البند مطبّق بالفعل. التراجع من كارت التراجع."}
+	}
+	prior, err := opsRepairApply(id)
+	if err != nil {
+		logEv("repair-apply-failed", map[string]any{"id": id})
+		return map[string]any{"ok": false, "why": "مقدرتش أنفّذ البند: " + firstN(errWhy(err), 140)}
+	}
+	undoID := undoAddRepair(id, prior)
+	logEv("repair-apply", map[string]any{"id": id})
+	if def, ok := repairByID(id); ok {
+		appendOpsLog(opEntry{Kind: "repair", Item: def.Title, OK: true, UndoID: undoID})
+	}
+	return map[string]any{"ok": true, "undo_id": undoID, "applied": true}
 }
 
 // applyStartupRepair: إيقاف بند بدء تشغيل من داخل قايمة الإصلاح، بنفس قواعد

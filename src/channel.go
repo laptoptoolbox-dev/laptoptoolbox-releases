@@ -64,6 +64,8 @@ var allowedCmds = map[string]string{
 	"recycle-probe": "فحص سلة المحذوفات: عدّ الملفات القابلة للمسح والمرفوضة وسبب كل رفض، دون أي مسار (قراءة فقط)",
 	"space-top":     "أكبر المجلدات على قرص النظام بأحجامها (قراءة فقط، أسماء مجلدات فقط بلا مسارات)",
 	"facts":         "أرقام الجهاز المطلقة: الرام كلها وفاضيها، كل قرص بحجمه وفاضيه، وعدد بنود بدء التشغيل (قراءة فقط، أرقام فقط بلا أي اسم برنامج)",
+	"repair-list":   "قايمة بنود الإصلاح بحالتها (قراءة فقط، بأسماء البنود فقط)",
+	"repair-apply":  "تنفيذ بند إصلاح واحد بمعرّفه من القايمة، مع تسجيل التراجع. بيقف على موافقة المستخدم على الشاشة",
 	"speed-apply":   "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
 	"clean-apply":   "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
 	"update":        "تحديث ذاتي: قراءة المانيفست والتحقق منه وتنزيل النسخة الجديدة وتجهيز المساعد",
@@ -85,6 +87,8 @@ var cmdTitles = map[string]string{
 	"recycle-probe": "فحص سلة المحذوفات",
 	"space-top":     "أكبر مجلدات القرص",
 	"facts":         "أرقام الجهاز",
+	"repair-list":   "قايمة بنود الإصلاح",
+	"repair-apply":  "تنفيذ بند إصلاح واحد",
 	"speed-apply":   "تنفيذ بنود التسريع",
 	"clean-apply":   "تنفيذ بنود التنظيف",
 	"update":        "تحديث البرنامج",
@@ -123,12 +127,13 @@ var readOnly = map[string]bool{
 	"ping": true, "scan": true, "scan-detail": true, "log": true,
 	"diag": true, "detail": true, "speed-list": true, "clean-list": true,
 	"clean-last": true, "recycle-probe": true, "space-top": true,
-	"facts": true,
+	"facts": true, "repair-list": true,
 }
 
 // approvalCmds: أوامر بتغيّر حاجة — كلها بتمر على مسار الموافقة على الشاشة.
 var approvalCmds = map[string]bool{
 	"restart": true, "speed-apply": true, "clean-apply": true, "update": true,
+	"repair-apply": true,
 }
 
 // cmdNeedsApproval: كل أمر مش في readOnly محتاج موافقة، حتى لو محدش صنّفه.
@@ -925,6 +930,10 @@ func pollChannelOnceInner(now time.Time) error {
 // precheckApproval: تحقق مبكر من معرّفات أمر التنفيذ، قبل ما يتعرض على المستخدم.
 func precheckApproval(c *command, now time.Time) string {
 	switch c.Cmd {
+	case "repair-apply":
+		if !repairIDKnown(strings.TrimSpace(c.Arg)) {
+			return "بند إصلاح غير معروف — اطلب قايمة البنود من repair-list الأول"
+		}
 	case "speed-apply", "clean-apply":
 		ids, err := parseApplyIDs(c.Arg, reApplyID)
 		if err != nil {
@@ -1308,6 +1317,10 @@ func runCommand(c *command) (map[string]any, error) {
 	case "facts":
 		// 1.4.6: أرقام مطلقة مقيسة دلوقتي — رام وأقراص وبدء تشغيل.
 		return factsPayload(time.Now())
+	case "repair-list":
+		return repairListPayload(), nil
+	case "repair-apply":
+		return repairApplyPayload(c.Arg)
 	case "clean-last":
 		if r, ok := readCleanLast(); ok {
 			return map[string]any{"ok": r.OK, "item": r.Item, "freed": r.Freed, "deleted": r.Deleted,
@@ -1639,6 +1652,15 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		return "قُرئت أرقام الجهاز"
 	case "clean-list":
 		return "قائمة التنظيف: " + strconv.Itoa(n("n")) + " بند، منها " + strconv.Itoa(n("applies")) + " قابل للتنفيذ، والفاضي " + strconv.Itoa(n("free_mb")) + " ميجابايت"
+	case "repair-list":
+		return "بنود الإصلاح: " + strconv.Itoa(n("n")) + " بند، منها " + strconv.Itoa(n("applied")) + " مطبّق"
+	case "repair-apply":
+		if sum != nil {
+			if t, ok := sum["title"].(string); ok && t != "" {
+				return "بند الإصلاح «" + t + "» اتنفّذ، والتراجع متسجّل"
+			}
+		}
+		return "بند الإصلاح اتنفّذ"
 	case "speed-apply", "clean-apply":
 		return applyLine(c.Cmd, sum)
 	case "update":

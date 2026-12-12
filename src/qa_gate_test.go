@@ -78,6 +78,9 @@ func TestQAEveryNonReadOnlyCommandNeedsClick(t *testing.T) {
 		"space-top": true,
 		// 1.4.6: أرقام الجهاز — رام وأقراص وعدد بنود بدء التشغيل، قراءة فقط.
 		"facts": true,
+		// 1.4.7: قايمة بنود الإصلاح — أسماء وحالات بس، قراءة فقط. (التنفيذ
+		// repair-apply محتاج موافقة على الشاشة.)
+		"repair-list": true,
 	}
 	for cmd := range allowedCmds {
 		if readOnly[cmd] {
