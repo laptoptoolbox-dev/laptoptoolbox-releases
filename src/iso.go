@@ -489,8 +489,10 @@ func registerISO(mux *http.ServeMux) {
 			return
 		}
 		match, msg := isoCompare(sum, r.URL.Query().Get("expect"))
-		js(w, map[string]any{"ok": true, "path": path, "sha256": sum, "size": sz,
-			"match": match, "match_note": msg})
+		// 1.4.12: ok معناها «النسخة سليمة ومطابقة». ملف مش مطابق مش نجاح،
+		// حتى لو قراءته نجحت — ده اللي كان بيسمح بتسطيب من ملف تالف.
+		js(w, map[string]any{"ok": match, "path": path, "sha256": sum, "size": sz,
+			"match": match, "match_note": msg, "why": map[bool]string{true: "", false: msg}[match]})
 	}))
 	mux.HandleFunc("/api/iso/prepare", guard(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {
@@ -525,6 +527,12 @@ func registerISO(mux *http.ServeMux) {
 		json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&in)
 		if !in.Confirmed {
 			js(w, map[string]any{"ok": false, "why": "مرفوض: تشغيل التسطيب محتاج موافقتك على الشاشة."})
+			return
+		}
+		// 1.4.12: البوابة في السيرفر مش في الواجهة. مفيش تشغيل setup من غير
+		// نسخة احتياطية متحققة، مهما كان اللي بينادي.
+		if bk, _, ok := backupForGate(); !ok || bk == nil || !bk.Verified {
+			js(w, map[string]any{"ok": false, "why": "مرفوض: مفيش نسخة احتياطية متحققة. اعمل النسخة الاحتياطية الأول، وبعد ما تتحقق هنكمّل."})
 			return
 		}
 		if err := isoRunSetup(in.Drive); err != nil {

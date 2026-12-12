@@ -194,7 +194,7 @@ async function chatAct(act, btn) {
     if (act === 'speed') {
       chatBubble('سرّع الجهاز', 'me');
       const r = await fetch('/api/speed/list').then((x) => x.json());
-      if (!r || r.ok === false) { chatBubble('مش قادر أقرا بنود بدء التشغيل: ' + ((r && r.why) || 'سبب غير معروف'), 'bot'); return; }
+      if (!r || r.ok === false) { chatBubble(oneLine((r && r.why), 'مش قادر أقرا بنود بدء التشغيل'), 'bot'); return; }
       const rows = (r.items || []).filter((x) => x && x.name);
       if (!rows.length) { chatBubble('مفيش بنود بدء تشغيل أقدر أتحكم فيها بحسابك الحالي.', 'bot'); return; }
       const on = rows.filter((x) => x.state === 'on').length;
@@ -251,6 +251,7 @@ async function chatAct(act, btn) {
       const r = await post('/api/update/check');
       wt.stop();
       if (!r) { chatBubble('مش قادر أتحقق من التحديث دلوقتي.', 'bot'); return; }
+      if (r.upToDate) { chatBubble('أنت على أحدث نسخة (' + (r.current || '') + '). مفيش حاجة تتنزّل.', 'bot'); return; }
       if (r.ok === false) { chatBubble('مش قادر أتحقق من التحديث: ' + (r.why || 'سبب غير معروف'), 'bot'); return; }
       const have = r.current || r.version || '';
       if (r.available && (r.newVersion || r.latest)) {
@@ -279,6 +280,13 @@ async function chatAct(act, btn) {
 const GB = 1073741824;
 const fmtB = (b) => (b >= GB ? (b / GB).toFixed(2) + ' جيجا' : Math.round(b / 1048576) + ' ميجا');
 
+// سبب واحد في سطر واحد: لو السبب أصلاً بيبدأ بنفس الجملة مش بنكرّرها.
+function oneLine(why, fallback) {
+  const w = String(why || '').trim();
+  if (!w) return fallback || 'سبب غير معروف';
+  if (fallback && w.indexOf(fallback) === 0) return w;
+  return fallback ? (fallback + ': ' + w) : w;
+}
 function chatBubbleLive(text) {
   const b = chatBubble(text, 'bot');
   return (t) => { if (b) b.textContent = t; };
@@ -288,10 +296,11 @@ async function installSpaceStep() {
   const say = chatBubbleLive('الخطوة ١ — بقيس المساحة…');
   const r = await post('/api/clean/scan');
   const rows = (r && (r.items || r.rows)) || [];
-  const free = (r && (r.freeBytes || r.free)) || 0;
+  const freeRaw = r ? (r.freeBytes != null ? r.freeBytes : r.free) : null;
+  const free = (typeof freeRaw === 'number' && freeRaw > 0) ? freeRaw : null;
   const can = rows.filter((x) => x && x.id && (x.bytes || 0) > 0 && !x.strong && !x.admin);
   const total = can.reduce((a, x) => a + (x.bytes || 0), 0);
-  say('الخطوة ١ — المساحة: الفاضي على قرص النظام ' + fmtB(free) + '. ' +
+  say('الخطوة ١ — المساحة: ' + (free === null ? 'مش قادر أقيس الفاضي على قرص النظام' + (r && r.why ? ' (' + r.why + ')' : '') : ('الفاضي على قرص النظام ' + fmtB(free))) + '. ' +
     (can.length ? ('أقدر أحرّر ' + fmtB(total) + ' من غير صلاحية مدير.') : 'مفيش بند أقدر أحرّره من هنا (الباقي محتاج مدير أو مالوش رجوع).'));
   if (can.length) {
     chatCard('حرّر مساحة قبل التسطيب', 'البنود دي قابلة للتنفيذ من هنا، والحذف نهائي داخل البند الواحد.',
@@ -335,8 +344,9 @@ async function installIsoStep() {
         clearInterval(timer);
         prog.done('الخطوة ٢ — النسخة نزلت كاملة.');
         const v = await fetch('/api/iso/verify?path=' + encodeURIComponent(st.path || '')).then((x) => x.json());
-        if (v && v.ok !== false) chatBubble('الخطوة ٢ — البصمة مطابقة، النسخة جاهزة.', 'bot');
-        else chatError('النسخة ناقصة أو مش متحققة: ' + ((v && v.why) || 'سبب غير معروف'));
+        // القرار على match نفسها — ok لوحدها مش دليل إن الملف مطابق.
+        if (v && v.match === true) chatBubble('الخطوة ٢ — البصمة مطابقة، النسخة جاهزة.', 'bot');
+        else chatError('النسخة مش مطابقة: ' + ((v && (v.match_note || v.why)) || 'سبب غير معروف') + ' — مش هنكمّل بتسطيب من ملف ناقص.');
         chatCard('كمّل للخطوة ٣', 'النسخة جاهزة. الخطوة الجاية نسخة احتياطية متحققة قبل أي تسطيب.', [{
           label: 'اعمل نسخة احتياطية', run: () => installBackupStep(),
         }]);

@@ -125,8 +125,9 @@ func cmdItems() []map[string]any {
 
 // readOnly: أوامر قراءة فقط، مابتغيّرش حاجة على الجهاز ولا على البرنامج.
 // أي أمر تاني في allowedCmds لازم يمر على موافقة المستخدم على الشاشة قبل التنفيذ،
-// ومفيش استثناء. وTestEveryChannelCommandIsReadOnlyOrApproved بيفشل لو اتضاف أمر
-// في allowedCmds وهو مش في readOnly ولا في approvalCmds.
+// ومفيش استثناء. الاختبارات: TestChannelCommandListsArePinned (القايمة مثبّتة
+// بالاسم) و TestEveryChannelCommandIsClassified (أي أمر مسموح لازم يكون مصنّف
+// في واحدة بس من القايمتين).
 var readOnly = map[string]bool{
 	"ping": true, "scan": true, "scan-detail": true, "log": true,
 	"diag": true, "detail": true, "speed-list": true, "clean-list": true, "iso-progress": true,
