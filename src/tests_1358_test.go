@@ -95,9 +95,55 @@ func TestAICORSNoteIsHonest(t *testing.T) {
 }
 
 func TestAIHintWhenNothingRuns(t *testing.T) {
-	h := aiHint()
+	h := aiHint("")
 	if !strings.Contains(h, "مفيش سيرفر") || !strings.Contains(h, "LM Studio") {
 		t.Fatalf("الجملة مش واضحة ومعاها خطوة: %q", h)
+	}
+	// 1.3.59: سيرفر شغال = مفيش جملة «مفيش سيرفر».
+	for _, up := range []string{"lmstudio", "ollama", "llamacpp"} {
+		if got := aiHint(up); got != "" {
+			t.Fatalf("سيرفر %s شغال والرد لسه بيقول مفيش سيرفر: %q", up, got)
+		}
+	}
+}
+
+// ١٣ تاب، وكل تاب لازم يكون له قسم في القايمة اللي بتظهره — التاب الجديد
+// اللي ما كانش في القايمة كان بيسيب الشاشة على صحة الجهاز.
+func TestEveryTabHasItsSection(t *testing.T) {
+	html := readFileT(t, "ui/index.html")
+	js := readFileT(t, "ui/app.js")
+	i := strings.Index(js, "['health', 'advisor'")
+	if i < 0 {
+		t.Fatal("مفيش قايمة الأقسام في app.js")
+	}
+	list := js[i:]
+	if j := strings.Index(list, "]"); j > 0 {
+		list = list[:j]
+	}
+	seen := 0
+	for idx, part := range strings.Split(html, `data-tab="`) {
+		if idx == 0 {
+			continue
+		}
+		k := strings.Index(part, `"`)
+		if k <= 0 {
+			continue
+		}
+		id := part[:k]
+		seen++
+		if !strings.Contains(list, "'"+id+"'") {
+			t.Fatalf("التاب %q مش في قايمة الأقسام — الشاشة هتفضل على تاب تاني", id)
+		}
+		if !strings.Contains(html, `id="`+id+`"`) {
+			t.Fatalf("التاب %q مفيش له قسم في الصفحة", id)
+		}
+	}
+	if seen != 13 {
+		t.Fatalf("عدد التابات %d، المفروض 13", seen)
+	}
+	// والعنوان بيتبدّل مع التاب.
+	if !strings.Contains(js, "ai: { k:") {
+		t.Fatal("تاب المحرك المحلي مفيش له عنوان في MIH")
 	}
 }
 

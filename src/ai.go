@@ -87,8 +87,12 @@ func aiProbe() ([]map[string]any, string) {
 	return out, first
 }
 
-// aiHint: جملة واحدة عربية لما مفيش سيرفر شغال، ومعاها الخطوة الجاية.
-func aiHint() string {
+// aiHint (1.3.59): الجملة بتطلع بس لما مفيش سيرفر شغال فعلًا. قبل كده كانت
+// بتطلع دايمًا حتى لو فيه سيرفر شغال، فالرد كان بيقول حاجتين متضادتين.
+func aiHint(up string) string {
+	if up != "" {
+		return ""
+	}
 	return "مفيش سيرفر موديلات شغال على الجهاز دلوقتي. شغّل LM Studio (أو Ollama) الأول، وبعدها اضغط «دوّر تاني»."
 }
 
@@ -261,7 +265,7 @@ func registerAI(mux *http.ServeMux) {
 				"ok":       true,
 				"servers":  servers,
 				"up":       up,
-				"hint":     aiHint(),
+				"hint":     aiHint(up),
 				"cors":     aiCORSNote(),
 				"rec":      map[string]any{"size": size, "why": why},
 				"readonly": "البرنامج بيدوّر ويعرض ويكلم السيرفر بس. مش بيشغّل سيرفر ولا بيوقفه ولا بينزّل موديل — ده بضغطتك إنت من برّاه.",

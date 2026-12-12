@@ -329,7 +329,7 @@ async function showSpeed() {
 
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', async () => {
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === b));
-  ['health', 'advisor', 'autoagent', 'accel', 'clean', 'space', 'sec', 'tools', 'update', 'install', 'remote', 'log'].forEach((id) => { $('#' + id).hidden = id !== b.dataset.tab; });
+  ['health', 'advisor', 'autoagent', 'accel', 'clean', 'space', 'sec', 'tools', 'update', 'install', 'remote', 'ai', 'log'].forEach((id) => { $('#' + id).hidden = id !== b.dataset.tab; });
   if (b.dataset.tab === 'accel') { showRepairs(); showSpeed(); showActs(); }
   if (b.dataset.tab === 'clean') cleanListLoad();
   if (b.dataset.tab === 'autoagent') aaLoad();
@@ -2010,6 +2010,7 @@ const MIH = {
   install: { k: 'الأدوات', t: 'تثبيت ويندوز', d: 'تجهيز تسطيب ويندوز بخطوات واضحة، وقبل أي خطوة بتشوف إيه اللي هيحصل.' },
   remote: { k: 'الأدوات', t: 'التحكم من الهاتف', d: 'التحكم من الموبايل بكود جلسة، والجلسة بتقفل لوحدها.' },
   autoagent: { k: 'الأدوات', t: 'تشخيص تلقائي', d: 'وكيل يفحص ويشخّص ويقترح، والتنفيذ بموافقتك في كل خطوة.' },
+  ai: { k: 'الأدوات', t: 'المحرك المحلي', d: 'موديل مفتوح على جهازك: البرنامج بيدوّر على سيرفر شغال، بيعرض موديلاته، وبيكلّمه من هنا. مفيش حاجة بتطلع من الجهاز.' },
   log: { k: 'الأدوات', t: 'السجل', d: 'كل حدث: إمتى، إيه، والنتيجة. والفلترة فوق الجدول.' },
 };
 
