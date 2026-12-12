@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
@@ -1745,7 +1746,26 @@ func rotateLog() {
 	os.Rename(p, p+".1")
 }
 
+// startupPanicMessage: نص عربي واضح لأي خطأ داخلي وقت الإقلاع. قبل كده كان
+// البرنامج بيموت في صمت: دبل كليك ومفيش نافذة ولا سبب ولا أي حاجة على الشاشة.
+func startupPanicMessage(r any) string {
+	return "البرنامج وقف بسبب خطأ داخلي قبل ما يفتح: " + firstN(fmt.Sprint(r), 300) +
+		"\n\nتفاصيل الخطأ في الملف ده:\n" + filepath.Join(dataDirPath(), "app.log") +
+		"\n\nلو اتكرر، ابعت الملف ده."
+}
+
 func main() {
+	// شبكة أمان: أي panic وقت الإقلاع بيتكتب في السجل وبيظهر للمستخدم بنص
+	// عربي، بدل ما البرنامج يقفل من غير أي أثر على الشاشة.
+	defer func() {
+		if r := recover(); r != nil {
+			logEv("fatal-panic", map[string]any{
+				"why":   firstN(fmt.Sprint(r), 300),
+				"stack": firstN(string(debug.Stack()), 4000),
+			})
+			fatalBox(startupPanicMessage(r))
+		}
+	}()
 	cfg, _ := os.UserConfigDir()
 	if cfg == "" {
 		cfg = os.TempDir()
