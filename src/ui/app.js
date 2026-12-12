@@ -1017,15 +1017,22 @@ $('#bsecupd').addEventListener('click', async () => {
 const bspTop = $('#bspTop');
 if (bspTop) bspTop.addEventListener('click', async () => {
   const box = $('#sptop');
+  if (bspTop.disabled) return;
+  bspTop.disabled = true;
   if (box) { box.hidden = false; box.textContent = 'بيمشي على مجلدات القرص… ممكن ياخد دقيقة.'; }
   try {
     const r = await fetch('/api/space/top').then((x) => x.json());
-    if (!r || !r.items) { if (box) box.textContent = 'مقدرتش أقرا مجلدات القرص.'; return; }
+    if (r && r.busy) { if (box) box.textContent = r.why || 'في فحص شغال دلوقتي — استنى يخلص وبعدها اضغط تاني.'; return; }
+    if (!r || !r.items) { if (box) box.textContent = (r && r.why) || 'مقدرتش أقرا مجلدات القرص.'; return; }
     if (box) {
       box.textContent = '';
       const head = el('div', '');
       head.appendChild(el('b', '', 'أكبر المجلدات على قرص النظام'));
-      head.appendChild(el('div', 'note', 'الفاضي ' + gshort(r.free) + ' من ' + gshort(r.total) + ' — قراءة فقط، مفيش أي حذف من هنا.'));
+      // 1.4.1: لو قراءة المساحة فشلت، بنقول «مش مقروء» — مش صفر كأنه رقم مقيس.
+      const spaceLine = (r.free_ok === false)
+        ? 'المساحة الفاضية مش مقروءة دلوقتي — قراءة فقط، مفيش أي حذف من هنا.'
+        : ('الفاضي ' + gshort(r.free) + ' من ' + gshort(r.total) + ' — قراءة فقط، مفيش أي حذف من هنا.');
+      head.appendChild(el('div', 'note', spaceLine));
       box.appendChild(head);
       r.items.forEach((it) => {
         const row = el('div', 'row');
@@ -1036,6 +1043,7 @@ if (bspTop) bspTop.addEventListener('click', async () => {
       });
     }
   } catch (e) { if (box) box.textContent = 'مقرتش أقرا المجلدات. جرّب تاني.'; }
+  finally { bspTop.disabled = false; }
 });
 $('#bsp').addEventListener('click', async () => {
   txt('#spbox', 'جارٍ قياس الأحجام… قد يستغرق دقيقة.');
@@ -2045,6 +2053,7 @@ const MIH = {
   remote: { k: 'الأدوات', t: 'التحكم من الهاتف', d: 'التحكم من الموبايل بكود جلسة، والجلسة بتقفل لوحدها.' },
   autoagent: { k: 'الأدوات', t: 'تشخيص تلقائي', d: 'وكيل يفحص ويشخّص ويقترح، والتنفيذ بموافقتك في كل خطوة.' },
   ai: { k: 'الأدوات', t: 'المحرك المحلي', d: 'موديل مفتوح على جهازك: البرنامج بيدوّر على سيرفر شغال، بيعرض موديلاته، وبيكلّمه من هنا. مفيش حاجة بتطلع من الجهاز.' },
+  update: { k: 'الأدوات', t: 'تحديث البرنامج', d: 'النسخة اللي عندك، والنسخة الجديدة لما تبقى موجودة، والتثبيت بضغطة منك.' },
   log: { k: 'الأدوات', t: 'السجل', d: 'كل حدث: إمتى، إيه، والنتيجة. والفلترة فوق الجدول.' },
 };
 

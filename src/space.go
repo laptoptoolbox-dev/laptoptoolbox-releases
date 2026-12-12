@@ -67,6 +67,15 @@ func registerSpace(mux *http.ServeMux) {
 	// السؤال «فين راحت المساحة» ما كانش ليه جواب في اللوحة لأنها بتقيس عشر
 	// مجلدات معروفة بس؛ ده بيمشي على مستوى القرص الأول وملفات النظام الكبيرة.
 	mux.HandleFunc("/api/space/top", guard(func(w http.ResponseWriter, r *http.Request) {
+		// 1.4.1: مش بنخلي القراية دي تزاحم فحص شغال — الاتنين بيمشوا على نفس
+		// القرص، والمستخدم كان بيستنى ٣٢ ثانية من غير ما يعرف ليه.
+		scanMu.Lock()
+		busy := len(scanRunning) > 0
+		scanMu.Unlock()
+		if busy {
+			js(w, map[string]any{"ok": false, "busy": true, "why": "في فحص شغال دلوقتي — استنى يخلص وبعدها اضغط تاني."})
+			return
+		}
 		logEv("space-top", nil)
 		js(w, topFoldersPayload())
 	}))
