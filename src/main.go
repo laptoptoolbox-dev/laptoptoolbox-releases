@@ -29,7 +29,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.22"
+const version = "1.4.23"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1964,8 +1964,10 @@ func main() {
 	grantResetIfExpired(time.Now())
 	mux := newMux(port)
 	registerSelfTest(mux)
+	loadSelftestState()
 	ensureChannelReady()
 	channelBootLog()
+	logEv("channel-state", map[string]any{"line": channelStateLine(time.Now())})
 	go startChannel()
 	// 1.4.22: الفحص بعد تجهيز القناة، عشان مايفشلش على رمز لسه ما اتعملش.
 	go selftestOnBoot()

@@ -86,6 +86,8 @@ func TestQAEveryNonReadOnlyCommandNeedsClick(t *testing.T) {
 		"iso-progress": true,
 		// 1.4.22: نتيجة الفحص الذاتي — نص مقروء من الذاكرة، مفيش تغيير على الجهاز.
 		"selftest": true,
+		// 1.4.23: حالة القناة — قراءة حالة محلية بس.
+		"channel-state": true,
 	}
 	for cmd := range allowedCmds {
 		if readOnly[cmd] {

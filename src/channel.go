@@ -70,6 +70,7 @@ var allowedCmds = map[string]string{
 	"iso-start":     "بدء تنزيل نسخة ويندوز الرسمية من مايكروسوفت على المكان اللي المستخدم حدده (D: افتراضيًا). بيقف على موافقة المستخدم",
 	"iso-progress":  "تقدّم تنزيل نسخة ويندوز: النسبة والسرعة والمتبقي (قراءة فقط)",
 	"selftest":      "آخر نتيجة فحص ذاتي على الجهاز (قراءة فقط)",
+	"channel-state": "حالة اتصال القناة من الجهاز نفسه (قراءة فقط)",
 	"speed-apply":   "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
 	"clean-apply":   "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
 	"update":        "تحديث ذاتي: قراءة المانيفست والتحقق منه وتنزيل النسخة الجديدة وتجهيز المساعد",
@@ -96,6 +97,7 @@ var cmdTitles = map[string]string{
 	"iso-start":     "تنزيل نسخة ويندوز",
 	"iso-progress":  "تقدّم تنزيل ويندوز",
 	"selftest":      "الفحص الذاتي",
+	"channel-state": "حالة القناة",
 	"speed-apply":   "تنفيذ بنود التسريع",
 	"clean-apply":   "تنفيذ بنود التنظيف",
 	"update":        "تحديث البرنامج",
@@ -135,7 +137,7 @@ var readOnly = map[string]bool{
 	"ping": true, "scan": true, "scan-detail": true, "log": true,
 	"diag": true, "detail": true, "speed-list": true, "clean-list": true, "iso-progress": true,
 	"clean-last": true, "recycle-probe": true, "space-top": true,
-	"facts": true, "repair-list": true, "selftest": true,
+	"facts": true, "repair-list": true, "selftest": true, "channel-state": true,
 }
 
 // approvalCmds: أوامر بتغيّر حاجة — كلها بتمر على مسار الموافقة على الشاشة.
@@ -708,6 +710,47 @@ func channelState() (bool, string, string, bool) {
 	}
 	chanMu.Unlock()
 	return channelEnabled(), last, chanLastErr, channelStale(time.Now())
+}
+
+// channelStateLine (1.4.23): سطر حالة القناة محسوب محليًا من آخر نبضة
+// وآخر خطأ. ده مش رأي السيرفر إن الرسالة وصلت — ده حال الجهاز نفسه.
+func channelStateLine(now time.Time) string {
+	on, last, lastErr, stale := channelState()
+	if !on {
+		return "القناة: مقفولة بطلبك"
+	}
+	if last == "" {
+		if lastErr != "" {
+			return "القناة: مفتوحة بس مش متصلة — آخر محاولة فشلت: " + firstN(lastErr, 120)
+		}
+		return "القناة: مفتوحة — لسه مفيش نبضة ناجحة"
+	}
+	t, err := time.Parse(time.RFC3339, last)
+	if err != nil {
+		return "القناة: مفتوحة — وقت آخر نبضة مش مقروء"
+	}
+	d := now.Sub(t)
+	if d < 0 {
+		d = 0
+	}
+	if stale || lastErr != "" && d > chanStaleAfter {
+		if lastErr != "" {
+			return "القناة: مفتوحة بس مش متصلة — آخر محاولة فشلت: " + firstN(lastErr, 120)
+		}
+		return "القناة: مفتوحة بس مش متصلة — آخر نبضة من " + humanSpan(d)
+	}
+	return "القناة: مفتوحة — آخر نبضة ناجحة من " + humanSpan(d)
+}
+
+// humanSpan: مدة بالعربي المفهوم: ثواني أو دقايق.
+func humanSpan(d time.Duration) string {
+	if d < time.Minute {
+		return strconv.Itoa(int(d.Seconds())) + " ثانية"
+	}
+	if d < time.Hour {
+		return strconv.Itoa(int(d.Minutes())) + " دقيقة"
+	}
+	return strconv.Itoa(int(d.Hours())) + " ساعة"
 }
 
 // chanStaleAfter: لو آخر فحص ناجح أقدم من كده، المراقبة بتعتبر متوقفة —
@@ -1420,6 +1463,10 @@ func runCommand(c *command) (map[string]any, error) {
 	case "selftest":
 		line, at := getLastSelftest()
 		return map[string]any{"ok": line != "", "line": line, "at": at}, nil
+	case "channel-state":
+		on, last, lastErr, stale := channelState()
+		return map[string]any{"ok": true, "on": on, "last": last, "lastErr": lastErr, "stale": stale,
+			"line": channelStateLine(time.Now())}, nil
 	case "iso-progress":
 		st := isoSnapshot()
 		pct := 0
@@ -1728,6 +1775,8 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 			}
 		}
 		return "بند الإصلاح اتنفّذ"
+	case "channel-state":
+		return channelStateLine(time.Now())
 	case "selftest":
 		line, at := getLastSelftest()
 		if line == "" {

@@ -6,6 +6,7 @@ package main
 // الفحص ده مابيغيّرش أي حاجة على الجهاز: قراءة وكتابة ملف واحد في مجلد البيانات.
 
 import (
+	"encoding/json"
 	"fmt"
 	"io/fs"
 	"net/http"
@@ -34,9 +35,40 @@ var (
 )
 
 func setLastSelftest(res *selfResult) {
+	at := time.Now().UTC().Format(time.RFC3339)
 	lastSelftestMu.Lock()
 	lastSelftestLine = res.Log
-	lastSelftestAt = time.Now().UTC().Format(time.RFC3339)
+	lastSelftestAt = at
+	lastSelftestMu.Unlock()
+	// 1.4.23: النتيجة بتتحفظ على القرص، عشان تفضل بعد أي إعادة تشغيل
+	// وأمر القناة يقراها من غير ما الجهاز يعمل فحص جديد.
+	saveSelftestState(res.Log, at)
+}
+
+// selftestStatePath: ملف صغير في مجلد البيانات.
+func selftestStatePath() string { return filepath.Join(dataDirPath(), "selftest.json") }
+
+func saveSelftestState(line, at string) {
+	b, err := json.Marshal(map[string]string{"line": line, "at": at})
+	if err != nil {
+		return
+	}
+	os.WriteFile(selftestStatePath(), b, 0o600)
+}
+
+// loadSelftestState: بيتنادى عند الإقلاع قبل أي شيء يقرا النتيجة.
+func loadSelftestState() {
+	b, err := os.ReadFile(selftestStatePath())
+	if err != nil {
+		return
+	}
+	var m map[string]string
+	if json.Unmarshal(b, &m) != nil {
+		return
+	}
+	lastSelftestMu.Lock()
+	lastSelftestLine = m["line"]
+	lastSelftestAt = m["at"]
 	lastSelftestMu.Unlock()
 }
 
@@ -223,6 +255,9 @@ func selftestOnBoot() {
 		return
 	}
 	res := runSelfTest(time.Now())
+	// 1.4.23: الفحص التلقائي لازم كمان يخلي النتيجة متاحة للقناة — قبل كده
+	// كان بيسجل في السجل بس، فأمر selftest كان بيرد «لسه ماعملش فحص».
+	setLastSelftest(res)
 	logEv("selftest", map[string]any{"line": res.Log, "passed": res.Passed, "total": res.Total, "auto": true})
 	cfgMu.Lock()
 	appCfg.LastSelftestVer = version
