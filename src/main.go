@@ -29,7 +29,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.8"
+const version = "1.4.9"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -246,6 +246,13 @@ func progressSnapshot() (running []string, done, total, elapsed int) {
 	}
 	sort.Strings(running)
 	return running, scanTotal - len(scanRunning), scanTotal, int(time.Since(scanStart).Seconds())
+}
+
+// scanBusy: فيه فحص شغال دلوقتي؟ (بيستخدمه إغلاق البرنامج)
+func scanBusy() bool {
+	scanMu.Lock()
+	defer scanMu.Unlock()
+	return len(scanRunning) > 0
 }
 
 func markRunning(k string, on bool) {
@@ -2167,6 +2174,29 @@ func newMux(port int) *http.ServeMux {
 			rStop("app-quit")
 			os.Exit(0)
 		}()
+	}))
+	// 1.4.9: وداع الصفحة. لما التاب يتقفل، البرنامج بيقفل فعلًا بدل ما يفضل
+	// شغال في الخلفية. لو فيه فحص شغال بيكمّل لحد ما يخلص وبعدها بيقفل.
+	mux.HandleFunc("/api/bye", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		go func() {
+			waited := false
+			for i := 0; i < 1200 && scanBusy(); i++ {
+				waited = true
+				time.Sleep(500 * time.Millisecond)
+			}
+			logEv("app-exit-close", map[string]any{"waitedForJob": waited})
+			rStop("app-close")
+			os.Exit(0)
+		}()
+	}))
+	// /api/busy: فيه شغل شغال دلوقتي؟ عشان كارت الإغلاق يسأل بس لما يبقى فيه شغل.
+	mux.HandleFunc("/api/busy", guard(func(w http.ResponseWriter, r *http.Request) {
+		js(w, map[string]any{"scan": scanBusy()})
 	}))
 	// من أنا: البورت الفعلي وحالة الصلاحية والنسخة — عشان الصفحة تقول بصراحة
 	// أي نسخة هي، وتاب قديم ميبقاش شبه الحي.

@@ -7,8 +7,7 @@
 <aside class="rail">
   <div class="brand"><div class="brandtxt"><b>رعاية اللاب توب</b><span id="verline">الإصدار …</span></div><div class="brandico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M12 2.5c3.4 1.9 6.2 2.2 8.2 2.2v8.1c0 4.4-3.6 7.4-8.2 8.7-4.6-1.3-8.2-4.3-8.2-8.7V4.7c2 0 4.8-.3 8.2-2.2Z"/><path d="M8.6 16.4V9.6a1.6 1.6 0 0 1 1.6-1.6h3.6a1.6 1.6 0 0 1 1.6 1.6v6.8"/><path d="M10.7 13.4h2.6"/></svg></div></div>
   <nav aria-label="أقسام البرنامج">
-    <button class="tab on" data-tab="home"><span class="dot"></span><span class="lbl">البداية</span></button>
-    <button class="tab" data-tab="health"><span class="dot"></span><span class="lbl">صحة الجهاز</span></button>
+    <button class="tab on" data-tab="health"><span class="dot"></span><span class="lbl">صحة الجهاز</span></button>
     <button class="tab" data-tab="advisor"><span class="dot"></span><span class="lbl">المستشار</span></button>
     <button class="tab" data-tab="accel"><span class="dot"></span><span class="lbl">التسريع</span></button>
     <button class="tab" data-tab="space"><span class="dot"></span><span class="lbl">المساحة</span></button>
@@ -44,20 +43,11 @@
 <div id="deadbanner" class="dead" hidden><b>النسخة دي مقفولة.</b> <span id="deadtext">البرنامج اللي كان بيخدم الصفحة دي مش شغال دلوقتي، فأي رقم فوق قديم. اقفل التاب ده، وشغّل LaptopToolbox.exe مرة تانية — هو بيفتح تاب اللوحة الصح بنفسه.</span> <button id="bdeadretry" class="btn sm">جرّب الاتصال تاني</button></div>
 <div id="cfgbanner" class="note" hidden></div>
 <main>
-<section id="home">
-  <h1 id="homehello" style="font-family:var(--font-display);font-size:30px;margin:6px 0 2px">السلام عليكم</h1>
-  <div class="note">ثلاثة أرقام من جهازك، وزرار واحد. مفيش أي تغيير من غير ضغطتك.</div>
-  <div class="cards" id="homenums">
-    <div class="c"><span>الذاكرة</span><b id="hnram">…</b><span id="hnramsub">بيقرا…</span></div>
-    <div class="c"><span>قرص النظام</span><b id="hndisk">…</b><span id="hndisksub">بيقرا…</span></div>
-    <div class="c"><span>بدء التشغيل</span><b id="hnstart">…</b><span id="hnstartsub">بيقرا…</span></div>
-  </div>
+<section id="health">
+  <div class="note rolabel">مقترح — مش بيتنفّذ: القسم ده بيقيس ويعرض، ومابيغيّرش أي حاجة على الجهاز.</div>
+  <div class="cards" id="homenums"><div class="c"><span>الذاكرة</span><b id="hnram">…</b><span id="hnramsub">بيقرا…</span></div><div class="c"><span>قرص النظام</span><b id="hndisk">…</b><span id="hndisksub">بيقرا…</span></div><div class="c"><span>بدء التشغيل</span><b id="hnstart">…</b><span id="hnstartsub">بيقرا…</span></div></div>
   <div class="row"><button id="bhomecheck" class="btn">شخّص</button></div>
   <div class="card" id="homesum" hidden></div>
-  <div class="note">الأقسام التانية في الشريط الجانبي: صحة الجهاز، التسريع، المساحة، التنظيف، الأمان، التحديثات والفحص، تحديث البرنامج، تثبيت ويندوز، التحكم من الهاتف، التشخيص التلقائي، المحرك المحلي، والسجل.</div>
-</section>
-<section id="health" hidden>
-  <div class="note">مقترح — مش بيتنفّذ: القسم ده بيقيس ويعرض، ومابيغيّرش أي حاجة على الجهاز.</div>
   <div class="card" id="firstcheck">
     <b>ابدأ من هنا: افحص نظامي</b>
     <div class="note">يعرض البرنامج ما يراه عن جهازك (نظام التشغيل وبناؤه)، وهل الفحوصات تعمل أم لا، في ثانية واحدة. وإذا لم يعمل فحص منها يذكر السبب نصًّا.</div>

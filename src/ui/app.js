@@ -61,6 +61,8 @@ function startScanPoll() {
 function stopScanPoll() { if (scanPoll) { clearInterval(scanPoll); scanPoll = null; } }
 // ===== تاب البداية (1.4.8): ثلاثة أرقام + زرار واحد =====
 function mbOf(n) { return (n / (1024 * 1024)).toFixed(0); }
+// 1.4.9: صيغة العدد بالعربي الصح — «8 ملاحظات» مش «8 ملاحظة»
+function noteWord(n) { return n === 1 ? 'ملاحظة واحدة' : (n === 2 ? 'ملاحظتان' : (n + (n >= 3 && n <= 10 ? ' ملاحظات' : ' ملاحظة'))); }
 function gbOf(n) { return (n / (1024 * 1024 * 1024)).toFixed(1); }
 async function loadHomeFacts() {
   const ram = $('#hnram'), rams = $('#hnramsub'), dk = $('#hndisk'), dks = $('#hndisksub'), st = $('#hnstart'), sts = $('#hnstartsub');
@@ -84,7 +86,8 @@ async function loadHomeFacts() {
       dks.textContent = 'مش مقروء';
     }
     if (typeof f.startup_count === 'number') {
-      st.textContent = f.startup_count + ' بند';
+      const n = f.startup_count;
+      st.textContent = n === 1 ? 'بند واحد' : (n === 2 ? 'بندان' : (n + (n >= 3 && n <= 10 ? ' بنود' : ' بند')));
       sts.textContent = typeof f.startup_on === 'number' ? ('منها ' + f.startup_on + ' شغال') : '';
     } else {
       st.textContent = '—';
@@ -103,16 +106,6 @@ function homeResult(s, a) {
   box.hidden = false;
   box.appendChild(el('b', '', 'خلص الفحص'));
   box.appendChild(el('p', '', s));
-  const row = el('div', 'row');
-  const hasItems = !!(a && a.items && a.items.length);
-  const b = el('button', 'btn', hasItems ? 'وريني التفاصيل' : 'تمام');
-  b.addEventListener('click', () => {
-    if (!hasItems) { box.hidden = true; return; }
-    const t = document.querySelector('.tab[data-tab="health"]');
-    if (t) t.click();
-  });
-  row.appendChild(b);
-  box.appendChild(row);
 }
 const bhome = $('#bhomecheck');
 if (bhome) bhome.addEventListener('click', () => {
@@ -121,8 +114,6 @@ if (bhome) bhome.addEventListener('click', () => {
   scan();
 });
 if ($('#homenums')) loadHomeFacts();
-const homeTab = document.querySelector('.tab[data-tab="home"]');
-if (homeTab) setTimeout(() => homeTab.click(), 0);
 
 async function scan() {
   if (busy) return; busy = true; $('#summary').textContent = 'جارٍ فحص الجهاز…'; startScanPoll();
@@ -136,20 +127,34 @@ async function scan() {
     let s;
     if (miss.length) {
       s = 'الفحص ناقص: لا أستطيع قياس ' + miss.map((m) => String(m).split(' (')[0]).join('، ') + '. وهذا لا يعني أن الجهاز سليم، بل يعني أن القياس نفسه فشل.';
-      if (a.items.length) s += ' ومع ذلك وجدت ' + a.items.length + ' ملاحظة، والأهم: ' + a.items[0].title + '.';
+      if (a.items.length) s += ' ومع ذلك وجدت ' + noteWord(a.items.length) + '، والأهم: ' + a.items[0].title + '.';
     } else {
-      s = a.items.length === 0 ? 'الجهاز سليم: قُرئت كل القياسات ولا مشكلة واضحة فيها.' : 'وجدت ' + a.items.length + ' ملاحظة' + (high ? ' (' + high + ' مهمة)' : mid ? ' (' + mid + ' متوسطة)' : '') + '. والأهم: ' + a.items[0].title + '.';
+      s = a.items.length === 0 ? 'الجهاز سليم: قُرئت كل القياسات ولا مشكلة واضحة فيها.' : 'وجدت ' + noteWord(a.items.length) + (high ? ' (' + high + ' مهمة)' : mid ? ' (' + mid + ' متوسطة)' : '') + '. والأهم: ' + a.items[0].title + '.';
     }
     // Go بيرجّع "windows" مش "win32" — المقارنة القديمة كانت بتخلّي الرسالة تظهر على ويندوز نفسه
     if (!(res.platform === 'windows' || res.platform === 'win32')) s += ' (الفحص الكامل يعمل على ويندوز فقط.)';
-    if (res.prev) { const still = a.items.filter((i) => res.prev.titles.indexOf(i.title) !== -1).length; s += ' مقارنة بآخر فحص: ' + still + ' ملاحظة لا تزال قائمة.'; }
-    $('#summary').textContent = s;
+    if (res.prev) { const still = a.items.filter((i) => res.prev.titles.indexOf(i.title) !== -1).length; s += ' مقارنة بآخر فحص: ' + noteWord(still) + ' لا تزال قائمة.'; }
+    $('#summary').textContent = '';
     homeResult(s, a);
     const cards = $('#cards'); cards.textContent = '';
     a.cards.forEach((c) => { const d = el('div', 'c'); d.appendChild(el('span', '', c.k)); d.appendChild(el('b', '', c.v)); if (c.sub) d.appendChild(el('span', '', c.sub)); cards.appendChild(d); });
     const items = $('#items'); items.textContent = '';
     if (!a.items.length) items.appendChild(el('div', 'note', 'لا يوجد شيء واضح.'));
-    a.items.forEach((i) => { const d = el('div', 'it ' + i.sev); d.appendChild(el('b', '', i.title)); d.appendChild(el('p', '', i.why)); items.appendChild(d); });
+    // 1.4.9: نفس السبب بيتقال مرة واحدة فوق مجموعته، وكل بند سطر قصير لوحده
+    const shortWhy = (w) => { const t = String(w || '').trim(); const k = t.indexOf('. '); return k > 0 ? t.slice(0, k) : t; };
+    const groups = [];
+    a.items.forEach((i) => {
+      const key = shortWhy(i.why);
+      let g = null;
+      for (const x of groups) if (x.key === key) { g = x; break; }
+      if (!g) { g = { key: key, why: String(i.why || '').trim(), list: [] }; groups.push(g); }
+      g.list.push(i);
+    });
+    groups.forEach((g) => {
+      const note = g.list.length === 1 ? g.why : g.key;
+      if (note) items.appendChild(el('div', 'note', note));
+      g.list.forEach((i) => { const d = el('div', 'it ' + i.sev); d.appendChild(el('b', '', i.title)); items.appendChild(d); });
+    });
     const pr = $('#procs'); pr.textContent = '';
     a.procs.forEach((p) => { const d = el('div', 'p'); d.appendChild(el('span', '', p.Name)); d.appendChild(el('span', '', p.MB + ' ميجابايت')); pr.appendChild(d); });
   } catch (e) { $('#summary').textContent = 'الفحص ما كملش: ' + errText(e); }
@@ -397,7 +402,8 @@ async function showSpeed() {
 // الضغط البرمجي هنا بيشغّل نفس منطق التبديل (إخفاء الباقي وتحديث عنوان الصفحة).
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', async () => {
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === b));
-  ['home', 'health', 'advisor', 'autoagent', 'accel', 'clean', 'space', 'sec', 'tools', 'update', 'install', 'remote', 'ai', 'log'].forEach((id) => { $('#' + id).hidden = id !== b.dataset.tab; });
+  ['health', 'advisor', 'autoagent', 'accel', 'clean', 'space', 'sec', 'tools', 'update', 'install', 'remote', 'ai', 'log'].forEach((id) => { $('#' + id).hidden = id !== b.dataset.tab; });
+  if (b.dataset.tab === 'health') loadHomeFacts();
   if (b.dataset.tab === 'accel') { showRepairs(); showSpeed(); showActs(); }
   if (b.dataset.tab === 'clean') cleanListLoad();
   if (b.dataset.tab === 'autoagent') aaLoad();

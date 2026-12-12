@@ -120,6 +120,8 @@ nav {
 main { padding: 0 22px 32px; }
 section { padding: 4px 0 10px; max-width: 1040px; }
 section[hidden] { display: none; }
+section#health:not([hidden]) { display: flex; flex-direction: column; }
+section#health > .rolabel { order: 1; }
 
 h2 {
   font-size: 1.18rem;
@@ -222,6 +224,7 @@ p { margin: 8px 0; color: var(--text); }
 .it.info { border-inline-start-color: var(--line); }
 .a { margin: 10px 0; opacity: .65; }
 
+.summary:empty { display: none; }
 .summary {
   background: var(--surface);
   border: 1px solid var(--line-soft);
