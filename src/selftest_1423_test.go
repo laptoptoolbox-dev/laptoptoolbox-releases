@@ -4,6 +4,7 @@ package main
 
 import (
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -46,5 +47,25 @@ func TestChannelStateLineSaysClosedWhenOff(t *testing.T) {
 	got = channelStateLine(time.Now())
 	if got == "" {
 		t.Fatal("سطر الحالة فاضي والقناة مفتوحة")
+	}
+}
+
+// 1.4.23: خطأ قديم ممنوع يظهر بعد ما الاتصال رجع.
+func TestChannelStateLineHidesOldErrorAfterSuccess(t *testing.T) {
+	withDataDir(t)
+	old := appCfg
+	t.Cleanup(func() { appCfg = old })
+	setChannelOn(true)
+	now := time.Now()
+	chanMu.Lock()
+	chanLastAt = now.Add(-5 * time.Second)
+	chanLastErr = "فشل قديم قبل ما الاتصال يرجع"
+	chanMu.Unlock()
+	got := channelStateLine(now)
+	if strings.Contains(got, "فشلت") || strings.Contains(got, "فشل قديم") {
+		t.Fatalf("السطر لسه بيذكر فشل قديم بعد نبضة ناجحة: %q", got)
+	}
+	if !strings.Contains(got, "آخر نبضة ناجحة") {
+		t.Fatalf("السطر مش بيقول إن النبضة ناجحة: %q", got)
 	}
 }

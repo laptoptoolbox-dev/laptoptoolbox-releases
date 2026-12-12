@@ -715,7 +715,7 @@ func channelState() (bool, string, string, bool) {
 // channelStateLine (1.4.23): سطر حالة القناة محسوب محليًا من آخر نبضة
 // وآخر خطأ. ده مش رأي السيرفر إن الرسالة وصلت — ده حال الجهاز نفسه.
 func channelStateLine(now time.Time) string {
-	on, last, lastErr, stale := channelState()
+	on, last, lastErr, _ := channelState()
 	if !on {
 		return "القناة: مقفولة بطلبك"
 	}
@@ -733,13 +733,17 @@ func channelStateLine(now time.Time) string {
 	if d < 0 {
 		d = 0
 	}
-	if stale || lastErr != "" && d > chanStaleAfter {
-		if lastErr != "" {
-			return "القناة: مفتوحة بس مش متصلة — آخر محاولة فشلت: " + firstN(lastErr, 120)
-		}
-		return "القناة: مفتوحة بس مش متصلة — آخر نبضة من " + humanSpan(d)
+	// 1.4.23: لو آخر نبضة حديثة، السطر مابيذكرش أي فشل قديم خالص.
+	// خطأ قديم معروض بعد ما الاتصال رجع = إشارة غلط.
+	// المعيار هو قِدَم آخر نبضة ناجحة، مش وجود الحلقة: نبضة حديثة = متصلة،
+	// ومفيش أي ذكر لفشل قديم.
+	if d <= chanStaleAfter {
+		return "القناة: مفتوحة — آخر نبضة ناجحة من " + humanSpan(d)
 	}
-	return "القناة: مفتوحة — آخر نبضة ناجحة من " + humanSpan(d)
+	if lastErr != "" {
+		return "القناة: مفتوحة بس مش متصلة — آخر محاولة فشلت: " + firstN(lastErr, 120)
+	}
+	return "القناة: مفتوحة بس مش متصلة — آخر نبضة من " + humanSpan(d)
 }
 
 // humanSpan: مدة بالعربي المفهوم: ثواني أو دقايق.
