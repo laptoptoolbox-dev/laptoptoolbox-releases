@@ -16,6 +16,8 @@ var pinnedReadOnly = []string{
 	"ping", "scan", "scan-detail", "log", "diag", "detail",
 	"speed-list", "clean-list", "clean-last", "recycle-probe",
 	"space-top", "facts", "repair-list", "iso-progress",
+	// 1.4.22: آخر نتيجة فحص ذاتي — قراءة نص من الذاكرة، مابيغيّرش حاجة.
+	"selftest",
 }
 
 // القايمة المثبّتة بالاسم — بتغيّر حاجة، ولازم تقف على موافقة على الشاشة.

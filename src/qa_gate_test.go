@@ -84,6 +84,8 @@ func TestQAEveryNonReadOnlyCommandNeedsClick(t *testing.T) {
 		// 1.4.12: تقدّم تنزيل ويندوز — قراءة حالة بس (نسبة وحجم)، مابيغيّرش حاجة.
 		// اللي بيغيّر هو iso-start، وهو في mutating وبيقف على ضغطة.
 		"iso-progress": true,
+		// 1.4.22: نتيجة الفحص الذاتي — نص مقروء من الذاكرة، مفيش تغيير على الجهاز.
+		"selftest": true,
 	}
 	for cmd := range allowedCmds {
 		if readOnly[cmd] {

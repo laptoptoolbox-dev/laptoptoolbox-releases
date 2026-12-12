@@ -69,6 +69,7 @@ var allowedCmds = map[string]string{
 	"repair-apply":  "تنفيذ بند إصلاح واحد بمعرّفه من القايمة، مع تسجيل التراجع. بيقف على موافقة المستخدم على الشاشة",
 	"iso-start":     "بدء تنزيل نسخة ويندوز الرسمية من مايكروسوفت على المكان اللي المستخدم حدده (D: افتراضيًا). بيقف على موافقة المستخدم",
 	"iso-progress":  "تقدّم تنزيل نسخة ويندوز: النسبة والسرعة والمتبقي (قراءة فقط)",
+	"selftest":      "آخر نتيجة فحص ذاتي على الجهاز (قراءة فقط)",
 	"speed-apply":   "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
 	"clean-apply":   "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
 	"update":        "تحديث ذاتي: قراءة المانيفست والتحقق منه وتنزيل النسخة الجديدة وتجهيز المساعد",
@@ -94,6 +95,7 @@ var cmdTitles = map[string]string{
 	"repair-apply":  "تنفيذ بند إصلاح واحد",
 	"iso-start":     "تنزيل نسخة ويندوز",
 	"iso-progress":  "تقدّم تنزيل ويندوز",
+	"selftest":      "الفحص الذاتي",
 	"speed-apply":   "تنفيذ بنود التسريع",
 	"clean-apply":   "تنفيذ بنود التنظيف",
 	"update":        "تحديث البرنامج",
@@ -133,7 +135,7 @@ var readOnly = map[string]bool{
 	"ping": true, "scan": true, "scan-detail": true, "log": true,
 	"diag": true, "detail": true, "speed-list": true, "clean-list": true, "iso-progress": true,
 	"clean-last": true, "recycle-probe": true, "space-top": true,
-	"facts": true, "repair-list": true,
+	"facts": true, "repair-list": true, "selftest": true,
 }
 
 // approvalCmds: أوامر بتغيّر حاجة — كلها بتمر على مسار الموافقة على الشاشة.
@@ -790,6 +792,37 @@ func setChannelClient(c *http.Client) {
 // commandChannelBuildEnabled: البناء ده فيه القناة. مقفولة افتراضيًا بفلاج المستخدم.
 const commandChannelBuildEnabled = true
 
+// ensureChannelReady (1.4.22): على جهاز جديد مفيش رمز موضوع ولا مفاتيح،
+// فالقناة «مفتوحة افتراضيًا» كانت بتفشل في الصمت. هنا بنولّد الرمز ونجيب
+// المفتاح العام قبل ما نبدأ السمع. لو النت مقطوع، الفشل بيتسجل ومفيش ادعاء.
+func ensureChannelReady() {
+	if !commandChannelBuildEnabled || !channelEnabled() {
+		return
+	}
+	if chanTopic() == "" {
+		sfx, err := newChanSuffix()
+		if err != nil {
+			logEv("channel-topic-fail", map[string]any{"why": firstN(err.Error(), 160)})
+		} else {
+			id := loadChanID()
+			id.Suffix = sfx
+			id.Created = time.Now().UTC().Format(time.RFC3339)
+			if err := saveChanID(id); err != nil {
+				logEv("channel-topic-save-fail", map[string]any{"why": firstN(err.Error(), 160)})
+			} else {
+				logEv("channel-topic-created", nil)
+			}
+		}
+	}
+	if pub, err := chanPubKey(); err != nil || pub == "" {
+		if err := refreshChanKeys(); err != nil {
+			logEv("channel-keys-fail", map[string]any{"why": firstN(err.Error(), 160)})
+		} else {
+			logEv("channel-keys-ok", nil)
+		}
+	}
+}
+
 func startChannel() {
 	if !commandChannelBuildEnabled {
 		return
@@ -1384,6 +1417,9 @@ func runCommand(c *command) (map[string]any, error) {
 		return speedListPayload(time.Now())
 	case "clean-list":
 		return cleanListPayload(time.Now()), nil
+	case "selftest":
+		line, at := getLastSelftest()
+		return map[string]any{"ok": line != "", "line": line, "at": at}, nil
 	case "iso-progress":
 		st := isoSnapshot()
 		pct := 0
@@ -1692,6 +1728,15 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 			}
 		}
 		return "بند الإصلاح اتنفّذ"
+	case "selftest":
+		line, at := getLastSelftest()
+		if line == "" {
+			return "لسه ماعملش فحص ذاتي على الجهاز"
+		}
+		if at != "" {
+			return "الفحص الذاتي (" + at + "): " + line
+		}
+		return "الفحص الذاتي: " + line
 	case "iso-progress":
 		// 1.4.15: السطر اللي بيروح لأنيس كان بيقول «نُفِّذ الأمر» من غير رقم.
 		pct := n("percent")

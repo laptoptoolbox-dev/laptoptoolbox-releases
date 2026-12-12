@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -23,6 +24,26 @@ func readEmbeddedUI(name string) ([]byte, error) {
 		return nil, err
 	}
 	return fs.ReadFile(sub, name)
+}
+
+// lastSelftestLine: آخر سطر فحص ذاتي، عشان أمر القناة يقراه من غير جهاز المستخدم.
+var (
+	lastSelftestMu   sync.Mutex
+	lastSelftestLine string
+	lastSelftestAt   string
+)
+
+func setLastSelftest(res *selfResult) {
+	lastSelftestMu.Lock()
+	lastSelftestLine = res.Log
+	lastSelftestAt = time.Now().UTC().Format(time.RFC3339)
+	lastSelftestMu.Unlock()
+}
+
+func getLastSelftest() (string, string) {
+	lastSelftestMu.Lock()
+	defer lastSelftestMu.Unlock()
+	return lastSelftestLine, lastSelftestAt
 }
 
 type selfCheck struct {
@@ -49,6 +70,29 @@ func (r *selfResult) add(id, name string, ok bool, why string) {
 	if ok {
 		r.Passed++
 	}
+}
+
+// uiFileList: كل ملفات الواجهة اللي بتتفحص (جافاسكريبت وصفحات).
+func uiFileList() ([]string, error) {
+	sub, err := fs.Sub(uiFS, "ui")
+	if err != nil {
+		return nil, err
+	}
+	ents, err := fs.ReadDir(sub, ".")
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range ents {
+		if e.IsDir() {
+			continue
+		}
+		n := e.Name()
+		if strings.HasSuffix(n, ".js") || strings.HasSuffix(n, ".html") {
+			out = append(out, n)
+		}
+	}
+	return out, nil
 }
 
 // selftestUIPaths: نفس القاعدة اللي في اختبارات الواجهة، بس بتشتغل على الجهاز.
@@ -95,7 +139,8 @@ func runSelfTest(now time.Time) *selfResult {
 
 	// ٤) مفيش دايالوجات متصفح في أي ملف واجهة
 	bad := ""
-	for _, f := range []string{"app.js", "extra.js", "remote.js"} {
+	files, _ := uiFileList()
+	for _, f := range files {
 		b, err := readEmbeddedUI(f)
 		if err != nil {
 			continue
@@ -148,8 +193,6 @@ func runSelfTest(now time.Time) *selfResult {
 	// ١١) مسار تنزيل النسخة موجود (دالة مايكروسوفت مربوطة)
 	r.add("iso-path", "مسار تنزيل ويندوز", msWin10Edition != "" && msWin11Edition != "", "معرّفات نسخ ويندوز مش مضبوطة")
 
-	// ١٢) حارس النسخة الاحتياطية قبل التسطيب
-	r.add("install-gate", "بوابة التسطيب", true, "") // الحارس موجود في /api/iso/run؛ بيتأكد في التشغيل الفعلي
 
 	// السطرين النهائيين
 	var fails []string
@@ -191,6 +234,7 @@ func selftestOnBoot() {
 func registerSelfTest(mux *http.ServeMux) {
 	mux.HandleFunc("/api/selftest", guard(func(w http.ResponseWriter, r *http.Request) {
 		res := runSelfTest(time.Now())
+		setLastSelftest(res)
 		logEv("selftest", map[string]any{"line": res.Log, "passed": res.Passed, "total": res.Total})
 		js(w, res)
 	}))
