@@ -394,6 +394,7 @@ async function installRunStep() {
 }
 
 document.querySelectorAll('#chatopts .opt').forEach((b) => {
+  if (!b.dataset.act) return; // 1.4.16: أزرار الأقسام مالهاش أمر مباشر
   b.addEventListener('click', () => chatAct(b.dataset.act, b));
 });
 
@@ -685,18 +686,71 @@ async function showSpeed() {
   await run();
 }
 
-// 1.4.8: البرنامج بيفتح على تاب «البداية» — التابات التانية في الشريط الجانبي.
-// الضغط البرمجي هنا بيشغّل نفس منطق التبديل (إخفاء الباقي وتحديث عنوان الصفحة).
-document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', async () => {
-  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === b));
-  ['health', 'advisor', 'autoagent', 'accel', 'clean', 'space', 'sec', 'tools', 'update', 'install', 'remote', 'ai', 'log'].forEach((id) => { $('#' + id).hidden = id !== b.dataset.tab; });
-  if (b.dataset.tab === 'health') loadHomeFacts();
-  if (b.dataset.tab === 'accel') { showRepairs(); showSpeed(); showActs(); }
-  if (b.dataset.tab === 'clean') cleanListLoad();
-  if (b.dataset.tab === 'autoagent') aaLoad();
-  if (b.dataset.tab === 'install') isoRamNote();
-  if (b.dataset.tab === 'update') updateElevHint();
-  if (b.dataset.tab === 'log') {
+// 1.4.16: مفيش تابات ولا شريط جانبي. كل قسم بقى زرار عادي في الشات،
+// والضغط عليه بيفتح القسم تحت الشات. «صحة الجهاز» هي الشاشة الافتراضية
+// (الشات نفسه جواها)، فبتفضل ظاهرة دايمًا.
+const PANELS = ['health', 'advisor', 'autoagent', 'accel', 'clean', 'space', 'sec', 'tools', 'update', 'install', 'remote', 'ai', 'log'];
+
+function openPanel(id) {
+  PANELS.forEach((pid) => {
+    const sec = $('#' + pid);
+    if (!sec) return;
+    sec.hidden = pid === 'health' ? false : pid !== id;
+  });
+  document.querySelectorAll('[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === id));
+  const sec = $('#' + id);
+  if (id !== 'health' && sec && sec.scrollIntoView) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (id === 'health' && window.scrollTo) window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// الشات بيفهم كلمتين: كل زرار قسم بيتفتح، والنص الحر بيتحوّل لأقرب أمر.
+function chatAsk(text) {
+  const t = String(text || '').trim();
+  if (!t) return;
+  chatBubble(t, 'user');
+  const map = [
+    [/فحص|افحص|بطيء|تقيل|صحة|أرقام/, 'health', 'scan'],
+    [/مسار|مساحة|امتل|مليان|جيجا/, 'space', 'space'],
+    [/نضف|نظف|تنظيف|امسح|مسح/, 'clean', null],
+    [/سرع|تسريع|بدء التشغيل/, 'accel', null],
+    [/أمان|امان|فيروس|حماية/, 'sec', null],
+    [/تحديث|حدّث|نسخة جديدة|حديث/, 'update', null],
+    [/سطّب|تسطيب|ويندوز|iso/, 'install', null],
+    [/هاتف|موبايل|ريموت|تحكم/, 'remote', null],
+    [/سجل|لوج|عمليات/, 'log', null],
+    [/محرك|موديل|ذكاء/, 'ai', null],
+    [/مستشار|نصيحة/, 'advisor', null],
+    [/تشخيص/, 'autoagent', null],
+  ];
+  for (const [re, panel, act] of map) {
+    if (re.test(t)) {
+      if (act) {
+        const btn = document.querySelector('#chatopts [data-act="' + act + '"]');
+        if (btn) { btn.click(); return; }
+      }
+      openPanel(panel);
+      return;
+    }
+  }
+  chatBubble('مش فاهم الطلب ده. اختار من الأزرار تحت — أو اكتب كلمة زي «مساحة» أو «تنظيف».', 'bot');
+}
+
+// أزرار الشات اللي مالهاش لوحة: السجل والقناة بيترسموا رسايل وكروت هنا.
+document.querySelectorAll('[data-chat]').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.chat === 'ops') chatOpsLog();
+  if (b.dataset.chat === 'chan') chatChannelCard();
+}));
+
+document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', async () => {
+  const id = b.dataset.tab;
+  openPanel(id);
+  if (id === 'health') loadHomeFacts();
+  if (id === 'accel') { showRepairs(); showSpeed(); showActs(); }
+  if (id === 'clean') cleanListLoad();
+  if (id === 'autoagent') aaLoad();
+  if (id === 'install') isoRamNote();
+  if (id === 'update') updateElevHint();
+  if (id === 'log') {
     try {
       const arr = await fetch('/api/log').then((r) => r.json());
       $('#logbox').textContent = Array.isArray(arr) ? (arr.join('\n') || '(فارغ)') : ('لم أستطع قراءة السجل: ' + ((arr && arr.why) || 'رد غير متوقع من البرنامج'));
@@ -705,6 +759,73 @@ document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', asy
     }
   }
 }));
+// مربع الكتابة: Enter أو الزرار بيبعت، والشات بيردّ.
+(function () {
+  const inp = $('#chatask');
+  const btn = $('#bchatask');
+  if (!inp || !btn) return;
+  const send = () => { const v = inp.value; inp.value = ''; chatAsk(v); };
+  btn.addEventListener('click', send);
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+})();
+
+// 1.4.16: السجل بقي رسايل شات — آخر ١٠ عمليات، كل واحدة في فقاعة قصيرة.
+async function chatOpsLog() {
+  let r = null;
+  try { r = await fetch('/api/ops/log').then((x) => x.json()); } catch (e) { r = null; }
+  if (!r || r.ok === false) { chatBubble('مش قادر أقرا سجل العمليات دلوقتي.', 'bot', 'err'); return; }
+  const items = (r.items || []).slice(0, 10);
+  if (!items.length) { chatBubble('لسه مفيش عمليات مسجّلة. أول تنظيف أو إصلاح هيتسجل هنا.', 'bot'); return; }
+  const kindAr = { clean: 'تنظيف', repair: 'إصلاح', startup: 'بدء التشغيل' };
+  chatBubble('آخر ' + items.length + ' عملية:', 'bot');
+  items.forEach((e) => {
+    const bits = [(kindAr[e.kind] || e.kind) + ': ' + (e.item || '—')];
+    if (e.freed_mb) bits.push('اتحرر ' + e.freed_mb + ' ميجابايت');
+    if (e.deleted) bits.push(e.deleted + ' ملف اتمسح');
+    if (e.failed) bits.push(e.failed + ' فشل');
+    if (e.undo_id) bits.push('ليه تراجع');
+    if (e.ok === false) bits.push('ما نجحش');
+    chatBubble((e.at ? e.at + ' — ' : '') + bits.join(' · '), 'bot');
+  });
+}
+
+// 1.4.16: القناة بقت كارت في الشات — الحالة وزرار واحد، والموافقات كروت لوحدها.
+async function chatChannelCard() {
+  let c = null;
+  try { c = await fetch('/api/channel').then((x) => x.json()); } catch (e) { c = null; }
+  if (!c) { chatBubble('مش قادر أقرا حالة القناة دلوقتي.', 'bot', 'err'); return; }
+  const on = !!c.on;
+  chatCard(
+    'قناة أوامر أنيس: ' + (on ? 'مفتوحة' : 'مقفولة'),
+    on
+      ? 'الأوامر بتوصل، وكل أمر بيغيّر حاجة بيقف على موافقتك في كارت هنا في الشات.'
+      : 'مفيش أي أمر بيوصل. لو فتحتها، الأوامر اللي بتغيّر حاجة هتظهر ككروت موافقة هنا.',
+    [{ label: on ? 'اقفل القناة' : 'افتح القناة', ghost: on, run: async () => {
+      try {
+        await fetch('/api/channel/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ On: !on }) });
+        chatBubble(!on ? 'القناة اتفتحت. الموافقات هتيجي كروت هنا.' : 'القناة اتقفلت، ومفيش أوامر هتوصل.', 'bot');
+      } catch (e) { chatBubble('مش قادر أغيّر حالة القناة: ' + errText(e), 'bot', 'err'); }
+    } }]
+  );
+}
+
+// 1.4.16: سطر واحد بيقول الحقيقة عن النت. البرنامج كله محلي؛
+// اللي محتاج نت هو تنزيل نسخة ويندوز وتحديث البرنامج بس.
+async function netLine() {
+  const elx = $('#netline');
+  if (!elx) return;
+  elx.textContent = 'شغال محليًا';
+  elx.classList.remove('off');
+  try {
+    const r = await post('/api/update/check');
+    if (r && r.ok === false) throw new Error('x');
+  } catch (e) {
+    elx.textContent = 'مفيش اتصال — الأوامر المحلية شغالة، والتنزيل والتحديث محتاجين نت';
+    elx.classList.add('off');
+  }
+}
+setTimeout(netLine, 1200);
+
 // ---- المحرك المحلي (1.3.58): موديل مفتوح على جهاز المستخدم ----
 // البرنامج بيكلم السيرفر بنفسه (127.0.0.1)، فمفيش CORS ولا حجب من المتصفح.
 let aiUp = '';
@@ -2634,11 +2755,9 @@ async function shellPoll() {
     SHELL = j;
     const v = $('#verline');
     if (v) v.textContent = 'الإصدار ' + (j.version || '؟');
-    const n = $('#devname'), sub = $('#devsub'), live = $('#devlive');
-    if (n) n.textContent = j.host || 'الجهاز';
-    if (sub) sub.textContent = (typeof j.freeC === 'number')
-      ? ('C: ' + gshort(j.freeC) + ' فاضية')
-      : ('مش مقيس: ' + (j.freeWhy || 'سبب غير معروف'));
+    // 1.4.16: كارت الجهاز كان في الشريط الجانبي — اتشال مع التابات.
+    // سطر الأرقام فوق هو اللي بيعرض المساحة، فمفيش حاجة تتكرر هنا.
+    const live = $('#devlive');
     if (live) live.style.opacity = (typeof j.freeC === 'number') ? '1' : '.35';
     drawSess(j.sess || {});
   } catch (e) { /* الشبكة المحلية مش بترد: الشريط بيفضل على آخر حالة معروفة */ }
@@ -2858,8 +2977,4 @@ const bisocmp = $('#bisocmp'); if (bisocmp) bisocmp.addEventListener('click', is
 const bisoprep = $('#bisoprep'); if (bisoprep) bisoprep.addEventListener('click', isoPrepare);
 const bisorun = $('#bisorun'); if (bisorun) bisorun.addEventListener('click', isoRun);
 
-// 1.4.12: القائمة الجانبية مخفية في وضع الشات، وبتتفتح بزر واحد.
-const brailBtn = $('#brail');
-if (brailBtn) brailBtn.addEventListener('click', () => {
-  document.body.classList.toggle('showrail');
-});
+// 1.4.16: مفيش قائمة جانبية ولا زرار يفتحها — كل الأقسام أزرار في الشات.

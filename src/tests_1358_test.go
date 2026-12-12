@@ -153,8 +153,16 @@ func TestThirteenTabsFitShortWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(string(html), `class="tab`); n != 13 {
-		t.Fatalf("عدد التابات %d، المفروض 13", n)
+	// 1.4.16: مفيش تابات ولا شريط جانبي. ١٣ قسم، وكل قسم له زرار في الشات،
+	// ومفيش تاب مخفي ورا زرار «الأدوات».
+	if n := strings.Count(string(html), `class="tab`); n != 0 {
+		t.Fatalf("فيه %d تاب في الصفحة — المفروض صفر", n)
+	}
+	if strings.Contains(string(html), "rail") {
+		t.Fatal("الشريط الجانبي رجع للصفحة")
+	}
+	if n := strings.Count(string(html), `data-tab="`); n != 13 {
+		t.Fatalf("عدد أزرار الأقسام %d، المفروض 13", n)
 	}
 	css, err := os.ReadFile("ui/mihrab.css")
 	if err != nil {

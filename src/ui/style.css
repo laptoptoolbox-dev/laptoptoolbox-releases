@@ -458,3 +458,22 @@ body.chatmode .hdrow { padding: 6px 0 2px; }
 .pbar::-webkit-progress-bar { background: #0a1620; border-radius: 999px; }
 .pbar::-webkit-progress-value { background: linear-gradient(90deg, #3f7f5f, #6fd3a0); border-radius: 999px; }
 .pline { margin-top: 6px; font-size: 13px; color: #a8bccb; }
+
+/* 1.4.16: مفيش تابات — الشات هو الشاشة، والأقسام بتفتح تحته. */
+.chatin{display:flex;gap:8px;margin-top:12px}
+.chatin input{flex:1;padding:12px 14px;border-radius:var(--radius);border:1px solid var(--line);
+  background:rgba(255,255,255,.05);color:var(--ink);font:inherit}
+.chatin input::placeholder{color:#8fa8a0}
+.chatfoot{margin-top:10px;font-size:12px;color:var(--muted);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chatopts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chatopts .opt{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--ink);
+  border-radius:12px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer}
+.chatopts .opt:hover{border-color:var(--gold-dim)}
+.chatopts .opt.on{border-color:var(--gold);color:var(--gold)}
+#panels section{margin-top:22px}
+/* 1.4.16: صناديق الشرح الطويلة اتشالت من الشاشة — التحذير المهم بس اللي يفضل. */
+#unsignnote, #pathbanner, .rolabel { display: none !important; }
+/* الشات بيسيب مربع الكتابة والأزرار ظاهرين من غير تمرير. */
+.chatlog { max-height: 42vh; overflow: auto; }
+.netline{font-size:12px;color:var(--muted)}
+.netline.off{color:var(--mid)}

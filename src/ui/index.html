@@ -4,33 +4,12 @@
 <title>أدوات اللابتوب</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="mihrab.css"></head>
 <body class="chatmode">
 <div class="app">
-<aside class="rail">
-  <div class="brand"><div class="brandtxt"><b>رعاية اللاب توب</b><span id="verline">الإصدار …</span></div><div class="brandico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M12 2.5c3.4 1.9 6.2 2.2 8.2 2.2v8.1c0 4.4-3.6 7.4-8.2 8.7-4.6-1.3-8.2-4.3-8.2-8.7V4.7c2 0 4.8-.3 8.2-2.2Z"/><path d="M8.6 16.4V9.6a1.6 1.6 0 0 1 1.6-1.6h3.6a1.6 1.6 0 0 1 1.6 1.6v6.8"/><path d="M10.7 13.4h2.6"/></svg></div></div>
-  <nav aria-label="أقسام البرنامج">
-    <button class="tab on" data-tab="health"><span class="dot"></span><span class="lbl">صحة الجهاز</span></button>
-    <button class="tab" data-tab="advisor"><span class="dot"></span><span class="lbl">المستشار</span></button>
-    <button class="tab" data-tab="accel"><span class="dot"></span><span class="lbl">التسريع</span></button>
-    <button class="tab" data-tab="space"><span class="dot"></span><span class="lbl">المساحة</span></button>
-    <button class="tab" data-tab="clean"><span class="dot"></span><span class="lbl">التنظيف</span></button>
-    <button class="tab" data-tab="sec"><span class="dot"></span><span class="lbl">الأمان</span></button>
-    <button class="tab" data-tab="tools"><span class="dot"></span><span class="lbl">التحديثات والفحص</span></button>
-    <button class="tab" data-tab="update"><span class="dot"></span><span class="lbl">تحديث البرنامج</span></button>
-    <button class="tab" data-tab="install"><span class="dot"></span><span class="lbl">تثبيت ويندوز</span></button>
-    <button class="tab" data-tab="remote"><span class="dot"></span><span class="lbl">التحكم من الهاتف</span></button>
-    <button class="tab" data-tab="autoagent"><span class="dot"></span><span class="lbl">تشخيص تلقائي</span></button>
-    <button class="tab" data-tab="ai"><span class="dot"></span><span class="lbl">المحرك المحلي</span></button>
-    <button class="tab" data-tab="log"><span class="dot"></span><span class="lbl">السجل</span></button>
-  </nav>
-  <div class="railfoot">
-    <div class="devcard"><span class="live" id="devlive" aria-hidden="true"></span><div class="t"><div class="n" id="devname">الجهاز</div><div class="s" id="devsub">—</div></div></div>
-    <div class="row" style="margin:0"><button id="reopen" class="btn ghost sm">افتح اللوحة في نافذة جديدة</button><button id="quitapp" class="btn ghost sm">إغلاق البرنامج</button></div>
-  </div>
-</aside>
+
 <div class="shell">
   <div class="warn-small" id="smallwarn">كرّب النافذة — أقل عرض مدعوم 900 بكسل.</div>
   <div class="hdrow">
     <div class="hdtext"><span class="kicker" id="hkick">الأدوات</span><h1 id="htitle">صحة الجهاز<span class="dm"></span></h1><p class="hdesc" id="hdesc"></p></div>
-    <div class="hdact"><button id="brail" class="btn ghost sm railbtn" title="أدوات متقدمة">☰ الأدوات</button><span class="sess-chip" id="sesschip" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.8a4 4 0 0 1 7.2-2.4"/></svg><span id="sesstxt"></span><button class="x" id="bsessclose" title="اقفل الجلسة" aria-label="اقفل جلسة الصلاحية">✕</button></span></div>
+    <div class="hdact"><span class="sess-chip" id="sesschip" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.8a4 4 0 0 1 7.2-2.4"/></svg><span id="sesstxt"></span><button class="x" id="bsessclose" title="اقفل الجلسة" aria-label="اقفل جلسة الصلاحية">✕</button></span></div>
   </div>
 
 <div id="errbar" class="errbar" hidden><b>مشكلة:</b> <span id="errtext"></span> <button id="errclose" class="x">×</button></div>
@@ -42,18 +21,38 @@
 <div class="note" id="unsignnote">البرنامج مش موقّع بشهادة توقيع (قرار متفق عليه لتوفير التكلفة). فلو ويندوز أو Defender حذّر إن الملف غير معروف، ده متوقع ومش دليل إن فيه فيروس — البرنامج مكتوب بلغة Go ومفيش فيه أي كود .NET.</div>
 <div id="deadbanner" class="dead" hidden><b>النسخة دي مقفولة.</b> <span id="deadtext">البرنامج اللي كان بيخدم الصفحة دي مش شغال دلوقتي، فأي رقم فوق قديم. اقفل التاب ده، وشغّل LaptopToolbox.exe مرة تانية — هو بيفتح تاب اللوحة الصح بنفسه.</span> <button id="bdeadretry" class="btn sm">جرّب الاتصال تاني</button></div>
 <div id="cfgbanner" class="note" hidden></div>
-<main>
+<main id="panels">
 <section id="health">
   <div class="note rolabel">مقترح — مش بيتنفّذ: القسم ده بيقيس ويعرض، ومابيغيّرش أي حاجة على الجهاز.</div>
   <div class="numstrip" id="homenums"><span>الذاكرة <b id="hnram">…</b> <i id="hnramsub">…</i></span><span>القرص <b id="hndisk">…</b> <i id="hndisksub">…</i></span><span>بدء التشغيل <b id="hnstart">…</b> <i id="hnstartsub">…</i></span></div>
   <div class="chat" id="chat">
     <div class="chatlog" id="chatlog"><div class="bub bot">أقدر أعمل إيه؟ اختار من تحت — وأنا أنفّذ وأقولك النتيجة هنا، من غير ما تتنقّل بين التابات.</div></div>
     <div class="chatopts" id="chatopts">
-      <button class="opt" id="bhomecheck" data-act="scan">افحص الجهاز</button>
-      <button class="opt" data-act="speed">سرّع الجهاز</button>
-      <button class="opt" data-act="space">وفّر مساحة</button>
-      <button class="opt" data-act="install">سطّب ويندوز</button>
-      <button class="opt" data-act="update">حدّث البرنامج</button>
+      <button class="opt" id="bhomecheck" data-act="scan" data-tab="health">افحص الجهاز</button>
+      <button class="opt" data-act="space" data-tab="space">وفّر مساحة</button>
+      <button class="opt" data-tab="clean">نضّف الملفات</button>
+      <button class="opt" data-act="speed" data-tab="accel">سرّع الجهاز</button>
+      <button class="opt" data-tab="sec">الأمان</button>
+      <button class="opt" data-act="install" data-tab="install">سطّب ويندوز</button>
+      <button class="opt" data-act="update" data-tab="update">حدّث البرنامج</button>
+      <button class="opt" data-tab="remote">التحكم من الهاتف</button>
+      <button class="opt" data-tab="advisor">المستشار</button>
+      <button class="opt" data-tab="autoagent">تشخيص تلقائي</button>
+      <button class="opt" data-tab="ai">المحرك المحلي</button>
+      <button class="opt" data-tab="tools">التحديثات والفحص</button>
+      <button class="opt" data-chat="ops">السجل</button>
+      <button class="opt" data-chat="chan">القناة</button>
+      <button class="opt" data-tab="log">التراجع والتشخيص</button>
+    </div>
+    <div class="chatin" id="chatin">
+      <input id="chatask" type="text" placeholder="اكتب اللي محتاجه… مثلاً: وفّر مساحة" autocomplete="off">
+      <button id="bchatask" class="btn">ابعث</button>
+    </div>
+    <div class="chatfoot">
+      <span id="verline">الإصدار …</span>
+      <span id="netline" class="netline">شغال محليًا</span>
+      <span class="dotlive" id="devlive" hidden></span>
+      <button id="reopen" class="btn ghost sm">افتح في نافذة</button><button id="quitapp" class="btn ghost sm">إغلاق البرنامج</button>
     </div>
   </div>
   <div class="card" id="homesum" hidden></div>
