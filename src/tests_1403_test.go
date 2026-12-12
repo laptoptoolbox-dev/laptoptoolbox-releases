@@ -303,3 +303,50 @@ func TestAllReadOnlyTabsAreLabelled(t *testing.T) {
 		}
 	}
 }
+
+// ١٢) ممنوع أي رقم عن جهاز المستخدم يكون مطبوع في الصفحة. الرام والأحجام
+// بتتقرا من الجهاز وقت العرض، ولو مش مقروءة بتتكتب «مش مقروءة».
+func TestNoHardcodedDeviceNumbersInPage(t *testing.T) {
+	b, err := os.ReadFile("ui/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(b)
+	// أي «X جيجا» مكتوب في الصفحة لازم يكون متطلب نظام معروف (٤ جيجا رام
+	// لويندوز ١١) أو كلام عن الـISO، مش رقم مقروء من جهازه.
+	re := regexp.MustCompile(`([٠-٩0-9]+([.,][٠-٩0-9]+)?)\s*جيجا`)
+	for _, m := range re.FindAllStringSubmatch(html, -1) {
+		num := m[1]
+		switch num {
+		case "٤", "4": // متطلب ويندوز ١١ الرسمي
+			continue
+		}
+		// مسموح في وصف أداة الوسائط (حجم الأداة) وفي وصف الـISO العام.
+		if strings.Contains(html, "حجمها نحو") {
+			// نتحقق إن الرقم مش في سياق «رام جهازك»
+			idx := strings.Index(html, num+" جيجا")
+			if idx > 0 {
+				win := html[max(0, idx-120):min(len(html), idx+120)]
+				if strings.Contains(win, "جهازك") || strings.Contains(win, "رامك") {
+					t.Fatalf("رقم عن جهازه مطبوع في الصفحة: %q", win)
+				}
+				continue
+			}
+		}
+		t.Fatalf("رقم جيجا مطبوع في الصفحة من غير سبب معروف: %q", m[0])
+	}
+	if !strings.Contains(html, `id="isoram"`) {
+		t.Fatal("مفيش خانة بتتعرض فيها رام الجهاز من قراءة حقيقية")
+	}
+	js, err := os.ReadFile("ui/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(js), "isoRamNote") || !strings.Contains(string(js), "رام جهازك مش مقروءة") {
+		t.Fatal("الواجهة مش بتقرا الرام ولا بتقول «مش مقروءة» لما القراءة تفشل")
+	}
+	// الافتراضي ١٠، فلازم زرار الصفحة الرسمية يفتح صفحة ١٠.
+	if !strings.Contains(string(js), "software-download/windows10ISO") {
+		t.Fatal("زرار الصفحة الرسمية مش بيفتح صفحة ويندوز ١٠")
+	}
+}

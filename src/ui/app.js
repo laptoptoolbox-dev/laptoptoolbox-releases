@@ -333,6 +333,7 @@ document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', asy
   if (b.dataset.tab === 'accel') { showRepairs(); showSpeed(); showActs(); }
   if (b.dataset.tab === 'clean') cleanListLoad();
   if (b.dataset.tab === 'autoagent') aaLoad();
+  if (b.dataset.tab === 'install') isoRamNote();
   if (b.dataset.tab === 'log') {
     try {
       const arr = await fetch('/api/log').then((r) => r.json());
@@ -2174,6 +2175,23 @@ async function wgUpgrade(id, btn, row) {
     btn.disabled = false;
   } finally { wgBusy = false; }
 }
+// 1.4.5: رام الجهاز بتتقرا وقت العرض. لو القراءة مش متاحة بنقول «مش مقروءة»،
+// ومفيش أي رقم جهاز مكتوب ثابت في الصفحة.
+async function isoRamNote() {
+  const box = $('#isoram');
+  if (!box) return;
+  try {
+    const r = await fetch('/api/install/check').then((x) => x.json());
+    const ram = r && r.data && typeof r.data.RAM === 'number' ? r.data.RAM : 0;
+    if (!ram) { box.textContent = 'الترقية لويندوز ١١ محتاجة ٤ جيجا رام على الأقل. رام جهازك مش مقروءة دلوقتي — مش هكتب رقم مش مقروء.'; return; }
+    const gb = ram / 1073741824;
+    const enough = gb >= 4;
+    box.textContent = 'الترقية لويندوز ١١ محتاجة ٤ جيجا رام على الأقل. رام جهازك ' + gb.toFixed(1) + ' جيجا — ' +
+      (enough ? 'فوق الحد، والاختيار ليك بين ١٠ و١١.' : 'أقل من الحد، فالأنسب إنك تفضل على ويندوز ١٠.');
+  } catch (e) {
+    box.textContent = 'الترقية لويندوز ١١ محتاجة ٤ جيجا رام على الأقل. مقدرتش أقرا رام جهازك — مش هكتب رقم مش مقروء.';
+  }
+}
 const bwglist = $('#bwglist');
 if (bwglist) bwglist.addEventListener('click', wgLoad);
 
@@ -2279,7 +2297,8 @@ async function isoRun() {
   } catch (e) { isoMsg('#isorunbox', 'setup ما اشتغلش: ' + errText(e)); }
 }
 const bisolang = $('#bisolang'); if (bisolang) bisolang.addEventListener('click', isoOffers);
-const bisoopen = $('#bisoopen'); if (bisoopen) bisoopen.addEventListener('click', () => window.open('https://www.microsoft.com/en-us/software-download/windows11', '_blank'));
+// 1.4.5: الافتراضي ويندوز ١٠، فالزرار بيفتح صفحة ١٠ — مش ١١.
+const bisoopen = $('#bisoopen'); if (bisoopen) bisoopen.addEventListener('click', () => window.open('https://www.microsoft.com/en-us/software-download/windows10ISO', '_blank'));
 const bisodl = $('#bisodl'); if (bisodl) bisodl.addEventListener('click', isoDownload);
 const bisocmp = $('#bisocmp'); if (bisocmp) bisocmp.addEventListener('click', isoCompare);
 const bisoprep = $('#bisoprep'); if (bisoprep) bisoprep.addEventListener('click', isoPrepare);
