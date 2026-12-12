@@ -389,3 +389,21 @@ pre, .out {
 .tbl tr:hover td { background: rgba(255,255,255,.03); }
 #cleanlistbox { max-height: 420px; overflow: auto; }
 #cleanlistfilter .btn.on { border-color: rgba(255,255,255,.5); }
+
+/* 1.4.9: كارت الإغلاق — كل تنسيقه هنا، مفيش inline style (الصفحة فيها CSP style-src 'self') */
+.closedone { padding: 40px; font: 18px system-ui; text-align: center; }
+.closedone span { color: #9fb3c8; font-size: 15px; }
+.closeov {
+  position: fixed; inset: 0; z-index: 9999;
+  background: rgba(4, 10, 16, .72);
+  display: flex; align-items: center; justify-content: center;
+}
+.closecard {
+  max-width: 520px; margin: 0 16px;
+  background: #0e1a24; border: 1px solid #2b4256; border-radius: 16px;
+  padding: 22px 22px 18px;
+  font: 16px system-ui; color: #e8eef4; text-align: right;
+}
+.closecard b { font-size: 19px; }
+.closecard p { margin: 10px 0 0; line-height: 1.7; }
+.closecardrow { display: flex; gap: 10px; justify-content: flex-start; flex-wrap: wrap; margin-top: 16px; }

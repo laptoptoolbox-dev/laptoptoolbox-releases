@@ -509,28 +509,28 @@
   // 1.4.9: الإغلاق الحقيقي. التاب لما يتقفل، البرنامج بيقفل معاه — مفيش بقاء
   // صامت في الخلفية. لو فيه فحص شغال، البرنامج بيكمّل الفحص وبعدها بيقفل،
   // والكارت بيقول ده في سطر واحد.
-  const quitDone = '<div style="padding:40px;font:18px system-ui;text-align:center">أُغلق. يمكنك إغلاق هذا التبويب.<br><br>' +
-    '<span style="color:#9fb3c8;font-size:15px">إن أردت تشغيله مرة أخرى: افتح LaptopToolbox.exe من المجلد نفسه.</span></div>';
+  const quitDone = '<div class="closedone">أُغلق. يمكنك إغلاق هذا التبويب.<br><br>' +
+    '<span>إن أردت تشغيله مرة أخرى: افتح LaptopToolbox.exe من المجلد نفسه.</span></div>';
   async function doQuit() {
     try { await api('/api/quit', {}); } catch (e) { /* عادي: السيرفر بيقفل قبل الرد */ }
     document.body.innerHTML = quitDone;
   }
   function closeCard() {
     const ov = document.createElement('div');
-    ov.setAttribute('style', 'position:fixed;inset:0;background:rgba(4,10,16,.72);display:flex;align-items:center;justify-content:center;z-index:9999');
+    ov.className = 'closeov';
     const c = document.createElement('div');
-    c.setAttribute('style', 'max-width:520px;background:#0e1a24;border:1px solid #2b4256;border-radius:16px;padding:22px 22px 18px;font:16px system-ui;color:#e8eef4;text-align:right');
-    c.innerHTML = '<b style="font-size:19px">فيه فحص شغال</b>' +
-      '<p style="margin:10px 0 0;line-height:1.7">لو قفلت دلوقتي: أكمّله في الخلفية وأقفل لما يخلص، ولا أوقفه وأقفل حالًا؟</p>';
+    c.className = 'closecard';
+    c.innerHTML = '<b>فيه فحص شغال</b>' +
+      '<p>لو قفلت دلوقتي: أكمّله في الخلفية وأقفل لما يخلص، ولا أوقفه وأقفل حالًا؟</p>';
     const row = document.createElement('div');
-    row.setAttribute('style', 'display:flex;gap:10px;justify-content:flex-start;margin-top:16px;flex-wrap:wrap');
+    row.className = 'row closecardrow';
     const b1 = document.createElement('button');
     b1.className = 'btn';
     b1.textContent = 'أكمّله في الخلفية وأقفل';
     b1.addEventListener('click', async () => {
       try { await api('/api/bye', {}); } catch (e) {}
-      document.body.innerHTML = '<div style="padding:40px;font:18px system-ui;text-align:center">البرنامج شغال في الخلفية لحد ما الفحص يخلص — وبعدها بيقفل لوحده.<br><br>' +
-        '<span style="color:#9fb3c8;font-size:15px">تقدر تقفل التاب دلوقتي.</span></div>';
+      document.body.innerHTML = '<div class="closedone">البرنامج شغال في الخلفية لحد ما الفحص يخلص — وبعدها بيقفل لوحده.<br><br>' +
+        '<span>تقدر تقفل التاب دلوقتي.</span></div>';
     });
     const b2 = document.createElement('button');
     b2.className = 'btn ghost';
