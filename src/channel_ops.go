@@ -437,7 +437,7 @@ func folderWhy(folder bool) string {
 
 // channelBlockedClean: بنود مابتخرجش على القناة أبدًا، حتى لو اتشال عنها Strong
 // يومًا في المستقبل. هي اللي بتستخدم takeown وicacls وrd /s /q.
-var channelBlockedClean = map[string]bool{"windowsold": true, "bt": true}
+var channelBlockedClean = map[string]bool{"windowsold": true, "bt": true, "msocache": true}
 
 // cleanCanApply: هل البند ده ينفع يتنفّذ فعلًا؟ السبب بيرجع مع الرفض.
 // 1.3.32: قبل كده كان بيقول «قابل للتنفيذ» لبند مساره مش المسار القياسي،
@@ -458,6 +458,64 @@ func cleanCanApply(it cleanItem, elev bool) (bool, string) {
 	return true, ""
 }
 
+// pendingItemSize: قياس حجم بند واحد للعرض في كارت الموافقة. مآخذ للاختبار.
+var pendingItemSize = func(ci cleanItem) (int64, bool) {
+	switch {
+	case ci.Special == "recycle":
+		b := int64(0)
+		known := false
+		for _, r := range recycleRoots() {
+			d := recycleDriveScan(r)
+			b += d.Bytes
+			if d.Err == "" {
+				known = true
+			}
+		}
+		return b, known
+	case ci.Special == "delivopt":
+		return delivoptSize()
+	}
+	if rootAllowed(ci.Root) {
+		b, partial, known := opsDirSize(ci.Root, 8*time.Second)
+		if partial {
+			known = true // الرقم على الأقل، والملاحظة في البند بتقول كده
+		}
+		return b, known
+	}
+	return 0, false
+}
+
+// pendingSizes: أحجام بنود الأمر المعلّق، عشان كارت الموافقة الواحد يعرض
+// «البند وحجمه» والمجموع. قراءة بس — مفيش أي تغيير على الجهاز.
+func pendingSizes(c *command, now time.Time) ([]map[string]any, int64, bool) {
+	items := pendingItems(c)
+	total := int64(0)
+	allKnown := true
+	for _, it := range items {
+		if str(it, "kind") != "clean" {
+			continue
+		}
+		t, ok := issueGet(str(it, "id"), now)
+		if !ok {
+			continue
+		}
+		ci, ok := findItem(t.Key)
+		if !ok {
+			continue
+		}
+		b, known := pendingItemSize(ci)
+		it["bytes"] = b
+		it["known"] = known
+		if known {
+			total += b
+		} else {
+			allKnown = false
+		}
+	}
+	return items, total, allKnown
+}
+
+// batchCmd: أوامر بتتنفّذ على مجموعة بنود، فكارت الموافقة بيعرضهم في جدول واحد.
 func cleanListPayload(now time.Time) map[string]any {
 	issueReset()
 	_, drive := sysVars()

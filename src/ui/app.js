@@ -334,6 +334,7 @@ document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', asy
   if (b.dataset.tab === 'clean') cleanListLoad();
   if (b.dataset.tab === 'autoagent') aaLoad();
   if (b.dataset.tab === 'install') isoRamNote();
+  if (b.dataset.tab === 'update') updateElevHint();
   if (b.dataset.tab === 'log') {
     try {
       const arr = await fetch('/api/log').then((r) => r.json());
@@ -517,6 +518,96 @@ async function loadChan() {
     if (drow && dv) { drow.hidden = !c.on || !c.dev; dv.textContent = c.dev || ''; }
   } catch (e) {}
 }
+// أحجام بنود الأمر المعلّق: بتتقاس مرة واحدة لما الكارت يتفتح، ومابتتعادش كل ٥ ثواني.
+const batchSizes = new Map();
+function mbText(n) { return (n / (1024 * 1024)).toFixed(1) + ' ميجا'; }
+function batchCard(it) {
+  const d = el('div', 'it mid');
+  d.appendChild(el('b', '', 'أمر بانتظار موافقتك: ' + cmdName(it.cmd)));
+  d.appendChild(el('p', 'note', 'شيل علامة أي بند مش عايزه — اللي فاضل هو اللي هيتنفّذ. مفيش أي حاجة بتتنفّذ قبل ضغطتك.'));
+
+  const list = it.items || [];
+  const picks = [];
+  const rows = el('div', '');
+  const stop = [];
+  list.forEach((b) => {
+    if (b.irreversible) { stop.push(b); return; }
+    const r = el('div', '');
+    r.style.cssText = 'display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06)';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = true;
+    cb.style.cssText = 'width:18px;height:18px;flex:none';
+    cb.setAttribute('aria-label', 'اختيار ' + b.name);
+    const nm = el('span', '', b.name);
+    nm.style.flex = '1';
+    const sz = el('span', 'note', 'بيقاس…');
+    sz.style.minWidth = '90px';
+    sz.style.textAlign = 'left';
+    sz.dataset.id = b.id;
+    r.appendChild(cb); r.appendChild(nm); r.appendChild(sz);
+    rows.appendChild(r);
+    picks.push({ id: b.id, cb: cb, sz: sz });
+  });
+  if (!picks.length) d.appendChild(el('p', 'note', 'مفيش بند قابل للتنفيذ من القناة في الأمر ده.'));
+  d.appendChild(rows);
+
+  const total = el('p', '', 'المجموع: بيقاس…');
+  d.appendChild(total);
+
+  if (stop.length) {
+    const s = el('div', '');
+    s.style.cssText = 'margin:8px 0 4px;padding:10px 12px;border-radius:10px;background:rgba(240,220,176,.10);border:1px solid rgba(240,220,176,.26)';
+    s.appendChild(el('b', '', 'بنود مالهاش رجوع — مش هتتنفّذ مع الباقة:'));
+    stop.forEach((b) => s.appendChild(el('p', 'note', '• ' + b.name + ' (محتاجة موافقة لوحدها)')));
+    d.appendChild(s);
+  }
+
+  const row = el('div', 'row');
+  const yes = el('button', 'btn', 'نفّذ المحدد');
+  const no = el('button', 'btn ghost', 'رفض');
+  const chosen = () => picks.filter((p) => p.cb.checked).map((p) => p.id);
+  const sync = () => { yes.disabled = chosen().length === 0; };
+  picks.forEach((p) => p.cb.addEventListener('change', sync));
+  sync();
+  const decide = async (ok) => {
+    yes.disabled = true; no.disabled = true;
+    const box = $('#chanresult');
+    try {
+      const r = await fetch('/api/channel/decide', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(ok ? { ID: it.id, Hash: it.hash, Approve: true, IDs: chosen() } : { ID: it.id, Hash: it.hash, Approve: false }),
+      }).then((x) => x.json());
+      if (box) {
+        box.hidden = false;
+        box.textContent = r && r.ok ? (ok ? 'نُفِّذ الأمر وأُرسلت النتيجة إلى أنيس.' : 'سُجِّل الرفض وأُرسل إلى أنيس.') : ('لم يُنفَّذ الأمر: ' + ((r && r.why) || 'سبب غير معروف'));
+      }
+    } catch (e) {
+      if (box) { box.hidden = false; box.textContent = 'لا أستطيع الوصول إلى البرنامج. حاول مرة أخرى.'; }
+    }
+    loadPending();
+  };
+  yes.addEventListener('click', () => decide(true));
+  no.addEventListener('click', () => decide(false));
+  row.appendChild(yes); row.appendChild(no);
+  d.appendChild(row);
+
+  // قياس الأحجام مرة واحدة لكل أمر، بعد ما الكارت يترسم.
+  if (!batchSizes.has(it.id)) {
+    batchSizes.set(it.id, null);
+    fetch('/api/channel/pending-items?id=' + encodeURIComponent(it.id)).then((x) => x.json()).then((r) => {
+      batchSizes.set(it.id, r || {});
+      const by = {};
+      ((r && r.items) || []).forEach((b) => { by[b.id] = b; });
+      picks.forEach((p) => {
+        const b = by[p.id];
+        p.sz.textContent = b && b.known ? mbText(b.bytes) : 'مش مقروء';
+      });
+      total.textContent = r && r.total > 0 ? ('المجموع: ' + mbText(r.total) + (r.known ? '' : ' (بعض البنود مش مقروءة)')) : 'المجموع: مش مقروء';
+    }).catch(() => { total.textContent = 'المجموع: مش مقروء'; picks.forEach((p) => { p.sz.textContent = 'مش مقروء'; }); });
+  }
+  return d;
+}
 function renderPending(items) {
   const box = $('#chanpend');
   if (!box) return;
@@ -527,6 +618,7 @@ function renderPending(items) {
     banner.textContent = items.length ? 'هناك ' + items.length + ' أمر من أنيس بانتظار موافقتك، افتح تبويب «السجل».' : '';
   }
   items.forEach((it) => {
+    if (it.batch) { box.appendChild(batchCard(it)); return; }
     const d = el('div', 'it mid');
     d.appendChild(el('b', '', 'أمر بانتظار موافقتك: ' + cmdName(it.cmd)));
     const idp = el('p', 'note', 'المعرّف التقني: ' + it.cmd);
@@ -566,7 +658,45 @@ function renderPending(items) {
 async function loadPending() {
   try { renderPending((await fetch('/api/channel/pending').then((r) => r.json())).items || []); } catch (e) {}
 }
-if ($('#chanstate')) { loadChan(); loadPending(); setInterval(loadPending, 5000); setInterval(loadChan, 30000); }
+// —— الصلاحية المؤقتة للتنفيذ ——
+const grantState = $('#grantstate'), gBtn4 = $('#bgrant4'), gBtn8 = $('#bgrant8'), gOff = $('#bgrantoff');
+function drawGrant(g) {
+  if (!grantState) return;
+  if (g && g.active) {
+    grantState.textContent = 'الصلاحية شغالة لحد الساعة ' + (g.until_local || '') + (g.left_min ? ' (باقي ' + g.left_min + ' دقيقة)' : '') + '.';
+    if (gBtn4) gBtn4.hidden = true;
+    if (gBtn8) gBtn8.hidden = true;
+    if (gOff) gOff.hidden = false;
+  } else {
+    grantState.textContent = 'مقفولة. كل أمر بيقف على ضغطتك.';
+    if (gBtn4) gBtn4.hidden = false;
+    if (gBtn8) gBtn8.hidden = false;
+    if (gOff) gOff.hidden = true;
+  }
+}
+async function loadGrant() {
+  try { drawGrant(await fetch('/api/channel/grant').then((r) => r.json())); } catch (e) {}
+}
+async function setGrant(hours, off) {
+  const box = $('#chanresult');
+  try {
+    const r = await fetch('/api/channel/grant', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(off ? { Off: true } : { Hours: hours }),
+    }).then((x) => x.json());
+    drawGrant(r && r.grant);
+    if (box) {
+      box.hidden = false;
+      box.textContent = r && r.ok ? (off ? 'الصلاحية اتقفلت.' : 'الصلاحية اتفتحت، والتنفيذ اللي بترجع بقى لوحده لحد ما الوقت يخلص.') : ('ماحصلش: ' + ((r && r.why) || 'سبب غير معروف'));
+    }
+  } catch (e) {
+    if (box) { box.hidden = false; box.textContent = 'لا أستطيع الوصول إلى البرنامج.'; }
+  }
+}
+if (gBtn4) gBtn4.addEventListener('click', () => setGrant(4, false));
+if (gBtn8) gBtn8.addEventListener('click', () => setGrant(8, false));
+if (gOff) gOff.addEventListener('click', () => setGrant(0, true));
+if ($('#chanstate')) { loadChan(); loadPending(); loadGrant(); setInterval(loadPending, 5000); setInterval(loadChan, 30000); setInterval(loadGrant, 30000); }
 const chanBtn = $('#bchantoggle');
 if (chanBtn) chanBtn.addEventListener('click', async () => {
   const c = await fetch('/api/channel').then((r) => r.json());
@@ -689,6 +819,7 @@ beat();
   try {
     const w = await fetch('/api/whoami').then((r) => r.json());
     ELEV = !!w.elevated;
+    updateElevHint();
     loadUndo();
     const b = $('#envbar');
     if (!b) return;
@@ -1686,7 +1817,35 @@ function setUpdInstallReady(ready) {
       : 'اضغط «ابحث عن تحديث» الأول. الزرار التاني بيفضل مقفول لحد ما يظهر تحديث فعلي.';
   }
 }
+// 1.4.7: البرنامج المرفوع مابيعملش تحديث ذاتي عن قصد. بدل نص خطأ، كارت واحد
+// فيه زرار واحد بيقفل النسخة المرفوعة ويفتح نسخة عادية تكمّل التحديث.
+function updateElevHint() {
+  const box = $('#elevupd');
+  if (!box) return;
+  box.hidden = !ELEV;
+}
+const belevupd = $('#belevupd');
+if (belevupd) belevupd.addEventListener('click', async () => {
+  const box = $('#elevupd');
+  const why = $('#updinfo');
+  belevupd.disabled = true;
+  try {
+    const r = await fetch('/api/close-and-update', { method: 'POST' }).then((x) => x.json());
+    const msg = r.ok ? 'النسخة دي هتقفل، وهتفتح نسخة عادية تكمّل التحديث لوحدها.' : (r.why || 'مش قادر أقفل البرنامج دلوقتي.');
+    if (box) box.textContent = msg;
+    if (why) txt('#updinfo', msg);
+    if (r.ok) return;
+  } catch (e) {
+    if (why) txt('#updinfo', netWhy(e));
+  }
+  belevupd.disabled = false;
+});
 $('#bupdchk').addEventListener('click', async () => {
+  updateElevHint();
+  if (ELEV) {
+    txt('#updinfo', 'البرنامج شغال كمسؤول، والتحديث الذاتي مقفول في الوضع ده عن قصد. اضغط «اقفل وحدّث» فوق: النسخة دي هتقفل، وهتفتح نسخة عادية تكمّل التحديث لوحدها.');
+    return;
+  }
   txt('#updinfo', 'جارٍ البحث عن تحديث…');
   setUpdInstallReady(false);
   try {

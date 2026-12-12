@@ -63,6 +63,7 @@ var allowedCmds = map[string]string{
 	"clean-last":    "نتيجة آخر تنفيذ تنظيف: أرقام وأسباب الفشل بالعربي، دون أي مسار (قراءة فقط)",
 	"recycle-probe": "فحص سلة المحذوفات: عدّ الملفات القابلة للمسح والمرفوضة وسبب كل رفض، دون أي مسار (قراءة فقط)",
 	"space-top":     "أكبر المجلدات على قرص النظام بأحجامها (قراءة فقط، أسماء مجلدات فقط بلا مسارات)",
+	"facts":         "أرقام الجهاز المطلقة: الرام كلها وفاضيها، كل قرص بحجمه وفاضيه، وعدد بنود بدء التشغيل (قراءة فقط، أرقام فقط بلا أي اسم برنامج)",
 	"speed-apply":   "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
 	"clean-apply":   "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
 	"update":        "تحديث ذاتي: قراءة المانيفست والتحقق منه وتنزيل النسخة الجديدة وتجهيز المساعد",
@@ -83,6 +84,7 @@ var cmdTitles = map[string]string{
 	"clean-last":    "نتيجة آخر تنظيف",
 	"recycle-probe": "فحص سلة المحذوفات",
 	"space-top":     "أكبر مجلدات القرص",
+	"facts":         "أرقام الجهاز",
 	"speed-apply":   "تنفيذ بنود التسريع",
 	"clean-apply":   "تنفيذ بنود التنظيف",
 	"update":        "تحديث البرنامج",
@@ -121,6 +123,7 @@ var readOnly = map[string]bool{
 	"ping": true, "scan": true, "scan-detail": true, "log": true,
 	"diag": true, "detail": true, "speed-list": true, "clean-list": true,
 	"clean-last": true, "recycle-probe": true, "space-top": true,
+	"facts": true,
 }
 
 // approvalCmds: أوامر بتغيّر حاجة — كلها بتمر على مسار الموافقة على الشاشة.
@@ -301,6 +304,88 @@ func pendingContent(c *command) string {
 	return c.Cmd
 }
 
+// pendingItems: بنود الأمر المعلّق كقائمة، عشان كارت الموافقة يعرضهم في جدول
+// واحد بدل سطر أسماء. الحجم مش هنا — قياسه بياخد وقت، والكارت بيقيسه لما يتفتح.
+func pendingItems(c *command) []map[string]any {
+	ids, err := parseApplyIDs(c.Arg, reApplyID)
+	if err != nil || len(ids) == 0 {
+		return nil
+	}
+	now := time.Now()
+	out := make([]map[string]any, 0, len(ids))
+	for _, id := range ids {
+		t, ok := issueGet(id, now)
+		if !ok {
+			continue
+		}
+		it := map[string]any{"id": id, "name": t.Label, "kind": t.Kind}
+		if t.Kind == "clean" {
+			if ci, ok := findItem(t.Key); ok {
+				// اللي مالهاش رجوع بتتعرض في الكارت لوحدها، ومابتتدخلش في «نفّذ المحدد».
+				it["irreversible"] = ci.Strong || ci.Special == "recycle"
+				it["admin"] = ci.Admin
+				it["note"] = ci.Note
+			}
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
+// batchCmd: أوامر بتتنفّذ على مجموعة بنود، فكارت الموافقة بيعرضهم في جدول واحد.
+func batchCmd(cmd string) bool { return cmd == "clean-apply" || cmd == "speed-apply" }
+
+// chosenSubset: البنود اللي المستخدم سابها مختارة في كارت الموافقة.
+// القاعدة الأمنية: مجموعة جزئية من بنود الأمر المعلّق نفسه، وكل بند لسه صادر
+// وصالح، ومفيش بند مالوش رجوع — ده بيتطلب بموافقة لوحده.
+func chosenSubset(c *command, want []string, now time.Time) (string, string) {
+	if !batchCmd(c.Cmd) {
+		return "", "الاستبعاد بيتعمل على أوامر التنفيذ بس"
+	}
+	orig, err := parseApplyIDs(c.Arg, reApplyID)
+	if err != nil || len(orig) == 0 {
+		return "", "الأمر المعلّق مفيش فيه بنود"
+	}
+	inSet := make(map[string]bool, len(orig))
+	for _, id := range orig {
+		inSet[id] = true
+	}
+	chosen := make([]string, 0, len(want))
+	seen := map[string]bool{}
+	for _, id := range want {
+		id = strings.ToLower(strings.TrimSpace(id))
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		if !inSet[id] {
+			return "", "بند مش من ضمن الأمر المعلّق — الأمر كله اترفض ومفيش أي تنفيذ"
+		}
+		t, ok := issueGet(id, now)
+		if !ok {
+			return "", "بند انتهت صلاحيته — الأمر كله اترفض ومفيش أي تنفيذ"
+		}
+		if t.Kind == "clean" {
+			if ci, ok := findItem(t.Key); ok && (ci.Strong || ci.Special == "recycle") {
+				return "", "بند مالهوش رجوع لازم موافقة لوحده: " + ci.Name
+			}
+		}
+		chosen = append(chosen, id)
+	}
+	if len(chosen) == 0 {
+		return "", "مفيش بند مختار"
+	}
+	return strings.Join(chosen, ","), ""
+}
+
+// pendingGet: قراءة أمر معلّق من غير ما يتشال من القايمة (للعرض والقياس).
+func pendingGet(id string) *command {
+	pendMu.Lock()
+	defer pendMu.Unlock()
+	purgeExpiredPendingLocked(time.Now())
+	return pendings[id]
+}
+
 func chanPendingList() []map[string]any {
 	pendMu.Lock()
 	defer pendMu.Unlock()
@@ -311,12 +396,19 @@ func chanPendingList() []map[string]any {
 		if c == nil {
 			continue
 		}
-		out = append(out, map[string]any{
+		row := map[string]any{
 			"id": c.ID, "cmd": c.Cmd, "arg": c.Arg, "title": cmdTitle(c.Cmd),
 			"hash":    pendHash[id],
 			"preview": pendingPreview(c),
 			"content": pendingContent(c),
-		})
+		}
+		// 1.4.6: أوامر المجموعة بتيجي ببنودها، عشان كارت واحد يعرضهم كلهم
+		// بمربع اختيار لكل بند بدل ما المستخدم يلف على شاشات.
+		if batchCmd(c.Cmd) {
+			row["batch"] = true
+			row["items"] = pendingItems(c)
+		}
+		out = append(out, row)
 	}
 	return out
 }
@@ -888,12 +980,47 @@ func handleChannelMessage(envID, msg string, now time.Time) {
 			publishResult(&c, map[string]any{"refused": why}, false, why)
 			return
 		}
+		// 1.4.7: الصلاحية المؤقتة. لو المستخدم فتحها وباقي وقت، وكل بنود الأمر
+		// بترجع، الأمر بيتنفّذ تلقائيًا وبيتسجل. أي حاجة تانية بتمشي على الموافقة.
+		if auto, why := grantAllows(&c, now); auto {
+			logEv("grant-run", map[string]any{"id": c.ID, "cmd": c.Cmd})
+			sum, err, finished := runChannelCommand(&c)
+			if !finished {
+				publishResult(&c, map[string]any{"started": true, "cmd": c.Cmd, "auto": true}, true, "")
+				return
+			}
+			ok := err == nil
+			awhy := ""
+			if err != nil {
+				awhy = firstN(err.Error(), 200)
+			}
+			if sum == nil {
+				sum = map[string]any{}
+			}
+			sum["auto"] = true
+			logEv("cmd", map[string]any{"id": c.ID, "cmd": c.Cmd, "ok": ok, "why": awhy, "auto": true})
+			publishResult(&c, sum, ok, awhy)
+			return
+		} else if why != "" {
+			logEv("grant-skip", map[string]any{"id": c.ID, "cmd": c.Cmd})
+			queueApproval(&c)
+			logEv("cmd-pending", map[string]any{"id": c.ID, "cmd": c.Cmd})
+			publishResult(&c, map[string]any{"pending": true, "auto_why": why}, true, "")
+			return
+		}
 		queueApproval(&c)
 		logEv("cmd-pending", map[string]any{"id": c.ID, "cmd": c.Cmd})
 		publishResult(&c, map[string]any{"pending": true}, true, "")
 		return
 	}
-	sum, err := runCommandBounded(&c, cmdDeadline(&c))
+	// 1.4.6: الأمر الطويل مبيوقفش سحب القناة. قبل كده أمر واحد بطيء كان
+	// بيسدّ الطابور لحد ١٢٠ ثانية، وكل الأوامر اللي بعده بتستنى في صمت.
+	sum, err, finished := runChannelCommand(&c)
+	if !finished {
+		logEv("cmd-bg-start", map[string]any{"id": c.ID, "cmd": c.Cmd})
+		publishResult(&c, map[string]any{"started": true, "cmd": c.Cmd}, true, "")
+		return
+	}
 	ok := err == nil
 	why := ""
 	if err != nil {
@@ -1006,6 +1133,71 @@ func runCommandBounded(c *command, d time.Duration) (map[string]any, error) {
 	}
 }
 
+// cmdFirstReply (1.4.6): قد إيه القناة بتستنى نتيجة الأمر قبل ما ترد «بدأ» وتكمّل
+// في الخلفية. الأوامر السريعة (نبضة، آخر فحص) بتخلص قبله وبترد بنتيجتها زي الأول؛
+// اللي بياخد وقت (تشخيص، قوايم، أرقام) بيرد فورًا والنتيجة بتوصل لوحدها.
+var cmdFirstReply = 6 * time.Second
+
+var (
+	bgMu      sync.Mutex
+	bgRunning string // اسم الأمر الشغال في الخلفية، فاضي يعني مفيش حاجة شغالة
+)
+
+// bgTake: أمر واحد بس في المرة. أمرين في نفس الوقت على نفس الملفات بيرجّعوا
+// نتايج متضاربة.
+func bgTake(title string) bool {
+	bgMu.Lock()
+	defer bgMu.Unlock()
+	if bgRunning != "" {
+		return false
+	}
+	bgRunning = title
+	return true
+}
+
+func bgFree() {
+	bgMu.Lock()
+	bgRunning = ""
+	bgMu.Unlock()
+}
+
+func bgTitle() string {
+	bgMu.Lock()
+	defer bgMu.Unlock()
+	return bgRunning
+}
+
+// runChannelCommand: بينفّذ أمر القناة. finished=false معناها إن الأمر لسه شغال في
+// الخلفية، والنتيجة بتتنشر لوحدها لما يخلص — والسحب بيكمّل في نفس الوقت.
+func runChannelCommand(c *command) (sum map[string]any, err error, finished bool) {
+	if !bgTake(cmdTitle(c.Cmd)) {
+		return nil, errors.New("في أمر تاني شغال دلوقتي (" + bgTitle() + ")، فالأمر ده ما اتنفّذش. جرّب بعد ما يخلص."), true
+	}
+	done := make(chan cmdOutcome, 1)
+	go func() {
+		s, e := runCommandBounded(c, cmdDeadline(c))
+		done <- cmdOutcome{s, e}
+	}()
+	select {
+	case r := <-done:
+		bgFree()
+		return r.sum, r.err, true
+	case <-time.After(cmdFirstReply):
+		go func() {
+			r := <-done
+			ok := r.err == nil
+			why := ""
+			if r.err != nil {
+				why = firstN(r.err.Error(), 200)
+			}
+			logEv("cmd", map[string]any{"id": c.ID, "cmd": c.Cmd, "ok": ok, "why": why, "bg": true})
+			publishResult(c, r.sum, ok, why)
+			bgFree()
+		}()
+		return nil, nil, false
+	}
+}
+
 // scanFirstPartial: أقصى انتظار لأول نتيجة جزئية قبل ما نرد على طول.
 // الفحص بيكمل بعده في الخلفية؛ الرد بيروح للمستخدم في أقرب وقت.
 var scanFirstPartial = 20 * time.Second
@@ -1113,6 +1305,9 @@ func runCommand(c *command) (map[string]any, error) {
 		return probePayload(rep), nil
 	case "space-top":
 		return topFoldersPayload(), nil
+	case "facts":
+		// 1.4.6: أرقام مطلقة مقيسة دلوقتي — رام وأقراص وبدء تشغيل.
+		return factsPayload(time.Now())
 	case "clean-last":
 		if r, ok := readCleanLast(); ok {
 			return map[string]any{"ok": r.OK, "item": r.Item, "freed": r.Freed, "deleted": r.Deleted,
@@ -1292,12 +1487,28 @@ func resultPageBytes(base map[string]any, items []map[string]any, page, pages, l
 }
 
 // summaryText: سطر واحد قصير للإنسان — مفيش مسار ولا اسم برنامج ولا تفصيلة شخصية.
+// summaryText: نص النتيجة. بيلفّ النص الأساسي عشان يضيف علامة التنفيذ التلقائي.
 func summaryText(c *command, sum map[string]any, ok bool, why string) string {
+	s := summaryTextBase(c, sum, ok, why)
+	if ok && sum != nil && sum["auto"] == true {
+		s += " · اتنفّذ تلقائيًا تحت الصلاحية المؤقتة"
+	}
+	return s
+}
+
+func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string {
 	if sum != nil && sum["pending"] == true {
-		return "الأمر بانتظار موافقة المستخدم على الجهاز، ولم يُنفَّذ بعد"
+		s := "الأمر بانتظار موافقة المستخدم على الجهاز، ولم يُنفَّذ بعد"
+		if w, ok := sum["auto_why"].(string); ok && w != "" {
+			s += " — " + w
+		}
+		return s
 	}
 	if sum != nil && sum["rejected"] == true {
 		return "رفض المستخدم الأمر، ولم يحدث أي تغيير"
+	}
+	if sum != nil && sum["started"] == true {
+		return "بدأ التنفيذ على الجهاز، والنتيجة هتوصل لوحدها لما يخلص"
 	}
 	if !ok {
 		if why != "" {
@@ -1421,6 +1632,11 @@ func summaryText(c *command, sum map[string]any, ok bool, why string) string {
 		return detailLine(sum)
 	case "speed-list":
 		return "قائمة السرعة: " + strconv.Itoa(n("n")) + " بند بدء تشغيل، منها " + strconv.Itoa(n("applies")) + " قابل للتعديل"
+	case "facts":
+		if s, ok := sum["line"].(string); ok && s != "" {
+			return "أرقام الجهاز: " + s
+		}
+		return "قُرئت أرقام الجهاز"
 	case "clean-list":
 		return "قائمة التنظيف: " + strconv.Itoa(n("n")) + " بند، منها " + strconv.Itoa(n("applies")) + " قابل للتنفيذ، والفاضي " + strconv.Itoa(n("free_mb")) + " ميجابايت"
 	case "speed-apply", "clean-apply":
@@ -1487,6 +1703,17 @@ func registerChannel(mux *http.ServeMux) {
 	mux.HandleFunc("/api/channel/pending", guard(func(w http.ResponseWriter, r *http.Request) {
 		js(w, map[string]any{"items": chanPendingList()})
 	}))
+	// أحجام بنود الأمر المعلّق: بتتقاس لما الكارت يتفتح، مش وقت وصول الأمر،
+	// لأن قياس خمس بنود ممكن ياخد نص دقيقة ويقفل الطابور.
+	mux.HandleFunc("/api/channel/pending-items", guard(func(w http.ResponseWriter, r *http.Request) {
+		c := pendingGet(r.URL.Query().Get("id"))
+		if c == nil || !batchCmd(c.Cmd) {
+			js(w, map[string]any{"items": []any{}, "total": 0, "known": false})
+			return
+		}
+		items, total, known := pendingSizes(c, time.Now())
+		js(w, map[string]any{"items": items, "total": total, "known": known})
+	}))
 	mux.HandleFunc("/api/channel/decide", guard(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {
 			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
@@ -1496,8 +1723,10 @@ func registerChannel(mux *http.ServeMux) {
 			ID      string
 			Hash    string
 			Approve bool
+			// IDs: البنود اللي المستخدم سابها مختارة (اختياري). فاضي = كل بنود الأمر.
+			IDs []string
 		}
-		json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&in)
+		json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&in)
 		purgeExpiredPending(time.Now())
 		want := pendingHashOf(in.ID)
 		if want == "" || !constEq(strings.ToLower(strings.TrimSpace(in.Hash)), want) {
@@ -1527,15 +1756,58 @@ func registerChannel(mux *http.ServeMux) {
 			js(w, map[string]any{"ok": true, "rejected": true})
 			return
 		}
+		// 1.4.6: لو المستخدم شال بنود من الكارت، التنفيذ بيمشي على المختار بس،
+		// وبعد تحقق إنه مجموعة جزئية من الأمر المعلّق. التحقق من التوقيع فوق
+		// كان على الأمر الأصلي، فالاستبعاد بينقص بس ومبيزيدش حاجة.
+		if len(in.IDs) > 0 {
+			arg, why := chosenSubset(c, in.IDs, time.Now())
+			if why != "" {
+				logEv("cmd-subset-refused", map[string]any{"id": c.ID, "cmd": c.Cmd})
+				publishResult(c, map[string]any{"rejected": true}, false, why)
+				js(w, map[string]any{"ok": false, "why": why})
+				return
+			}
+			c.Arg = arg
+		}
 		sum, err := runCommand(c)
 		ok := err == nil
 		why := ""
 		if err != nil {
 			why = firstN(err.Error(), 200)
 		}
-		logEv("cmd", map[string]any{"id": c.ID, "cmd": c.Cmd, "ok": ok, "approved": true})
+		logEv("cmd", map[string]any{"id": c.ID, "cmd": c.Cmd, "ok": ok, "approved": true, "arg": c.Arg})
 		publishResult(c, sum, ok, why)
 		js(w, map[string]any{"ok": ok, "why": why})
+	}))
+	// الصلاحية المؤقتة للتنفيذ: قراءة الحالة، فتح بمدة، أو قفل فوري.
+	mux.HandleFunc("/api/channel/grant", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "GET" {
+			js(w, grantStatus(time.Now()))
+			return
+		}
+		if r.Method != "POST" {
+			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
+			return
+		}
+		var in struct {
+			Hours int
+			Off   bool
+		}
+		json.NewDecoder(http.MaxBytesReader(w, r.Body, 512)).Decode(&in)
+		if in.Off {
+			grantClose()
+			js(w, map[string]any{"ok": true, "grant": grantStatus(time.Now())})
+			return
+		}
+		h := in.Hours
+		if h <= 0 {
+			h = int(execGrantDefault.Hours())
+		}
+		if why := grantOpen(time.Duration(h)*time.Hour, time.Now()); why != "" {
+			js(w, map[string]any{"ok": false, "why": why, "grant": grantStatus(time.Now())})
+			return
+		}
+		js(w, map[string]any{"ok": true, "grant": grantStatus(time.Now())})
 	}))
 	mux.HandleFunc("/api/channel/toggle", guard(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {

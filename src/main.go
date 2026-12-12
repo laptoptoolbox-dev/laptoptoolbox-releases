@@ -28,7 +28,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.5"
+const version = "1.4.7"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -135,7 +135,8 @@ var ps = map[string]string{
 try{
   $o=Get-CimInstance Win32_OperatingSystem
   $total=[int64]$o.TotalVisibleMemorySize*1024
-  $free=[int64]$o.FreePhysicalMemory*1024
+  $free=$null
+  if($o.FreePhysicalMemory -ne $null){$free=[int64]$o.FreePhysicalMemory*1024}
   if($total -le 0){throw 'TotalVisibleMemorySize رجع صفر'}
   $boot=''
   try{$b=$o.LastBootUpTime; if($b -is [datetime]){$boot=$b.ToString('o')}else{$boot=[string]$b}}catch{$boot=''}
@@ -145,7 +146,8 @@ try{
   try{
     $cs=Get-CimInstance Win32_ComputerSystem
     $total=[int64]$cs.TotalPhysicalMemory
-    $free=[int64]((Get-Counter '\Memory\Available Bytes' -ErrorAction Stop).CounterSamples[0].CookedValue)
+    $free=$null
+    try{$free=[int64]((Get-Counter '\Memory\Available Bytes' -ErrorAction Stop).CounterSamples[0].CookedValue)}catch{$free=$null}
     if($total -le 0){throw 'TotalPhysicalMemory رجع صفر'}
     [pscustomobject]@{Total=$total;Free=$free;Boot='';Src='cs'}|ConvertTo-Json -Compress
   }catch{
@@ -1424,6 +1426,10 @@ type config struct {
 	BackupDst string `json:"backupDst,omitempty"`
 	// ChannelOn: قناة أوامر أنيس. مقفولة افتراضيًا، والفتح بقرار المستخدم من الواجهة.
 	ChannelOn bool `json:"channelOn,omitempty"`
+	// ExecGrantOn/ExecGrantUntil (1.4.7): صلاحية تنفيذ مؤقتة. مقفولة افتراضيًا،
+	// ووقت الانتهاء مطلق ومحفوظ على القرص، والتحقق منه لحظة التنفيذ.
+	ExecGrantOn    bool   `json:"execGrantOn,omitempty"`
+	ExecGrantUntil string `json:"execGrantUntil,omitempty"`
 	// AutoAgentOn: المساعد المستقل. مقفول افتراضيًا، والفتح بقرار المستخدم من الواجهة.
 	// وهو بيشخّص ويقترح بس: مفيش تنفيذ من غير موافقة المستخدم على البند نفسه.
 	AutoAgentOn bool `json:"autoAgentOn,omitempty"`
@@ -1774,6 +1780,14 @@ func main() {
 	gotLock := startupLock(os.Args, acquireSingle, 60, func() { time.Sleep(500 * time.Millisecond) })
 	defer releaseSingle()
 	if !hasPortArg(os.Args) {
+		// 1.4.7: لو فيه نسخة مرفوعة بتسلّم التحديث دلوقتي، بنستنى القفل يتحرر
+		// بدل ما نطلع برسالة «البرنامج شغال كمسؤول بالفعل» ونقفل.
+		if !gotLock {
+			if waitHandoffLock(time.Now(), os.Getpid(), acquireSingle, func() { time.Sleep(300 * time.Millisecond) }) {
+				gotLock = true
+				logEv("handoff-lock-taken", nil)
+			}
+		}
 		act := planStartup(gotLock, reopenRunningInstance, elevBool)
 		// المرفوعة ما تسلّمش لو البورت لسه مش بيرد: بنستنى ملف النسخة وبعدها ننهيها.
 		if act == actExitOtherRunning && elevBool() {
@@ -1910,6 +1924,8 @@ func main() {
 	logEv("app-start", map[string]any{"version": version, "port": port, "lan": lanIP()})
 	loadUndo()
 	trialLoad()
+	// صلاحية تنفيذ فات وقتها بتتقفل قبل ما القناة تسمع.
+	grantResetIfExpired(time.Now())
 	mux := newMux(port)
 	go startChannel()
 	startChannelWatchdog()

@@ -142,6 +142,11 @@ func registerStartupHandlers(mux *http.ServeMux) {
 			return
 		}
 		prev := os.Getpid()
+		// علامة التسليم: النسخة العادية بتقراها وتستنى القفل بدل ما تطلع
+		// برسالة «البرنامج شغال كمسؤول بالفعل». explorer مابيوصلش أي أعلام.
+		if werr := writeHandoff(prev, time.Now()); werr != nil {
+			logEv("handoff-write-failed", nil)
+		}
 		err = handoffUpdate(handoffOps{
 			spawn:     func() error { return spawnDeElevated(exe) },
 			release:   releaseSingle,

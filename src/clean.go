@@ -54,6 +54,9 @@ func cleanItems() []cleanItem {
 		{ID: "delivopt", Name: "ملفات Delivery Optimization", Note: "كاش مشاركة التحديثات. يُحذف بأمر ويندوز الرسمي، والحجم بيتقاس قبل وبعد. ويطلب صلاحية مدير.", Special: "delivopt", Admin: true},
 		{ID: "windowsold", Name: "Windows.old (نسخة ويندوز القديمة)", Note: "بعد الحذف لن تستطيع العودة إلى نسخة ويندوز القديمة. وقد يحتوي على ملفات شخصية قديمة من التثبيت السابق. ويطلب صلاحية مدير، وقد يستغرق وقتًا طويلًا.", Root: drive + `\Windows.old`, Admin: true, WholeDir: true, Strong: true},
 		{ID: "bt", Name: "$WINDOWS.~BT (ملفات تحديث/تثبيت مؤقتة)", Note: "بقايا ترقية ويندوز. إن كانت هناك ترقية جارية أو معلّقة فاتركه. ويطلب صلاحية مدير.", Root: drive + `\$WINDOWS.~BT`, Admin: true, WholeDir: true, Strong: true},
+		// 1.4.6: بند نهائي لوحده، بره دفعة التنظيف العامة: مفيش رجوع، وإصلاح أوفيس
+		// بعد كده ممكن يطلب مصدر التثبيت.
+		{ID: "msocache", Name: "كاش مثبّت أوفيس (MSOCache)", Note: "مجلد إصلاح أوفيس. لو اتمسح، أي إصلاح أو تحديث لأوفيس بعد كده ممكن يطلب مصدر التثبيت (فلاشة أو ملف ISO). الحذف نهائي ومفيش رجوع من البرنامج، ويطلب صلاحية مدير.", Root: drive + `\MSOCache`, Admin: true, WholeDir: true, Strong: true},
 	}
 }
 

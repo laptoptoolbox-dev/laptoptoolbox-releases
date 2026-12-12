@@ -162,7 +162,7 @@
   if (d10) d10.addEventListener('click', () => startDl('10'));
   const bp = q('#bpage');
   if (bp) bp.addEventListener('click', async () => {
-    try { const r = await api('/api/install/openpage?ver=11', {}); setT('#dlbox', 'فُتحت صفحة مايكروسوفت الرسمية: ' + r.url); }
+    try { const r = await api('/api/install/openpage?ver=10', {}); setT('#dlbox', 'فُتحت صفحة مايكروسوفت الرسمية: ' + r.url); }
     catch (e) { banner(errText(e)); }
   });
 

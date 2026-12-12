@@ -205,6 +205,7 @@
 <section id="update" hidden>
   <h2>تحديث البرنامج</h2>
   <div class="note">النسخة اللي عندك: <b id="updcur">—</b>. التحديث بيتنزّل ويتحقق من توقيعه وبصمته قبل أي شيء، ومفيش تثبيت غير بضغطتك إنت. ولو النسخة الجديدة ماشتغلتش، البرنامج بيرجع للقديمة لوحده.</div>
+  <div id="elevupd" class="note" hidden>شغال كمسؤول — التحديث محتاج نسخة عادية. <button id="belevupd" class="btn sm">اقفل وحدّث</button></div>
   <div class="row"><button id="bupdchk" class="btn">ابحث عن تحديث</button><button id="bupdgo" class="btn" disabled>ثبّت النسخة الجديدة</button></div>
   <div id="updhint" class="note">اضغط «ابحث عن تحديث» الأول. الزرار التاني بيفضل مقفول لحد ما يظهر تحديث فعلي.</div>
   <div class="row"><button id="belev" class="btn">شغّلني كمسؤول</button><button id="bstartup" class="btn ghost">سجّلني مع بدء ويندوز</button><button id="bcloseupd" class="btn">اقفل وحدّث</button></div>
@@ -308,6 +309,10 @@
   <h2>قناة أوامر أنيس</h2>
   <div id="chanstate" class="note">مقفولة. لا يحدث أي اتصال خارجي.</div>
   <div class="row"><button id="bchantoggle" class="btn">افتح قناة أنيس</button><button id="bchanregen" class="btn ghost">إعادة توليد رمز القناة</button></div>
+  <h2>صلاحية تنفيذ مؤقتة</h2>
+  <div id="grantstate" class="note">مقفولة. كل أمر بيقف على ضغطتك.</div>
+  <div class="row"><button id="bgrant4" class="btn">افتح صلاحية ٤ ساعات</button><button id="bgrant8" class="btn ghost">٨ ساعات</button><button id="bgrantoff" class="btn ghost" hidden>اقفلها الآن</button></div>
+  <div class="note">وهي مفتوحة: التنظيف اللي بنوده بترجع، وبنود التسريع اللي ليها تراجع، بيتنفّذوا لوحدهم من غير ما تسألك كل مرة — وكل تنفيذ بيتسجل بوقته. اللي مالهوش رجوع (السلة، Windows.old، MSOCache)، وتحديث البرنامج، وإعادة التشغيل، بيفضلوا يقفوا على ضغطتك دايمًا. أول ما الوقت يخلص بترجع مقفولة لوحدها، ولو البرنامج اتقفل وفتح بعد الانتهاء بتتقفل قبل ما تسمع أي أمر.</div>
   <div id="chantopicrow" class="note" hidden>رمز القناة: <b id="chantopic" dir="ltr"></b> <button id="bchantopiccopy" class="btn ghost sm">انسخ رمز القناة</button></div>
   <div id="chandevrow" class="note" hidden>معرّف الجهاز: <b id="chandev" dir="ltr"></b> <button id="bchandevcopy" class="btn ghost sm">انسخ معرّف الجهاز</button></div>
   <div class="note">القناة مقفولة افتراضيًا، والفتح بضغطك إنت وممكن تقفلها في أي وقت. لما تفتحها، البرنامج بيقرا ملف المانيفست الموقّع مرة واحدة عشان يجيب منه المفتاح العام بتاع أنيس، وبعدها بيسمع على موضوع خاص بالجهاز رمزه فوق. مفيش أي سر توقيع على جهازك، ومفيش موضوع ثابت ولا مفتاح ثابت جوه البرنامج.</div>
