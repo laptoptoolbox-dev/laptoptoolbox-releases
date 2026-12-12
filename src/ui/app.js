@@ -755,6 +755,7 @@ function chatAsk(text) {
 document.querySelectorAll('[data-chat]').forEach((b) => b.addEventListener('click', () => {
   if (b.dataset.chat === 'ops') chatOpsLog();
   if (b.dataset.chat === 'chan') chatChannelCard();
+  if (b.dataset.chat === 'selftest') chatSelfTest();
 }));
 
 document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', async () => {
@@ -784,6 +785,16 @@ document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click
   btn.addEventListener('click', send);
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
 })();
+
+// 1.4.21: فحص ذاتي — سطر واحد في الشات، وتفاصيل الفشل بس.
+async function chatSelfTest() {
+  let r = null;
+  try { r = await fetch('/api/selftest').then((x) => x.json()); } catch (e) { r = null; }
+  if (!r) { chatBubble('مش قادر أجري الفحص الذاتي دلوقتي.', 'bot', 'err'); return; }
+  const bad = (r.items || []).filter((x) => !x.ok);
+  chatBubble(r.line || ('فحص ذاتي: ' + r.passed + '/' + r.total), 'bot', bad.length ? 'err' : '');
+  bad.forEach((x) => chatBubble('• ' + x.name + ': ' + (x.why || 'فشل'), 'bot', 'err'));
+}
 
 // 1.4.16: السجل بقي رسايل شات — آخر ١٠ عمليات، كل واحدة في فقاعة قصيرة.
 async function chatOpsLog() {

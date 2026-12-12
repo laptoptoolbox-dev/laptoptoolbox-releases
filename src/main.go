@@ -29,7 +29,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.20"
+const version = "1.4.21"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1434,6 +1434,8 @@ type config struct {
 	BackupDst string `json:"backupDst,omitempty"`
 	// 1.4.19: القناة بقت مفتوحة افتراضيًا (opt-out). اللي بيقفلها بنفسه بنحترمه.
 	// ChannelOff هو اللي بيتحفظ؛ ChannelOn فضل للقراءة بس عشان الإعدادات القديمة.
+	// 1.4.21: آخر نسخة اتعمل عليها فحص ذاتي تلقائي — عشان يتعمل مرة بعد كل تحديث.
+	LastSelftestVer string `json:"lastSelftestVer,omitempty"`
 	ChannelOff bool  `json:"channelOff,omitempty"`
 	ChannelOn  *bool `json:"channelOn,omitempty"`
 	// ExecGrantOn/ExecGrantUntil (1.4.7): صلاحية تنفيذ مؤقتة. مقفولة افتراضيًا،
@@ -1961,7 +1963,9 @@ func main() {
 	// صلاحية تنفيذ فات وقتها بتتقفل قبل ما القناة تسمع.
 	grantResetIfExpired(time.Now())
 	mux := newMux(port)
+	registerSelfTest(mux)
 	channelBootLog()
+	selftestOnBoot()
 	go startChannel()
 	startChannelWatchdog()
 	startAutoReport()
