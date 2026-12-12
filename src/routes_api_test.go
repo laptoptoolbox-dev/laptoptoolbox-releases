@@ -54,6 +54,7 @@ var apiRoutes = []string{
 	"/api/secupd",
 	"/api/selfdiag",
 	"/api/space",
+	"/api/space/top",
 	"/api/system",
 	"/api/update/apply",
 	"/api/update/check",

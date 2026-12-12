@@ -371,12 +371,22 @@ async function aiModels() {
     const sel = $('#aimodel');
     if (sel) {
       sel.textContent = '';
-      (r.models || []).forEach((m) => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.id; sel.appendChild(o); });
+      (r.models || []).forEach((m) => {
+        const o = document.createElement('option');
+        o.value = m.id;
+        let tag = '';
+        if (m.params_b) tag = ' — ' + m.params_b + 'B ' + (m.fits ? '(بيسع في رامك)' : '(أكبر من المتاح)');
+        else tag = ' — الحجم مش معروف';
+        o.textContent = m.id + tag;
+        sel.appendChild(o);
+      });
     }
     const row = $('#airow'), box = $('#aichatbox');
     if (row) row.hidden = !(r.models || []).length;
     if (box) box.hidden = !(r.models || []).length;
-    aiSay('#aistate', (r.models || []).length ? ('السيرفر بيدي ' + r.models.length + ' موديل. اختار واحد واكتب سؤالك.') : 'مفيش موديل محمّل على السيرفر.');
+    const fitNote = r.fit_note ? (' ' + r.fit_note) : '';
+    const estNote = r.est_note ? (' ' + r.est_note) : '';
+    aiSay('#aistate', (r.models || []).length ? ('السيرفر بيدي ' + r.models.length + ' موديل، وميزانية جهازك ' + (Math.round((r.budget_gb || 0) * 10) / 10) + ' جيجا. اختار واحد واكتب سؤالك.' + fitNote + estNote) : 'مفيش موديل محمّل على السيرفر.');
   } catch (e) { aiSay('#aistate', 'مقدرتش أجيب الموديلات. جرّب تاني.'); }
 }
 async function aiSend() {
@@ -1003,6 +1013,30 @@ $('#bsecupd').addEventListener('click', async () => {
   } catch (e) { txt('#secadm', 'حدثت مشكلة: ' + errText(e)); }
 });
 
+// 1.4.0: أكبر المجلدات على القرص (قراءة فقط، أحجام وأسماء مجلدات).
+const bspTop = $('#bspTop');
+if (bspTop) bspTop.addEventListener('click', async () => {
+  const box = $('#sptop');
+  if (box) { box.hidden = false; box.textContent = 'بيمشي على مجلدات القرص… ممكن ياخد دقيقة.'; }
+  try {
+    const r = await fetch('/api/space/top').then((x) => x.json());
+    if (!r || !r.items) { if (box) box.textContent = 'مقدرتش أقرا مجلدات القرص.'; return; }
+    if (box) {
+      box.textContent = '';
+      const head = el('div', '');
+      head.appendChild(el('b', '', 'أكبر المجلدات على قرص النظام'));
+      head.appendChild(el('div', 'note', 'الفاضي ' + gshort(r.free) + ' من ' + gshort(r.total) + ' — قراءة فقط، مفيش أي حذف من هنا.'));
+      box.appendChild(head);
+      r.items.forEach((it) => {
+        const row = el('div', 'row');
+        row.style.margin = '2px 0';
+        row.appendChild(el('b', '', it.name));
+        row.appendChild(el('span', 'note', gshort(it.bytes) + (it.partial ? ' (قياس جزئي)' : '')));
+        box.appendChild(row);
+      });
+    }
+  } catch (e) { if (box) box.textContent = 'مقرتش أقرا المجلدات. جرّب تاني.'; }
+});
 $('#bsp').addEventListener('click', async () => {
   txt('#spbox', 'جارٍ قياس الأحجام… قد يستغرق دقيقة.');
   try {

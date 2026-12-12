@@ -88,6 +88,7 @@ var auditRoutes = []string{
 	"/api/selfdiag",
 	"/api/shell",
 	"/api/space",
+	"/api/space/top",
 	"/api/speed/apply",
 	"/api/speed/list",
 	"/api/speed/measure",

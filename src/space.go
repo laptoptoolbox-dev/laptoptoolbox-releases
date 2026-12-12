@@ -63,6 +63,13 @@ func dirSize(root string, limit time.Duration) (int64, bool, bool) {
 }
 
 func registerSpace(mux *http.ServeMux) {
+	// 1.4.0: أكبر المجلدات على القرص — نفس القراءة اللي على القناة، بس في اللوحة.
+	// السؤال «فين راحت المساحة» ما كانش ليه جواب في اللوحة لأنها بتقيس عشر
+	// مجلدات معروفة بس؛ ده بيمشي على مستوى القرص الأول وملفات النظام الكبيرة.
+	mux.HandleFunc("/api/space/top", guard(func(w http.ResponseWriter, r *http.Request) {
+		logEv("space-top", nil)
+		js(w, topFoldersPayload())
+	}))
 	mux.HandleFunc("/api/space", guard(func(w http.ResponseWriter, r *http.Request) {
 		logEv("space-check", nil)
 		home, _ := os.UserHomeDir()

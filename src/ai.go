@@ -150,6 +150,91 @@ func aiRecommend(total, free int64, diskFree int64, ok bool) (string, string) {
 // aiHTTP: عميل واحد، من غير مهلة إجمالية (الدردشة ستريمنج)، بمهلة في السياق.
 var aiHTTP = &http.Client{Timeout: 0}
 
+// aiBudgetGB (1.4.0): الميزانية الحقيقية للموديل على الجهاز ده، بنفس قاعدة
+// الترشيح: ٦٠٪ من الرام الكلية، ٩٠٪ من الفاضية، ونص المساحة الفاضية.
+func aiBudgetGB(total, free int64, diskFree int64, ok bool) float64 {
+	if !ok || total <= 0 {
+		return 0
+	}
+	b := float64(total) / (1024 * 1024 * 1024) * 0.60
+	if f := float64(free) / (1024 * 1024 * 1024) * 0.90; f < b {
+		b = f
+	}
+	if diskFree > 0 {
+		if d := float64(diskFree) / (1024 * 1024 * 1024) * 0.50; d < b {
+			b = d
+		}
+	}
+	return b
+}
+
+// aiModelSizeB: حجم الموديل بالمليار من اسمه. الحقيقة إن السيرفر مش بيقول
+// الحجم في /v1/models، فالرقم ده استنتاج من الاسم (زي 3b أو 7b أو 1.5b).
+// عشان كده أي واجهة بتعرضه لازم تقول إنه تقدير من الاسم، مش رقم من السيرفر.
+func aiModelSizeB(id string) (float64, bool) {
+	low := strings.ToLower(id)
+	best := 0.0
+	found := false
+	for i := 0; i < len(low); i++ {
+		if low[i] < '0' || low[i] > '9' {
+			continue
+		}
+		j := i
+		dot := false
+		for j < len(low) && ((low[j] >= '0' && low[j] <= '9') || (low[j] == '.' && !dot)) {
+			if low[j] == '.' {
+				dot = true
+			}
+			j++
+		}
+		if j < len(low) && low[j] == 'b' && (j+1 == len(low) || low[j+1] < 'a' || low[j+1] > 'z') {
+			var v float64
+			fmt.Sscanf(low[i:j], "%f", &v)
+			if v >= 0.5 && v <= 1000 && v > best {
+				best, found = v, true
+			}
+		}
+		i = j
+	}
+	return best, found
+}
+
+// aiModelNeedGB: قد إيه الموديل بياخد من الرام تقريبًا (Q4 + سياق صغير).
+func aiModelNeedGB(paramsB float64) float64 { return paramsB*0.75 + 0.8 }
+
+// aiAnnotateModels: بيدي كل موديل حكم واضح: بيسع ولا لأ، وعلى أي أساس.
+func aiAnnotateModels(models []map[string]any, budgetGB float64) ([]map[string]any, string) {
+	fits := 0
+	smallest := ""
+	smallestB := 0.0
+	for _, m := range models {
+		id, _ := m["id"].(string)
+		if b, ok := aiModelSizeB(id); ok {
+			m["params_b"] = b
+			m["est"] = true
+			m["fits"] = aiModelNeedGB(b) <= budgetGB
+			if m["fits"] == true {
+				fits++
+			}
+			if smallest == "" || b < smallestB {
+				smallest, smallestB = id, b
+			}
+		} else {
+			m["est"] = false
+			m["fits"] = false
+			m["note"] = "الحجم مش معروف من الاسم"
+		}
+	}
+	note := ""
+	if len(models) > 0 && fits == 0 {
+		note = "مفيش موديل محمّل بيسع في رامك الحالية. أصغر واحد عندك هو «" + smallest + "» وممكن يشتغل بس هيكون بطيء."
+		if smallest == "" {
+			note = "مفيش موديل محمّل بيسع في رامك الحالية، وأحجامهم مش معروفة من الأسماء."
+		}
+	}
+	return models, note
+}
+
 // aiModels: الموديلات اللي السيرفر بيقدمها (المتوافق مع OpenAI: /v1/models).
 func aiModels(key string) ([]map[string]any, error) {
 	base, _, err := aiBase(key)
@@ -289,7 +374,12 @@ func registerAI(mux *http.ServeMux) {
 				jerr(w, http.StatusBadGateway, err.Error())
 				return
 			}
-			js(w, map[string]any{"ok": true, "models": list})
+			total, free, memOK := memTotalFree()
+			dfree, _, _ := freeBytes(systemDriveRoot())
+			budget := aiBudgetGB(total, free, dfree, memOK)
+			list, note := aiAnnotateModels(list, budget)
+			js(w, map[string]any{"ok": true, "models": list, "budget_gb": budget, "fit_note": note,
+				"est_note": "الأحجام تقدير من اسم الموديل، لأن السيرفر مش بيقول الحجم في قايمة الموديلات."})
 		case "chat":
 			aiChat(w, r, in)
 		default:
