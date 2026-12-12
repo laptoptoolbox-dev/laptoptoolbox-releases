@@ -40,7 +40,8 @@ const (
 	chanInPrefix  = "ltb-c-"
 	chanOutPrefix = "ltb-r-"
 	chanSuffixLen = 8
-	cmdMaxAge     = 10 * time.Minute
+	// 1.4.19: 10 دقايق كانت قصيرة — المستخدم بيبص على الشاشة ويرجع يلاقي الأمر مات.
+	cmdMaxAge     = 45 * time.Minute
 	cmdClockSkew  = 2 * time.Minute
 	channelPoll   = 15 * time.Second
 	channelHTTP   = 15 * time.Second
@@ -571,17 +572,26 @@ var (
 var cfgMu sync.Mutex
 
 // channelEnabled: القناة مقفولة افتراضيًا، والفتح بقرار المستخدم من الواجهة بس.
+// 1.4.19: القناة مفتوحة إلا لو المستخدم قفلها بنفسه.
 func channelEnabled() bool {
 	cfgMu.Lock()
 	defer cfgMu.Unlock()
-	return appCfg.ChannelOn
+	return !appCfg.ChannelOff
 }
 
 func setChannelOn(on bool) {
 	cfgMu.Lock()
-	appCfg.ChannelOn = on
+	appCfg.ChannelOff = !on
+	appCfg.ChannelOn = nil
 	cfgMu.Unlock()
 	saveConfig()
+}
+
+// channelBootLog: سطر واحد عند كل إقلاع يقول حالة القناة — بدل التخمين.
+func channelBootLog() {
+	on := channelEnabled()
+	hasID := chanTopic() != ""
+	logEv("channel-boot", map[string]any{"on": on, "topic": hasID, "ver": version})
 }
 
 func seenPath() string   { return filepath.Join(dataDirPath(), "channel-seen.json") }
@@ -1916,6 +1926,11 @@ func registerChannel(mux *http.ServeMux) {
 			// يبقى مفيش سبب يخلّي البرنامج عايش — بيقفل زي أي إغلاق عادي.
 			go func() {
 				if !wasOn {
+					return
+				}
+				// 1.4.19: لو مفيش تاب اتفتح أصلًا في الجلسة دي، مفيش سبب يخلّي
+				// البرنامج يقفل نفسه — كان بيقفل في الاختبارات وأول تشغيل.
+				if lastPing.Load() == 0 {
 					return
 				}
 				if time.Since(time.Unix(0, lastPing.Load())) < panelIdleLimit {

@@ -69,6 +69,17 @@ function canonical(c) {
   );
 }
 
+// مقارنة نسخة بسيطة: 1.4.19 > 1.4.18
+function verAtLeast(v, min) {
+  const a = String(v).split('.').map(Number);
+  const b = String(min).split('.').map(Number);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i] || 0, y = b[i] || 0;
+    if (x !== y) return x > y;
+  }
+  return true;
+}
+
 const now = new Date();
 const c = {
   id: crypto.randomBytes(16).toString('hex'),
@@ -82,7 +93,10 @@ const c = {
   issued: now.toISOString().replace(/\.\d{3}Z$/, 'Z'),
   // 1.4.18: لازم نص دايماً. كومنت اتحط قبل .toISOString فبلع التحويل،
   // فبقى Date في الذاكرة ونص في JSON، والتوقيع بقى مايتحققش.
-  expires: new Date(now.getTime() + 30 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z'),
+  // 1.4.19: الجهاز بيرفض أي أمر عمره أطول من cmdMaxAge (كان 10 دقايق).
+  // بنبعت 9 دقايق على أي نسخة قديمة، و30 لما الجهاز يبقى 1.4.19 أو أحدث.
+  expires: new Date(now.getTime() + (verAtLeast(VERSION, '1.4.19') ? 30 : 9) * 60 * 1000)
+    .toISOString().replace(/\.\d{3}Z$/, 'Z'),
 };
 c.sig = crypto.sign(null, Buffer.from(canonical(c)), priv).toString('base64');
 // 1.4.18: تفريغ الظرف للتحقق المستقل (نفس الحقول اللي بتتبعت بالحرف).

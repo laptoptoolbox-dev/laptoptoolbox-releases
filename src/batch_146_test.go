@@ -28,9 +28,9 @@ func pendingCleanCmd(t *testing.T, itemIDs ...string) (*command, map[string]stri
 }
 
 func TestPendingBatchListsItemsWithIDs(t *testing.T) {
-	oldOn := appCfg.ChannelOn
-	appCfg.ChannelOn = true
-	t.Cleanup(func() { appCfg.ChannelOn = oldOn })
+	oldOff := appCfg.ChannelOff
+	appCfg.ChannelOff = false
+	t.Cleanup(func() { appCfg.ChannelOff = oldOff })
 	c, _ := pendingCleanCmd(t, "usertemp", "wintemp")
 
 	list := chanPendingList()

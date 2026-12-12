@@ -29,7 +29,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.18"
+const version = "1.4.19"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1432,8 +1432,10 @@ type config struct {
 	// BackupDst: المكان اللي المستخدم اختاره بنفسه للنسخة الاحتياطية.
 	// فاضي = مفيش نسخة بتتعمل. مفيش مكان بيتحدد تلقائيًا، ومفيش قيمة افتراضية.
 	BackupDst string `json:"backupDst,omitempty"`
-	// ChannelOn: قناة أوامر أنيس. مقفولة افتراضيًا، والفتح بقرار المستخدم من الواجهة.
-	ChannelOn bool `json:"channelOn,omitempty"`
+	// 1.4.19: القناة بقت مفتوحة افتراضيًا (opt-out). اللي بيقفلها بنفسه بنحترمه.
+	// ChannelOff هو اللي بيتحفظ؛ ChannelOn فضل للقراءة بس عشان الإعدادات القديمة.
+	ChannelOff bool  `json:"channelOff,omitempty"`
+	ChannelOn  *bool `json:"channelOn,omitempty"`
 	// ExecGrantOn/ExecGrantUntil (1.4.7): صلاحية تنفيذ مؤقتة. مقفولة افتراضيًا،
 	// ووقت الانتهاء مطلق ومحفوظ على القرص، والتحقق منه لحظة التنفيذ.
 	ExecGrantOn    bool   `json:"execGrantOn,omitempty"`
@@ -1733,6 +1735,11 @@ func loadConfig() {
 	if appCfg.RemoteMode != modeTailnet {
 		appCfg.RemoteMode = modeLAN
 	}
+	// 1.4.19: لو الإعدادات القديمة فيها channelOn:false صريح، يبقى المستخدم قفلها
+	// بنفسه ونحترمه. غير كده (مفيش مفتاح، أو true) القناة تفتح لوحدها.
+	if appCfg.ChannelOn != nil && !*appCfg.ChannelOn && !appCfg.ChannelOff {
+		appCfg.ChannelOff = true
+	}
 	rMode = appCfg.RemoteMode
 	prefPort = appCfg.Port
 	if _, err := os.Stat(cfgPath()); err != nil {
@@ -1954,6 +1961,7 @@ func main() {
 	// صلاحية تنفيذ فات وقتها بتتقفل قبل ما القناة تسمع.
 	grantResetIfExpired(time.Now())
 	mux := newMux(port)
+	channelBootLog()
 	go startChannel()
 	startChannelWatchdog()
 	startAutoReport()

@@ -826,6 +826,18 @@ async function netLine() {
 }
 setTimeout(netLine, 1200);
 
+// 1.4.19: سطر واحد في الشات عند كل إقلاع يقول حالة القناة — بدل ما المستخدم
+// يدوّر على تاب مخفي. وزرار «القناة» في صف الأزرار بيفتحها من غير أي تاب.
+(async function channelBootLine() {
+  try {
+    const c = await fetch('/api/channel').then((r) => r.json());
+    if (!c) return;
+    chatBubble(c.on
+      ? 'القناة: مفتوحة — أوامر أنيس توصل، والموافقات هتظهر كروت هنا.'
+      : 'القناة: مقفولة — اضغط «القناة» في الأزرار تحت عشان تفتحها.', 'bot');
+  } catch (e) { /* الشبكة المحلية مش بترد: مفيش سطر، ومفيش ادعاء */ }
+})();
+
 // ---- المحرك المحلي (1.3.58): موديل مفتوح على جهاز المستخدم ----
 // البرنامج بيكلم السيرفر بنفسه (127.0.0.1)، فمفيش CORS ولا حجب من المتصفح.
 let aiUp = '';
@@ -2485,15 +2497,41 @@ setInterval(pollUpdateNotice, 600000);
   } catch (e) {}
 })();
 
+// 1.4.19: مفيش window.confirm في أي مسار. المتصفح لما يحجب الدايالوج،
+// الزرار كان بيبقى ميّت من غير أي رسالة. التأكيد بقى صف أزرار في الصفحة.
+function updConfirmRow(p) {
+  const box = $('#updinfo');
+  if (!box) return;
+  box.textContent = 'تثبيت النسخة ' + p.version + '؟ هيتنزّل من ' + (p.host || '؟') +
+    '، والبصمة ' + String(p.sha256 || '').slice(0, 24) + '… البرنامج هيقفل لحظة ويفتح على الجديدة، ولو مافتحتش بيرجع للقديمة.';
+  const row = document.createElement('div');
+  row.className = 'row';
+  const yes = document.createElement('button');
+  yes.className = 'btn';
+  yes.textContent = 'نزّل وثبّت';
+  const no = document.createElement('button');
+  no.className = 'btn ghost';
+  no.textContent = 'إلغاء';
+  const done = () => { if (row.parentNode) row.parentNode.removeChild(row); };
+  yes.addEventListener('click', async () => {
+    yes.disabled = true;
+    no.disabled = true;
+    done();
+    txt('#updinfo', 'جارٍ التنزيل والتحقق…');
+    try {
+      const r = await post('/api/update/apply');
+      txt('#updinfo', r.ok ? r.why : ('لم يعمل: ' + (r.why || 'السبب غير معروف')));
+    } catch (e) { txt('#updinfo', 'لم يبدأ التثبيت: ' + errText(e)); }
+  });
+  no.addEventListener('click', () => { done(); txt('#updinfo', 'اتلغى التثبيت. النسخة الحالية زي ما هي.'); });
+  row.appendChild(yes);
+  row.appendChild(no);
+  box.appendChild(row);
+}
+
 $('#bupdgo').addEventListener('click', async () => {
-  if (!updPending) return;
-  const ok = window.confirm('تثبيت النسخة ' + updPending.version + '؟\nسيُنزَّل من: ' + (updPending.host || '؟') + '\nالبصمة: ' + updPending.sha256.slice(0, 24) + '…\nسيُغلق البرنامج لحظة ويفتح على النسخة الجديدة، وإن لم تفتح عاد إلى القديمة.');
-  if (!ok) return;
-  txt('#updinfo', 'جارٍ التنزيل والتحقق…');
-  try {
-    const r = await post('/api/update/apply');
-    txt('#updinfo', r.ok ? r.why : ('لم يعمل: ' + (r.why || 'السبب غير معروف')));
-  } catch (e) { txt('#updinfo', 'لم يبدأ التثبيت.'); }
+  if (!updPending) { txt('#updinfo', 'اضغط «ابحث عن تحديث» الأول.'); return; }
+  updConfirmRow(updPending);
 });
 loadDiagLast();
 
@@ -2631,8 +2669,13 @@ async function checkConfigHealth() {
     b.textContent = r.why + ' — ' + (r.note || '');
     const btn = el('button', 'btn sm', 'أعد بناء الإعدادات بالافتراضي');
     btn.addEventListener('click', async () => {
-      const yes = window.confirm('هتتعمل نسخة من الملف التالف في config.json.bad، وبعدها الإعدادات ترجع للافتراضي.\nموافق؟');
-      if (!yes) return;
+      // 1.4.19: تأكيد في الصفحة. دايالوج المتصفح لو اتحجب بيخلّي الزرار ميّت.
+      if (b.dataset.confirm !== '1') {
+        b.dataset.confirm = '1';
+        btn.textContent = 'متأكد؟ هيتعمل نسخة .bad والإعدادات ترجع للافتراضي';
+        return;
+      }
+      delete b.dataset.confirm;
       btn.disabled = true;
       try {
         const res = await post('/api/config/rebuild', { confirmed: true });
@@ -2853,13 +2896,19 @@ document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () 
 
 const bSess = $('#bsessclose');
 if (bSess) bSess.addEventListener('click', async () => {
-  if (busy && !window.confirm('فيه عملية شغالة. تقفل جلسة الصلاحية وتوقفها؟')) return;
+  // 1.4.19: دوسة أولى = تحذير على الزرار نفسه، دوسة تانية = تنفيذ.
+  if (busy && bSess.dataset.confirm !== '1') {
+    bSess.dataset.confirm = '1';
+    bSess.textContent = 'فيه عملية شغالة — دوس تاني عشان تقفلها';
+    return;
+  }
+  delete bSess.dataset.confirm;
   bSess.disabled = true;
   try {
     const r = await post('/api/helper/close');
-    if (r && r.ok === false) { alert('مقدرتش أقفل الجلسة: ' + (r.why || r.reason || 'سبب غير معروف')); }
+    if (r && r.ok === false) { chatBubble('مقدرتش أقفل الجلسة: ' + (r.why || r.reason || 'سبب غير معروف'), 'bot', 'err'); }
   } catch (e) {
-    alert('مقدرتش أقفل الجلسة: ' + errText(e));
+    chatBubble('مقدرتش أقفل الجلسة: ' + errText(e), 'bot', 'err');
   } finally { bSess.disabled = false; shellPoll(); }
 });
 

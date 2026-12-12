@@ -87,9 +87,9 @@ func resetChannelState(t *testing.T) {
 	stopChannel() // نقفل أي جوروتين قناة من اختبار سابق قبل ما نغيّر مجلد البيانات
 	withDataDir(t)
 	// 1.3.8: القناة مقفولة افتراضيًا، فالاختبارات بتفتحها بنفسها + رمز موضوع ومفتاح نتائج.
-	oldOn := appCfg.ChannelOn
-	appCfg.ChannelOn = true
-	t.Cleanup(func() { appCfg.ChannelOn = oldOn })
+	oldOff := appCfg.ChannelOff
+	appCfg.ChannelOff = false
+	t.Cleanup(func() { appCfg.ChannelOff = oldOff })
 	if rp, err := ecdh.X25519().GenerateKey(rand.Reader); err == nil {
 		_ = saveChanID(chanIdentity{Suffix: "testsuffix01", ResPub: base64.StdEncoding.EncodeToString(rp.PublicKey().Bytes())})
 	}
@@ -500,8 +500,8 @@ func TestLockCancelsPending(t *testing.T) {
 	skipIfChannelClosed(t)
 	resetChannelState(t)
 	rt := useChannelNet(t)
-	old := appCfg.ChannelOn
-	t.Cleanup(func() { appCfg.ChannelOn = old })
+	old := appCfg.ChannelOff
+	t.Cleanup(func() { appCfg.ChannelOff = old })
 
 	c := signedCmd(t, "config", "updateManifest", "https://example.test/c.json", "", 0)
 	queueApproval(c)
@@ -511,7 +511,7 @@ func TestLockCancelsPending(t *testing.T) {
 	if len(chanPendingList()) != 0 {
 		t.Fatal("لسه فيه أوامر معلّقة بعد القفل")
 	}
-	appCfg.ChannelOn = false
+	appCfg.ChannelOff = true
 	b, _ := json.Marshal(signedCmd(t, "ping", "", "", "", 0))
 	handleChannelMessage("ev9", base64.StdEncoding.EncodeToString(b), time.Now())
 	if rt.count() != 0 {
