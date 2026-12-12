@@ -495,3 +495,10 @@ body.chatmode .hdrow { padding: 6px 0 2px; }
   background:rgba(0,0,0,.25);border-radius:10px;padding:10px}
 #panels input[type=text],#panels select{font:inherit;font-size:14px;padding:9px 12px;
   border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ink)}
+/* 1.4.19: زرار أساسي واحد بس في كل صف — أي زرار بعد الأول يبقى ثانوي،
+   عشان الصفوف مايبقاش فيها زرارين ذهبيين جانب بعض. */
+#panels .row .btn ~ .btn,
+#panels .chatacts .btn ~ .btn{
+  background:transparent;color:var(--ink);border-color:var(--line);
+}
+#panels .row .btn ~ .btn:hover{border-color:var(--gold-dim)}
