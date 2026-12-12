@@ -61,7 +61,13 @@ func parseMSSkus(body []byte) ([]msSku, string) {
 			ProductDisplayName          string
 		} `json:"Skus"`
 	}
-	if err := json.Unmarshal(body, &doc); err != nil {
+	// 1.4.13: مايكروسوفت بترجّع الرد متلفّف في علامات تنصيص ومهروب ("{\"Skus\"…}").
+	// من غير فك التغليف الـUnmarshal بيفشل والرد كله بيتقري كنص.
+	trimmed := strings.TrimSpace(string(body))
+	trimmed = strings.TrimPrefix(trimmed, `"`)
+	trimmed = strings.TrimSuffix(trimmed, `"`)
+	trimmed = strings.ReplaceAll(trimmed, `\"`, `"`)
+	if err := json.Unmarshal([]byte(trimmed), &doc); err != nil {
 		return nil, "رد مايكروسوفت مش بالشكل المتوقع"
 	}
 	if len(doc.Skus) == 0 {
