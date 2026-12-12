@@ -46,9 +46,18 @@
 <section id="health">
   <div class="note rolabel">مقترح — مش بيتنفّذ: القسم ده بيقيس ويعرض، ومابيغيّرش أي حاجة على الجهاز.</div>
   <div class="cards" id="homenums"><div class="c"><span>الذاكرة</span><b id="hnram">…</b><span id="hnramsub">بيقرا…</span></div><div class="c"><span>قرص النظام</span><b id="hndisk">…</b><span id="hndisksub">بيقرا…</span></div><div class="c"><span>بدء التشغيل</span><b id="hnstart">…</b><span id="hnstartsub">بيقرا…</span></div></div>
-  <div class="row"><button id="bhomecheck" class="btn">شخّص</button></div>
+  <div class="chat" id="chat">
+    <div class="chatlog" id="chatlog"><div class="bub bot">أقدر أعمل إيه؟ اختار من تحت — وأنا أنفّذ وأقولك النتيجة هنا، من غير ما تتنقّل بين التابات.</div></div>
+    <div class="chatopts" id="chatopts">
+      <button class="opt" id="bhomecheck" data-act="scan">افحص الجهاز</button>
+      <button class="opt" data-act="speed">سرّع الجهاز</button>
+      <button class="opt" data-act="space">وفّر مساحة</button>
+      <button class="opt" data-act="update">حدّث البرنامج</button>
+    </div>
+  </div>
   <div class="card" id="homesum" hidden></div>
-  <div class="card" id="firstcheck">
+  <details class="adv"><summary>أدوات متقدمة (الفحص التفصيلي، العمليات، سجل Defender)</summary>
+<div class="card" id="firstcheck">
     <b>ابدأ من هنا: افحص نظامي</b>
     <div class="note">يعرض البرنامج ما يراه عن جهازك (نظام التشغيل وبناؤه)، وهل الفحوصات تعمل أم لا، في ثانية واحدة. وإذا لم يعمل فحص منها يذكر السبب نصًّا.</div>
     <div class="row"><button id="bsys2" class="btn">افحص نظامي</button></div>
@@ -68,6 +77,7 @@
     <div id="threatsbox" class="note">لسه ما قريتش السجل.</div>
     <div id="threatslist"></div>
   </div>
+</details>
 </section>
 <section id="accel" hidden>
   <div class="note">التاب ده قسمين: «إصلاح» بيغيّر حاجة فعلية على الجهاز بموافقتك وبتراجع، و«تشخيص» بيقيس ويعرض أرقام وتوصيات من غير ما يغيّر أي حاجة.</div>

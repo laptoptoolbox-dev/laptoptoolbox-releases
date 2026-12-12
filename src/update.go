@@ -659,7 +659,7 @@ func stageVerdict(pl updatePlan, now time.Time, current string) (*Manifest, erro
 	if !insideDir(pl.NewExe, updateDir()) {
 		return nil, fmt.Errorf("مسار النسخة الجديدة خارج مجلد التحديث: %s", pl.NewExe)
 	}
-	if err := checkCurExe(pl.CurExe); err != nil {
+	if err := checkPlanExe(pl.CurExe); err != nil {
 		return nil, err
 	}
 	got, err := fileSHA256(pl.NewExe)
@@ -716,7 +716,7 @@ func runUpdateStage(now time.Time, current string) error {
 
 	// Q3: ممنوع نشغّل مسار مش متحقق منه — نفس فحص مسار البرنامج الحالي.
 	spawnIfOK := func(p string) string {
-		if p != "" && checkCurExe(p) == nil {
+		if p != "" && checkPlanExe(p) == nil {
 			return p
 		}
 		return ""

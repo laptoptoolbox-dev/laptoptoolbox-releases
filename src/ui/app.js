@@ -107,14 +107,97 @@ function homeResult(s, a) {
   box.appendChild(el('b', '', 'خلص الفحص'));
   box.appendChild(el('p', '', s));
 }
-const bhome = $('#bhomecheck');
-if (bhome) bhome.addEventListener('click', () => {
-  const box = $('#homesum');
-  if (box) { box.hidden = false; box.textContent = 'بشخّص الجهاز… النتيجة هتظهر هنا، والفحص بيكمّل لوحده.'; }
-  scan();
+// ===== 1.4.12: الشاشة الأولى بقت محادثة =====
+// الأرقام فوق، والبرنامج بيسأل «أقدر أعمل إيه؟»، والمستخدم بيختار أوبشن،
+// والنتيجة وكارت القرار بيظهروا في نفس الشاشة — مفيش تنقّل تابات.
+function chatBubble(text, who) {
+  const log = $('#chatlog');
+  if (!log) return null;
+  const b = el('div', 'bub ' + (who || 'bot'));
+  String(text).split('\n').forEach((line, i) => {
+    if (i) b.appendChild(document.createElement('br'));
+    b.appendChild(document.createTextNode(line));
+  });
+  log.appendChild(b);
+  log.scrollTop = log.scrollHeight;
+  return b;
+}
+function chatCard(title, text, actions) {
+  const log = $('#chatlog');
+  if (!log) return null;
+  const c = el('div', 'bub bot decision');
+  c.appendChild(el('b', '', title));
+  if (text) c.appendChild(el('p', '', text));
+  if (actions && actions.length) {
+    const row = el('div', 'chatacts');
+    actions.forEach((a) => {
+      const btn = el('button', a.ghost ? 'btn ghost sm' : 'btn sm', a.label);
+      btn.addEventListener('click', () => a.run());
+      row.appendChild(btn);
+    });
+    c.appendChild(row);
+  }
+  log.appendChild(c);
+  log.scrollTop = log.scrollHeight;
+  return c;
+}
+async function chatAct(act, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    if (act === 'scan') {
+      chatBubble('افحص الجهاز', 'me');
+      chatBubble('بفحص… النتيجة هتظهر هنا.');
+      await scan();
+      chatBubble(lastScanText || 'الفحص خلص.', 'bot');
+      return;
+    }
+    if (act === 'speed') {
+      chatBubble('سرّع الجهاز', 'me');
+      const r = await fetch('/api/speed/list').then((x) => x.json());
+      const rows = (r && (r.items || r.rows)) || [];
+      const on = rows.filter((x) => x && (x.on === true || x.state === 'on')).length;
+      let t = 'بنود بدء التشغيل اللي أقدر أتحكم فيها: ' + rows.length + ' بند';
+      if (on) t += '، منها ' + on + ' شغال';
+      t += '. افتح تاب «تسريع الجهاز» للتحكم في بند بند.';
+      chatBubble(t, 'bot');
+      return;
+    }
+    if (act === 'space') {
+      chatBubble('وفّر مساحة', 'me');
+      const r = await fetch('/api/space/top').then((x) => x.json());
+      const rows = (r && (r.items || r.rows || r.folders)) || [];
+      if (!rows.length) {
+        chatBubble(r && r.why ? ('مش قادر أقيس: ' + r.why) : 'مش قادر أقرا أكبر المجلدات دلوقتي.', 'bot');
+        return;
+      }
+      const G = 1024 * 1024 * 1024;
+      const fmt = (b) => (b >= G ? (b / G).toFixed(2) + ' جيجا' : Math.round(b / 1048576) + ' ميجا');
+      const top = rows.slice(0, 5).map((x) => '• ' + (x.name || x.path || '—') + ' — ' + fmt(x.bytes || x.size || 0));
+      chatBubble('أكبر خمس حاجات واخدة مساحة:\n' + top.join('\n'), 'bot');
+      return;
+    }
+    if (act === 'update') {
+      chatBubble('حدّث البرنامج', 'me');
+      const r = await post('/api/update/check');
+      const v = (r && (r.version || (r.manifest && r.manifest.version))) || '';
+      chatBubble(r && r.ok === false ? ('مش قادر أتحقق: ' + (r.why || 'سبب غير معروف'))
+        : (v ? ('أحدث نسخة متاحة: ' + v + '. لو فيها جديد هتلاقي زرار التثبيت في تاب «التحديثات».') : 'مفيش نسخة جديدة معروفة دلوقتي.'), 'bot');
+      return;
+    }
+  } catch (e) {
+    chatBubble('حصلت مشكلة: ' + errText(e), 'bot');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+document.querySelectorAll('#chatopts .opt').forEach((b) => {
+  b.addEventListener('click', () => chatAct(b.dataset.act, b));
 });
+
+const bhome = $('#bhomecheck'); // 1.4.12: بقى أوبشن جوه الشات، وموزّع #chatopts هو اللي بيشغّله
 if ($('#homenums')) loadHomeFacts();
 
+let lastScanText = '';
 async function scan() {
   if (busy) return; busy = true; $('#summary').textContent = 'جارٍ فحص الجهاز…'; startScanPoll();
   try {
@@ -136,6 +219,7 @@ async function scan() {
     if (res.prev) { const still = a.items.filter((i) => res.prev.titles.indexOf(i.title) !== -1).length; s += ' مقارنة بآخر فحص: ' + noteWord(still) + ' لا تزال قائمة.'; }
     $('#summary').textContent = '';
     homeResult(s, a);
+    lastScanText = s;
     const cards = $('#cards'); cards.textContent = '';
     a.cards.forEach((c) => { const d = el('div', 'c'); d.appendChild(el('span', '', c.k)); d.appendChild(el('b', '', c.v)); if (c.sub) d.appendChild(el('span', '', c.sub)); cards.appendChild(d); });
     const items = $('#items'); items.textContent = '';

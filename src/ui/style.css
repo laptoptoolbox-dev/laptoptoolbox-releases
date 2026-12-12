@@ -407,3 +407,26 @@ pre, .out {
 .closecard b { font-size: 19px; }
 .closecard p { margin: 10px 0 0; line-height: 1.7; }
 .closecardrow { display: flex; gap: 10px; justify-content: flex-start; flex-wrap: wrap; margin-top: 16px; }
+
+/* 1.4.12: الشاشة الأولى محادثة — فقاعات + أوبشنز + كارت قرار في نفس المكان */
+.chat { margin: 14px 0 6px; }
+.chatlog { display: flex; flex-direction: column; gap: 10px; max-height: 46vh; overflow-y: auto; padding: 4px 2px; }
+.bub { max-width: 78%; padding: 10px 14px; border-radius: 16px; line-height: 1.7; font-size: 15px; }
+.bub.bot { align-self: flex-start; background: #14232f; border: 1px solid #26404f; color: #e8eef4; border-bottom-right-radius: 6px; }
+.bub.me { align-self: flex-end; background: #1d3a2c; border: 1px solid #2f5a44; color: #eaf5ee; border-bottom-left-radius: 6px; }
+.bub.decision { border-color: #3a5f78; background: #10202c; }
+.bub.decision b { display: block; font-size: 16px; margin-bottom: 6px; }
+.bub.decision p { margin: 0 0 10px; }
+.chatacts { display: flex; gap: 8px; flex-wrap: wrap; }
+.chatopts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.chatopts .opt {
+  font: 15px system-ui; padding: 9px 16px; border-radius: 999px; cursor: pointer;
+  background: #14232f; color: #e8eef4; border: 1px solid #2b4256;
+}
+.chatopts .opt:hover { background: #1b3040; }
+.chatopts .opt:disabled { opacity: .55; cursor: default; }
+
+/* 1.4.12: الأدوات المتقدمة مطوية تحت الشات */
+.adv { margin-top: 14px; border: 1px solid #22333f; border-radius: 14px; padding: 10px 14px; background: #0d1a22; }
+.adv > summary { cursor: pointer; font-size: 15px; color: #b8c8d6; }
+.adv[open] > summary { margin-bottom: 10px; }
