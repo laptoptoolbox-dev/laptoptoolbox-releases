@@ -51,7 +51,26 @@ func isoStartCmd(arg string, now time.Time) (map[string]any, error) {
 	if edition == "10" {
 		page, ed = "https://www.microsoft.com/en-us/software-download/windows10ISO", msWin10Edition
 	}
-	links, why := msFetchLinks(ed, page, lang)
+	// المعامل lang هنا هو اسم اللغة، والـSKU هو اللي بيتاخد لطلب الروابط.
+	skus, why := msFetchSkus(ed, page)
+	if why != "" {
+		return map[string]any{"ok": false, "why": why, "open_page": page}, nil
+	}
+	if len(skus) == 0 {
+		return map[string]any{"ok": false, "why": "مايكروسوفت مارجّعتش أي نسخة متاحة دلوقتي", "open_page": page}, nil
+	}
+	sku, ok := pickSkuForLanguage(skus, lang)
+	if !ok && strings.TrimSpace(lang) == "" {
+		// الافتراضي: عربي لو متاح، وإلا إنجليزي، وإلا أول نسخة.
+		sku, ok = pickSkuForLanguage(skus, "Arabic")
+		if !ok {
+			sku, ok = pickSkuForLanguage(skus, "English (United States)")
+		}
+	}
+	if !ok {
+		sku = skus[0]
+	}
+	links, why := msFetchLinks(ed, page, sku.ID)
 	if why != "" {
 		return map[string]any{"ok": false, "why": why, "open_page": page}, nil
 	}

@@ -454,7 +454,33 @@ func registerISO(mux *http.ServeMux) {
 		if in.Edition == "10" {
 			edition, page = msWin10Edition, "https://www.microsoft.com/en-us/software-download/windows10ISO"
 		}
-		links, why := msFetchLinks(edition, page, in.SKU)
+		// 1.4.13: لو الطلب جاي من غير SKU (زي زرار الشات) بنختار اللغة بنفسنا:
+		// عربي لو متاح، وإلا إنجليزي، وإلا أول نسخة. قبل كده كان بيرجع
+		// «اختار اللغة الأول» والتنزيل مبيبدأش.
+		sku := strings.TrimSpace(in.SKU)
+		if sku == "" {
+			skus, swhy := msFetchSkus(edition, page)
+			if swhy != "" {
+				js(w, map[string]any{"ok": false, "why": swhy, "open_page": page})
+				return
+			}
+			if len(skus) == 0 {
+				js(w, map[string]any{"ok": false, "why": "مايكروسوفت مارجّعتش أي نسخة متاحة دلوقتي", "open_page": page})
+				return
+			}
+			picked, ok := pickSkuForLanguage(skus, in.Lang)
+			if !ok {
+				picked, ok = pickSkuForLanguage(skus, "Arabic")
+			}
+			if !ok {
+				picked, ok = pickSkuForLanguage(skus, "English (United States)")
+			}
+			if !ok {
+				picked = skus[0]
+			}
+			sku = picked.ID
+		}
+		links, why := msFetchLinks(edition, page, sku)
 		if why != "" {
 			js(w, map[string]any{"ok": false, "why": why, "open_page": page})
 			return
