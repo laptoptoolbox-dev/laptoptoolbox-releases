@@ -59,6 +59,71 @@ function startScanPoll() {
   }, 900);
 }
 function stopScanPoll() { if (scanPoll) { clearInterval(scanPoll); scanPoll = null; } }
+// ===== تاب البداية (1.4.8): ثلاثة أرقام + زرار واحد =====
+function mbOf(n) { return (n / (1024 * 1024)).toFixed(0); }
+function gbOf(n) { return (n / (1024 * 1024 * 1024)).toFixed(1); }
+async function loadHomeFacts() {
+  const ram = $('#hnram'), rams = $('#hnramsub'), dk = $('#hndisk'), dks = $('#hndisksub'), st = $('#hnstart'), sts = $('#hnstartsub');
+  if (!ram) return;
+  try {
+    const f = await fetch('/api/facts').then((r) => r.json());
+    if (typeof f.ram_total_bytes === 'number') {
+      ram.textContent = gbOf(f.ram_total_bytes) + ' جيجا';
+      rams.textContent = typeof f.ram_free_bytes === 'number' ? ('فاضي ' + gbOf(f.ram_free_bytes) + ' جيجا') : 'الفاضي مش مقروء';
+    } else {
+      ram.textContent = '—';
+      rams.textContent = 'مش مقروء';
+    }
+    const disks = f.disks || [];
+    const sys = disks.find((d) => d.drive && d.drive.toUpperCase() === 'C:') || disks[0];
+    if (sys) {
+      dk.textContent = sys.total_gb + ' جيجا';
+      dks.textContent = sys.free_known ? ('فاضي ' + sys.free_gb + ' جيجا') : 'الفاضي مش مقروء';
+    } else {
+      dk.textContent = '—';
+      dks.textContent = 'مش مقروء';
+    }
+    if (typeof f.startup_count === 'number') {
+      st.textContent = f.startup_count + ' بند';
+      sts.textContent = typeof f.startup_on === 'number' ? ('منها ' + f.startup_on + ' شغال') : '';
+    } else {
+      st.textContent = '—';
+      sts.textContent = 'مش مقروء';
+    }
+  } catch (e) {
+    if (rams) rams.textContent = 'مش قادر أقرا';
+    if (dks) dks.textContent = 'مش قادر أقرا';
+    if (sts) sts.textContent = 'مش قادر أقرا';
+  }
+}
+function homeResult(s, a) {
+  const box = $('#homesum');
+  if (!box) return;
+  box.textContent = '';
+  box.hidden = false;
+  box.appendChild(el('b', '', 'خلص الفحص'));
+  box.appendChild(el('p', '', s));
+  const row = el('div', 'row');
+  const hasItems = !!(a && a.items && a.items.length);
+  const b = el('button', 'btn', hasItems ? 'وريني التفاصيل' : 'تمام');
+  b.addEventListener('click', () => {
+    if (!hasItems) { box.hidden = true; return; }
+    const t = document.querySelector('.tab[data-tab="health"]');
+    if (t) t.click();
+  });
+  row.appendChild(b);
+  box.appendChild(row);
+}
+const bhome = $('#bhomecheck');
+if (bhome) bhome.addEventListener('click', () => {
+  const box = $('#homesum');
+  if (box) { box.hidden = false; box.textContent = 'بشخّص الجهاز… النتيجة هتظهر هنا، والفحص بيكمّل لوحده.'; }
+  scan();
+});
+if ($('#homenums')) loadHomeFacts();
+const homeTab = document.querySelector('.tab[data-tab="home"]');
+if (homeTab) setTimeout(() => homeTab.click(), 0);
+
 async function scan() {
   if (busy) return; busy = true; $('#summary').textContent = 'جارٍ فحص الجهاز…'; startScanPoll();
   try {
@@ -79,6 +144,7 @@ async function scan() {
     if (!(res.platform === 'windows' || res.platform === 'win32')) s += ' (الفحص الكامل يعمل على ويندوز فقط.)';
     if (res.prev) { const still = a.items.filter((i) => res.prev.titles.indexOf(i.title) !== -1).length; s += ' مقارنة بآخر فحص: ' + still + ' ملاحظة لا تزال قائمة.'; }
     $('#summary').textContent = s;
+    homeResult(s, a);
     const cards = $('#cards'); cards.textContent = '';
     a.cards.forEach((c) => { const d = el('div', 'c'); d.appendChild(el('span', '', c.k)); d.appendChild(el('b', '', c.v)); if (c.sub) d.appendChild(el('span', '', c.sub)); cards.appendChild(d); });
     const items = $('#items'); items.textContent = '';
@@ -327,9 +393,11 @@ async function showSpeed() {
   await run();
 }
 
+// 1.4.8: البرنامج بيفتح على تاب «البداية» — التابات التانية في الشريط الجانبي.
+// الضغط البرمجي هنا بيشغّل نفس منطق التبديل (إخفاء الباقي وتحديث عنوان الصفحة).
 document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', async () => {
   document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === b));
-  ['health', 'advisor', 'autoagent', 'accel', 'clean', 'space', 'sec', 'tools', 'update', 'install', 'remote', 'ai', 'log'].forEach((id) => { $('#' + id).hidden = id !== b.dataset.tab; });
+  ['home', 'health', 'advisor', 'autoagent', 'accel', 'clean', 'space', 'sec', 'tools', 'update', 'install', 'remote', 'ai', 'log'].forEach((id) => { $('#' + id).hidden = id !== b.dataset.tab; });
   if (b.dataset.tab === 'accel') { showRepairs(); showSpeed(); showActs(); }
   if (b.dataset.tab === 'clean') cleanListLoad();
   if (b.dataset.tab === 'autoagent') aaLoad();

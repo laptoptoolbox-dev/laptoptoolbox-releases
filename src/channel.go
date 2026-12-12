@@ -1725,6 +1725,16 @@ func registerChannel(mux *http.ServeMux) {
 	mux.HandleFunc("/api/channel/pending", guard(func(w http.ResponseWriter, r *http.Request) {
 		js(w, map[string]any{"items": chanPendingList()})
 	}))
+	// أرقام الجهاز للواجهة: نفس قراءة أمر القناة بالظبط، قراءة بس.
+	mux.HandleFunc("/api/facts", guard(func(w http.ResponseWriter, r *http.Request) {
+		out, err := factsPayload(time.Now())
+		if err != nil {
+			js(w, map[string]any{"ok": false, "why": err.Error()})
+			return
+		}
+		out["ok"] = true
+		js(w, out)
+	}))
 	// أحجام بنود الأمر المعلّق: بتتقاس لما الكارت يتفتح، مش وقت وصول الأمر،
 	// لأن قياس خمس بنود ممكن ياخد نص دقيقة ويقفل الطابور.
 	mux.HandleFunc("/api/channel/pending-items", guard(func(w http.ResponseWriter, r *http.Request) {
