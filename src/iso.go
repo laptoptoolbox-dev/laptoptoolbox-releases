@@ -13,6 +13,7 @@ package main
 // ويندوز منها، وبيشغّل setup بضغطته. مفيش فلاشة ومفيش فورمات.
 
 import (
+	"strconv"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -76,7 +77,7 @@ func parseMSSkus(body []byte) ([]msSku, string) {
 				return nil, "مايكروسوفت رفضت الطلب: " + firstN(e.Value, 120)
 			}
 		}
-		return nil, "مايكروسوفت مارجّعتش أي لغة"
+		return nil, "مايكروسوفت مارجّعتش أي لغة — ردها: " + msReason(body)
 	}
 	out := []msSku{}
 	for _, s := range doc.Skus {
@@ -134,7 +135,7 @@ func parseMSLinks(body []byte) ([]msLink, string) {
 				return nil, "مايكروسوفت رفضت الطلب: " + firstN(e.Value, 120)
 			}
 		}
-		return nil, "مايكروسوفت مارجّعتش روابط تنزيل"
+		return nil, "مايكروسوفت مارجّعتش روابط تنزيل — ردها: " + msReason(body)
 	}
 	out := []msLink{}
 	for _, o := range doc.ProductDownloadOptions {
@@ -661,6 +662,55 @@ func msFetchLinks(edition, page, sku string) ([]msLink, string) {
 	trimmed = strings.TrimSuffix(trimmed, `"`)
 	trimmed = strings.ReplaceAll(trimmed, `\"`, `"`)
 	return parseMSLinks([]byte(trimmed))
+}
+
+// msReason (1.4.14): لما مايكروسوفت ترفض، بنقول السبب بالعربي في سطر واحد.
+// الرد الخام بيتكتب في السجل للتشخيص، مش على شاشة المستخدم — الواجهة عربية بس.
+func msReason(body []byte) string {
+	t := strings.TrimSpace(string(body))
+	t = strings.TrimPrefix(t, `"`)
+	t = strings.TrimSuffix(t, `"`)
+	t = strings.ReplaceAll(t, `\"`, `"`)
+	var doc struct {
+		ValidationContainer struct {
+			Errors []struct{ Key, Value string }
+		} `json:"ValidationContainer"`
+		Errors []struct{ Key, Value string }
+	}
+	_ = json.Unmarshal([]byte(t), &doc)
+	errs := doc.ValidationContainer.Errors
+	if len(errs) == 0 {
+		errs = doc.Errors
+	}
+	key, val := "", ""
+	if len(errs) > 0 {
+		key, val = errs[0].Key, errs[0].Value
+	}
+	logEv("ms-reject", map[string]any{"key": firstN(key, 80), "value": firstN(val, 160), "body": firstN(t, 400)})
+	switch {
+	case strings.Contains(key, "Sentinel") || strings.Contains(val, "Sentinel"):
+		return "مايكروسوفت رفضت الطلب من اتصال هذا السيرفر — جرّب التنزيل من جهازك"
+	case key != "":
+		return "مايكروسوفت رفضت الطلب، والسبب مسجّل في السجل المحلي (كود " + arabicCode(key) + ")"
+	case t == "":
+		return "رد فاضي من مايكروسوفت"
+	default:
+		return "مايكروسوفت رجّعت رد غير متوقع، ومحتواه مسجّل في السجل المحلي"
+	}
+}
+
+// arabicCode: كود رقمي لو موجود في مفتاح الخطأ — الرسالة تفضل عربية.
+func arabicCode(key string) string {
+	n := 0
+	for _, r := range key {
+		if r >= '0' && r <= '9' {
+			n = n*10 + int(r-'0')
+		}
+	}
+	if n == 0 {
+		return "غير معروف"
+	}
+	return strconv.Itoa(n)
 }
 
 // newSessionID: معرّف جلسة عشوائي زي اللي صفحة مايكروسوفت بتبعته.

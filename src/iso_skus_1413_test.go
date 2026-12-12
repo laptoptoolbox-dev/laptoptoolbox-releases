@@ -6,6 +6,7 @@ package main
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -23,7 +24,6 @@ func TestParseMSSkusUnwrapsQuotedJSON(t *testing.T) {
 	if skus[0].Language != "Arabic" || skus[0].ID != "27122" {
 		t.Fatalf("أول لغة غلط: %+v", skus[0])
 	}
-	// ومنطق الاختيار لازم يلاقيها.
 	if s, ok := pickSkuForLanguage(skus, "Arabic"); !ok || s.ID != "27122" {
 		t.Fatalf("اختيار العربي فشل: %+v ok=%v", s, ok)
 	}
@@ -35,5 +35,17 @@ func TestParseMSSkusPlainJSONStillWorks(t *testing.T) {
 	skus, why := parseMSSkus(plain)
 	if why != "" || len(skus) != 1 {
 		t.Fatalf("الرد العادي اتكسر: why=%s len=%d", why, len(skus))
+	}
+}
+
+// 1.4.14: لما مايكروسوفت ترفض، السبب الحقيقي لازم يظهر في الرسالة.
+func TestMSReasonSurfacesRejection(t *testing.T) {
+	wrapped, _ := json.Marshal(`{"ValidationContainer":{"Errors":[{"Key":"ErrorSettings.SentinelReject","Value":"Sentinel marked this request as rejected."}]},"Skus":[]}`)
+	_, why := parseMSSkus(wrapped)
+	if why == "" || !strings.Contains(why, "رفضت الطلب") {
+		t.Fatalf("سبب الرفض مش ظاهر: %q", why)
+	}
+	if strings.Contains(why, "{") || strings.Contains(why, `\"`) {
+		t.Fatalf("الرسالة فيها رد خام: %q", why)
 	}
 }
