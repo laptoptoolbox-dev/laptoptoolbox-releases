@@ -2042,10 +2042,40 @@ func main() {
 // من غير أي تفاصيل. الـpanic نفسه بيتسجل في السجل المحلي.
 // newMux: كل مسارات اللوحة في مكان واحد — الاختبارات بتبني نفس الماكس
 // وبتضرب كل مسار وتتأكد إن الرد JSON عربي، مش اتصال مقطوع.
+// indexWithVersion: صفحة اللوحة ورقم الإصدار بتاع البناء ده بالظبط.
+func indexWithVersion() ([]byte, error) {
+	sub, err := fs.Sub(uiFS, "ui")
+	if err != nil {
+		return nil, err
+	}
+	b, err := fs.ReadFile(sub, "index.html")
+	if err != nil {
+		return nil, err
+	}
+	return []byte(strings.Replace(string(b), "{{VER}}", version, 1)), nil
+}
+
 func newMux(port int) *http.ServeMux {
 	sub, _ := fs.Sub(uiFS, "ui")
 	mux := http.NewServeMux()
-	mux.HandleFunc("/", guard(http.FileServer(http.FS(sub)).ServeHTTP))
+	// 1.4.19: الصفحة الرئيسية بتتخدم من السيرفر نفسه، ورقم الإصدار بيتحط فيها
+	// من ثابت البناء — مش من أي مصدر خارجي ولا نص قديم في الملف.
+	staticFiles := http.FileServer(http.FS(sub))
+	mux.HandleFunc("/", guard(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		if p == "/" || p == "/index.html" {
+			b, err := indexWithVersion()
+			if err != nil {
+				staticFiles.ServeHTTP(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
+			w.Write(b)
+			return
+		}
+		staticFiles.ServeHTTP(w, r)
+	}))
 	// 1.3.27: سجل Defender المحلي — قراءة فقط. المستخدم يشوف اللي اتسجل على جهازه
 	// بأسمائه ومساره وحالته، ولو حقل مش مسجّل بيقولها بدل ما يخمّن.
 	mux.HandleFunc("/api/threats", guard(func(w http.ResponseWriter, r *http.Request) {
