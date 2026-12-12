@@ -29,7 +29,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.10"
+const version = "1.4.11"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -2184,6 +2184,13 @@ func newMux(port int) *http.ServeMux {
 		}
 		w.WriteHeader(http.StatusNoContent)
 		go func() {
+			// 1.4.11: القناة مفتوحة = البرنامج بيفضل شغال في الخلفية، لأن قناة
+			// الأوامر بتعيش في العملية نفسها. قبل كده كان بيقفل في صمت والقناة
+			// بتموت مع التاب.
+			if channelEnabled() {
+				logEv("app-kept-alive", map[string]any{"why": "channel-open"})
+				return
+			}
 			waited := false
 			for i := 0; i < 1200 && scanBusy(); i++ {
 				waited = true

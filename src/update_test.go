@@ -215,6 +215,11 @@ func stageFixture(t *testing.T) (curExe, newExe string, m *Manifest) {
 	}
 	curExe = filepath.Join(dir, "LaptopToolbox.exe")
 	newExe = filepath.Join(updateDir(), "LaptopToolbox-1.4.0.exe")
+	// 1.4.11: المسار الحالي لازم يكون الملف الشغال. في الاختبار بنقول إن
+	// الملف الشغال هو الملف اللي بنجهزه هنا.
+	oldExe := exePathOf
+	exePathOf = func() (string, error) { return curExe, nil }
+	t.Cleanup(func() { exePathOf = oldExe })
 	if err := os.WriteFile(curExe, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}

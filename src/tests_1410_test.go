@@ -1,10 +1,9 @@
 package main
 
-// 1.4.10: اسم الملف التنفيذي مش شرط للتحديث الذاتي.
-// المتصفح بينزّل الملف باسم «LaptopToolbox (1).exe» أو «Unconfirmed 356503.exe»،
-// وكان الاسم بيرفض التحديث من غير سبب حقيقي: الاستبدال بيمشي على مسار الملف
-// نفسه، والأمان جاي من توقيع المانيفست والبصمة. الاختبارات دي بتقفل الباب
-// على رجوع الشرط.
+// 1.4.10/1.4.11: التحديث الذاتي.
+// 1.4.10: اسم الملف التنفيذي مش شرط (المتصفح بينزّل «LaptopToolbox (1).exe»).
+// 1.4.11: لكن المسار الحالي لازم يكون الملف الشغال نفسه — من غير الشرط ده
+// خطة تحديث موقّعة كانت بتستبدل أي ملف عادي متسمّى في الخطة.
 
 import (
 	"os"
@@ -13,44 +12,77 @@ import (
 	"testing"
 )
 
-// ١) أي اسم ملف مقبول، طول ما هو مش جوه مجلد التحديث.
-func TestUpdateAcceptsAnyExeName(t *testing.T) {
-	names := []string{
-		"LaptopToolbox.exe",
-		"LaptopToolbox (1).exe",
-		"Unconfirmed 356503.exe",
-		"أدوات اللابتوب.exe",
+// funcBody: بيرجّع نص دالة من الملف المصدر (من سطر التعريف لحد القوس اللي بيقفلها).
+func funcBody(t *testing.T, src, name string) string {
+	t.Helper()
+	i := strings.Index(src, "func "+name+"(")
+	if i < 0 {
+		t.Fatalf("الدالة %s مش موجودة", name)
 	}
-	for _, n := range names {
-		p := filepath.Join(t.TempDir(), n)
-		if err := checkCurExe(p); err != nil {
-			t.Fatalf("الاسم %q اترفض وده غلط: %v", n, err)
+	rest := src[i:]
+	j := strings.Index(rest, "\n}\n")
+	if j < 0 {
+		t.Fatalf("مش قادر أحدد آخر الدالة %s", name)
+	}
+	return rest[:j]
+}
+
+// ١) المسار الحالي لازم يكون الملف الشغال نفسه: أي مسار تاني يترفض.
+func TestUpdateRejectsNonRunningPath(t *testing.T) {
+	dir := t.TempDir()
+	for _, p := range []string{
+		filepath.Join(dir, "victim-notes.txt"),
+		filepath.Join(dir, "LaptopToolbox.exe"),
+		"  ",
+	} {
+		if err := checkCurExe(p); err == nil {
+			t.Fatalf("مسار مش الملف الشغال اترفض المفروض: %q اتقبل", p)
 		}
 	}
 }
 
-// ٢) مجلد التحديث نفسه لسه مرفوض، والمسار الفاضي مرفوض.
-func TestUpdateStillRejectsUpdateDirAndEmpty(t *testing.T) {
-	p := filepath.Join(updateDir(), "LaptopToolbox.exe")
-	if err := checkCurExe(p); err == nil {
-		t.Fatal("مسار جوه مجلد التحديث لازم يترفض")
+// ٢) الملف الشغال نفسه مقبول.
+func TestUpdateAcceptsRunningExe(t *testing.T) {
+	ex, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if err := checkCurExe("  "); err == nil {
-		t.Fatal("مسار فاضي لازم يترفض")
+	if err := checkCurExe(ex); err != nil {
+		t.Fatalf("الملف الشغال نفسه اترفض: %v", err)
 	}
 }
 
-// ٣) شريط التحذير مبقاش بيتكلم عن الاسم، ولسه بيتكلم عن المجلد المؤقت.
-func TestPathWarningNoNameBranch(t *testing.T) {
+// ٣) مفيش شرط على الاسم جوه checkCurExe، وفيه تحقق من الملف الشغال.
+func TestCheckCurExeHasNoNameGate(t *testing.T) {
 	b, err := os.ReadFile("update.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := string(b)
-	if strings.Contains(s, "والاسم ده مش اسم البرنامج") {
-		t.Fatal("لسه فيه تحذير عن اسم الملف — اتشال في 1.4.10")
+	src := string(b)
+	body := funcBody(t, src, "checkCurExe")
+	if strings.Contains(body, `"LaptopToolbox.exe"`) || strings.Contains(body, `"LaptopToolbox"`) {
+		t.Fatal("لسه فيه شرط على اسم الملف جوه checkCurExe — الاسم مش شرط من 1.4.10")
 	}
-	if !strings.Contains(s, "مجلد مؤقت") {
-		t.Fatal("تحذير المجلد المؤقت اتشال بالغلط")
+	if !strings.Contains(body, "exePathOf()") {
+		t.Fatal("checkCurExe مش بيتحقق إن المسار هو الملف الشغال — ثغرة استبدال ملف عادي")
+	}
+	// والقراءة نفسها لازم تكون من os.Executable في الإنتاج.
+	if !strings.Contains(src, "var exePathOf = os.Executable") {
+		t.Fatal("exePathOf مش مربوط بـ os.Executable")
+	}
+}
+
+// ٤) رسالة التحذير نفسها: بتتكلم عن المجلد المؤقت، ومش بتتكلم عن الاسم.
+func TestPathWarningMessage(t *testing.T) {
+	b, err := os.ReadFile("update.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := funcBody(t, string(b), "pathWarning")
+	if !strings.Contains(body, "مجلد مؤقت") {
+		t.Fatal("رسالة التحذير مبقتش تقول إن البرنامج شغال من مجلد مؤقت")
+	}
+	if strings.Contains(body, "مش اسم البرنامج") {
+		t.Fatal("رسالة التحذير لسه بتتكلم عن اسم الملف — اتشال في 1.4.10")
 	}
 }

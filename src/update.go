@@ -580,9 +580,21 @@ func fileSHA256(path string) (string, error) {
 // المتصفح بينزّل الملف باسم «LaptopToolbox (1).exe»، وكان الاسم بيرفض
 // التحديث الذاتي من غير سبب حقيقي — الاستبدال بيمشي على مسار الملف نفسه،
 // والأمان جاي من توقيع المانيفست والبصمة مش من الاسم.
+// exePathOf: نقطة قراءة مسار الملف الشغال — بتتبدل في الاختبارات.
+var exePathOf = os.Executable
+
 func checkCurExe(p string) error {
 	if strings.TrimSpace(p) == "" {
 		return errors.New("مسار البرنامج الحالي مش معروف")
+	}
+	// 1.4.11: المسار الحالي لازم يكون الملف الشغال نفسه. من غير الشرط ده
+	// خطة تحديث موقّعة كانت بتستبدل أي ملف عادي متسمّى في الخطة.
+	cur, err := exePathOf()
+	if err != nil {
+		return errors.New("مش قادر أعرف مسار البرنامج الشغال")
+	}
+	if !samePath(p, cur) {
+		return errors.New("مسار البرنامج الحالي مش هو الملف الشغال")
 	}
 	if insideDir(p, updateDir()) {
 		return errors.New("مسار البرنامج الحالي داخل مجلد التحديث")
