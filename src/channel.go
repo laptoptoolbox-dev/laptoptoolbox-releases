@@ -1553,6 +1553,9 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		switch v := sum[k].(type) {
 		case int:
 			return v
+		case int64:
+			// 1.4.15: الردود اللي بتتبني جوه البرنامج بتحط int64 مش float64.
+			return int(v)
 		case float64:
 			return int(v)
 		}
@@ -1678,6 +1681,35 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 			}
 		}
 		return "بند الإصلاح اتنفّذ"
+	case "iso-progress":
+		// 1.4.15: السطر اللي بيروح لأنيس كان بيقول «نُفِّذ الأمر» من غير رقم.
+		pct := n("percent")
+		total := int64(n("total"))
+		got := int64(n("downloaded"))
+		if why, _ := sum["why"].(string); why != "" {
+			return "التنزيل واقف: " + why
+		}
+		if done, _ := sum["done"].(bool); done {
+			if total > 0 {
+				return "التنزيل خلص: 100% (" + humanBytes(total) + ")"
+			}
+			return "التنزيل خلص"
+		}
+		if active, _ := sum["active"].(bool); !active {
+			return "مفيش تنزيل شغال دلوقتي"
+		}
+		if total > 0 {
+			return "التنزيل شغال: " + strconv.Itoa(pct) + "% — " + humanBytes(got) + " من " + humanBytes(total)
+		}
+		return "التنزيل شغال، والحجم لسه مش مقروء"
+	case "iso-start":
+		if why, _ := sum["why"].(string); why != "" {
+			return "مايبدأش التنزيل: " + why
+		}
+		if page, _ := sum["open_page"].(string); page != "" {
+			return "مايكروسوفت مارجّعتش روابط التنزيل، والصفحة اتفتحت"
+		}
+		return "بدأ التنزيل"
 	case "speed-apply", "clean-apply":
 		return applyLine(c.Cmd, sum)
 	case "update":

@@ -969,6 +969,34 @@ function batchCard(it) {
   }
   return d;
 }
+// 1.4.15: أوامر القناة اللي بتقف على موافقة لازم تبان في الشات نفسه —
+// قبل كده كانت في تاب «السجل» بس، والتاب ده مخفي في وضع الشات، فالمستخدم
+// مكنش شايف زرار الموافقة خالص.
+const chatPendingSeen = new Set();
+function chatPendingCard(it) {
+  const key = String(it.id) + '|' + String(it.hash);
+  if (chatPendingSeen.has(key)) return;
+  chatPendingSeen.add(key);
+  const row = (ok) => async () => {
+    try {
+      const r = await fetch('/api/channel/decide', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ID: it.id, Hash: it.hash, Approve: ok }),
+      }).then((x) => x.json());
+      chatBubble(r && r.ok
+        ? (ok ? 'اتنفّذ الأمر، والنتيجة راحت لأنيس.' : 'سجّلت الرفض، والأمر ماتنفّذش.')
+        : ('ماتنفّذش: ' + ((r && r.why) || 'سبب غير معروف')), 'bot', r && r.ok ? '' : 'err');
+    } catch (e) {
+      chatError('مش قادر أوصل للبرنامج — جرّب تاني');
+    }
+    loadPending();
+  };
+  chatCard('أمر من أنيس بانتظار موافقتك: ' + (it.title || cmdName(it.cmd)), String(it.preview || '').slice(0, 220), [
+    { label: 'موافق، نفّذ', run: row(true) },
+    { label: 'رفض', ghost: true, run: row(false) },
+  ]);
+}
+
 function renderPending(items) {
   const box = $('#chanpend');
   if (!box) return;
@@ -976,7 +1004,7 @@ function renderPending(items) {
   const banner = $('#chanbanner');
   if (banner) {
     banner.hidden = !items.length;
-    banner.textContent = items.length ? 'هناك ' + items.length + ' أمر من أنيس بانتظار موافقتك، افتح تبويب «السجل».' : '';
+    banner.textContent = items.length ? 'هناك ' + items.length + ' أمر من أنيس بانتظار موافقتك — الكارت تحت في الشات، وفيه زرار «موافق، نفّذ».' : '';
   }
   items.forEach((it) => {
     if (it.batch) { box.appendChild(batchCard(it)); return; }
@@ -1014,6 +1042,8 @@ function renderPending(items) {
     row.appendChild(yes); row.appendChild(no);
     d.appendChild(row);
     box.appendChild(d);
+    // ونفس الكارت في الشات كمان
+    chatPendingCard(it);
   });
 }
 async function loadPending() {
