@@ -576,11 +576,13 @@ func fileSHA256(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// checkCurExe: اسم البرنامج الحالي لازم يكون الاسم المعروف، ومش جوه مجلد التحديث.
+// checkCurExe: البرنامج مش جوه مجلد التحديث. الاسم مش شرط (1.4.10):
+// المتصفح بينزّل الملف باسم «LaptopToolbox (1).exe»، وكان الاسم بيرفض
+// التحديث الذاتي من غير سبب حقيقي — الاستبدال بيمشي على مسار الملف نفسه،
+// والأمان جاي من توقيع المانيفست والبصمة مش من الاسم.
 func checkCurExe(p string) error {
-	base := filepath.Base(p)
-	if base != "LaptopToolbox.exe" && base != "LaptopToolbox" {
-		return fmt.Errorf("مسار البرنامج الحالي غير متوقع (%s)، والتحديث الذاتي يحتاج البرنامج باسمه الأصلي", base)
+	if strings.TrimSpace(p) == "" {
+		return errors.New("مسار البرنامج الحالي مش معروف")
 	}
 	if insideDir(p, updateDir()) {
 		return errors.New("مسار البرنامج الحالي داخل مجلد التحديث")
@@ -599,12 +601,8 @@ func pathWarning() string {
 		return ""
 	}
 	exe = filepath.Clean(exe)
-	base := filepath.Base(exe)
 	dir := filepath.Dir(exe)
 	const action = " اقفل البرنامج، ونزّل النسخة من صفحة الإصدارات، وحطها في مجلد ثابت زي C:\\LaptopToolbox، وشغّلها من هناك."
-	if base != "LaptopToolbox.exe" && base != "LaptopToolbox" {
-		return "البرنامج شغال من ملف اسمه «" + base + "»، والاسم ده مش اسم البرنامج، فالتحديث الذاتي مش هيشتغل منه." + action
-	}
 	if tmp := os.TempDir(); tmp != "" {
 		t := strings.ToLower(filepath.Clean(tmp))
 		d := strings.ToLower(dir)

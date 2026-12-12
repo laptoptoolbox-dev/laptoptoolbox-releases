@@ -43,8 +43,20 @@ func TestCloseCardClassesAreStyled(t *testing.T) {
 			t.Fatalf("الكلاس %s مش موجود في style.css — الكارت هيطلع من غير تنسيق", sel)
 		}
 	}
-	if !strings.Contains(s, "position: fixed") {
-		t.Fatal("الغلاف مش ثابت على الشاشة (position: fixed) — الكارت ممكن يروح آخر الصفحة")
+	// position: fixed لازم تكون جوه قاعدة .closeov نفسها، مش في أي كلاس تاني.
+	i := strings.Index(s, ".closeov")
+	if i < 0 {
+		t.Fatal("قاعدة .closeov مش موجودة")
+	}
+	j := strings.Index(s[i:], "}")
+	if j < 0 {
+		t.Fatal("قاعدة .closeov مش مقفولة")
+	}
+	rule := s[i : i+j]
+	for _, want := range []string{"position: fixed", "z-index"} {
+		if !strings.Contains(rule, want) {
+			t.Fatalf(".closeov من غير %q — الكارت مش هيطلع فوق الصفحة", want)
+		}
 	}
 }
 
