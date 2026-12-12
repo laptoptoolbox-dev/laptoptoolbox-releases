@@ -1016,7 +1016,7 @@ $('#bsecupd').addEventListener('click', async () => {
 // 1.4.0: أكبر المجلدات على القرص (قراءة فقط، أحجام وأسماء مجلدات).
 const bspTop = $('#bspTop');
 if (bspTop) bspTop.addEventListener('click', async () => {
-  const box = $('#sptop');
+  const box = $('#spctop');
   if (bspTop.disabled) return;
   bspTop.disabled = true;
   if (box) { box.hidden = false; box.textContent = 'بيمشي على مجلدات القرص… ممكن ياخد دقيقة.'; }
