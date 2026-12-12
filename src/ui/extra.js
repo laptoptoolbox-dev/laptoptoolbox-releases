@@ -529,7 +529,7 @@
     b1.textContent = 'أكمّله في الخلفية وأقفل';
     b1.addEventListener('click', async () => {
       try { await api('/api/bye', {}); } catch (e) {}
-      document.body.innerHTML = '<div class="closedone">البرنامج شغال في الخلفية. لو قناة الأوامر مفتوحة بيفضل شغال لحد ما تقفلها، وإلا بيقفل لوحده أول ما الفحص يخلص.<br><br>' +
+      document.body.innerHTML = '<div class="closedone">البرنامج شغال في الخلفية لحد ما الفحص يخلص، أو لحد ما تقفل قناة الأوامر لو كانت مفتوحة — وبعدها بيقفل لوحده.<br><br>' +
         '<span>تقفل التاب دلوقتي عادي.</span></div>';
     });
     const b2 = document.createElement('button');

@@ -583,6 +583,23 @@ func fileSHA256(path string) (string, error) {
 // exePathOf: نقطة قراءة مسار الملف الشغال — بتتبدل في الاختبارات.
 var exePathOf = os.Executable
 
+// checkPlanExe (1.4.11): الفحص اللي بيمشي جوه المساعد. المساعد بيشتغل من
+// نسخته هو جوه مجلد التحديث، فمقارنة المسار بـ os.Executable هناك غلط دايمًا
+// وكانت بتقفل التحديث الذاتي على كل الأجهزة. الصح هنا: مسار البرنامج اللي
+// المساعد اتشغّل بيه (argv) هو نفسه اللي في الخطة، ومش جوه مجلد التحديث.
+func checkPlanExe(p string) error {
+	if strings.TrimSpace(p) == "" {
+		return errors.New("مسار البرنامج الحالي مش معروف")
+	}
+	if insideDir(p, updateDir()) {
+		return errors.New("مسار البرنامج الحالي داخل مجلد التحديث")
+	}
+	if strings.TrimSpace(stageFallbackExe) != "" && !samePath(p, stageFallbackExe) {
+		return errors.New("مسار البرنامج في الخطة مش هو اللي اشتغل بيه المساعد")
+	}
+	return nil
+}
+
 func checkCurExe(p string) error {
 	if strings.TrimSpace(p) == "" {
 		return errors.New("مسار البرنامج الحالي مش معروف")
@@ -737,7 +754,7 @@ func runUpdateStage(now time.Time, current string) error {
 	if curExe == "" {
 		return fail("لا أعرف مكان البرنامج الحالي، فلن ألمس أي ملف.", "none", "")
 	}
-	if cerr := checkCurExe(curExe); cerr != nil {
+	if cerr := checkPlanExe(curExe); cerr != nil {
 		return fail(cerr.Error(), "old_running", spawnIfOK(stageFallbackExe))
 	}
 	m, err := stageVerdict(pl, now, current)

@@ -1849,11 +1849,28 @@ func registerChannel(mux *http.ServeMux) {
 		var in struct{ On bool }
 		json.NewDecoder(http.MaxBytesReader(w, r.Body, 512)).Decode(&in)
 		if !in.On {
+			wasOn := channelEnabled()
 			setChannelOn(false)
 			stopChannel()
 			n := clearPending()
 			logEv("channel-off", map[string]any{"cancelled": n})
 			js(w, map[string]any{"ok": true, "on": false})
+			// 1.4.11: القناة اتقفلت. لو مفيش تاب مفتوح دلوقتي (نبضة قديمة)
+			// يبقى مفيش سبب يخلّي البرنامج عايش — بيقفل زي أي إغلاق عادي.
+			go func() {
+				if !wasOn {
+					return
+				}
+				if time.Since(time.Unix(0, lastPing.Load())) < panelIdleLimit {
+					return
+				}
+				for i := 0; i < 1200 && scanBusy(); i++ {
+					time.Sleep(500 * time.Millisecond)
+				}
+				logEv("app-exit-close", map[string]any{"why": "channel-closed"})
+				rStop("channel-closed")
+				os.Exit(0)
+			}()
 			return
 		}
 		if _, err := ensureChanSuffix(); err != nil {

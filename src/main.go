@@ -2007,6 +2007,11 @@ func main() {
 		if idle <= panelIdleLimit {
 			continue
 		}
+		// 1.4.11: القناة مفتوحة = مفيش خروج بالخمول. القناة بتعيش في العملية،
+		// ولو قفلنا بالخمول بتقطع في نص الشغل.
+		if channelEnabled() {
+			continue
+		}
 		rMu.Lock()
 		active := rSess != nil && time.Now().Before(rSess.Expires)
 		rMu.Unlock()
