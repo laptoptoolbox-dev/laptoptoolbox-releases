@@ -420,6 +420,7 @@ func registerISO(mux *http.ServeMux) {
 			Edition string
 			SKU     string
 			Lang    string
+			Dest    string // مجلد التنزيل اللي اختاره المستخدم (فاضي = Downloads على C:)
 		}
 		json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&in)
 		edition := msWin11Edition
@@ -439,19 +440,31 @@ func registerISO(mux *http.ServeMux) {
 				break
 			}
 		}
-		dest := filepath.Join(downloadsDir(), "Windows11_"+sanitizeName(pick.Lang)+"_x64.iso")
-		if edition == "10" {
-			dest = filepath.Join(downloadsDir(), "Windows10_"+sanitizeName(pick.Lang)+"_x64.iso")
+		// 1.4.4: المكان اللي المستخدم يختاره — وده اللي بيسمح بالتنزيل على D:
+		// من غير ما البرنامج يكتب هناك من نفسه. الاختيار ده بيحصل بضغطة منه.
+		dir := downloadsDir()
+		if d := strings.TrimSpace(in.Dest); d != "" {
+			clean, why := isoDestOK(d)
+			if why != "" {
+				js(w, map[string]any{"ok": false, "why": why})
+				return
+			}
+			dir = clean
 		}
-		if ok, msg := needSpace(downloadsDir(), 6*GB); !ok {
-			js(w, map[string]any{"ok": false, "why": msg})
+		if ok, msg := needSpace(dir, 6*GB); !ok {
+			js(w, map[string]any{"ok": false, "why": msg + " المكان: " + dir})
 			return
 		}
+		name := "Windows10_" + sanitizeName(pick.Lang) + "_x64.iso"
+		if edition != "10" {
+			name = "Windows11_" + sanitizeName(pick.Lang) + "_x64.iso"
+		}
+		dest := filepath.Join(dir, name)
 		if err := isoDownload(pick.URL, dest); err != nil {
 			js(w, map[string]any{"ok": false, "why": err.Error()})
 			return
 		}
-		js(w, map[string]any{"ok": true, "path": dest, "lang": pick.Lang})
+		js(w, map[string]any{"ok": true, "path": dest, "lang": pick.Lang, "dir": dir})
 	}))
 	mux.HandleFunc("/api/iso/progress", guard(func(w http.ResponseWriter, r *http.Request) {
 		st := isoSnapshot()
@@ -513,6 +526,35 @@ func registerISO(mux *http.ServeMux) {
 		}
 		js(w, map[string]any{"ok": true, "started": true})
 	}))
+}
+
+// isoDestOK: بيتحقق من مجلد التنزيل اللي اختاره المستخدم قبل أي كتابة.
+// بيقبل أي مجلد موجود وقابل للكتابة، بما فيه على D: — لكن مش مجلدات النظام،
+// ومش مسار نسبي، ومش قرص مش موجود.
+func isoDestOK(p string) (string, string) {
+	p = strings.TrimSpace(p)
+	if p == "" {
+		return "", "اكتب مسار مجلد التنزيل"
+	}
+	if !filepath.IsAbs(p) {
+		return "", `المسار لازم يكون كامل، زي D:\ أو C:\Users\اسمك\Downloads`
+	}
+	clean := filepath.Clean(p)
+	if st, err := os.Stat(clean); err != nil || !st.IsDir() {
+		return "", "المجلد ده مش موجود — اختار مجلد موجود، أو اعمل واحد جديد بنفسك"
+	}
+	low := strings.ToLower(clean)
+	for _, bad := range []string{"\\windows", "\\windows\\system32", "\\program files", "\\program files (x86)", "\\programdata"} {
+		if strings.HasSuffix(low, bad) {
+			return "", "المجلد ده مجلد نظام — اختار مجلد تاني"
+		}
+	}
+	probe := filepath.Join(clean, ".ltb-write-test")
+	if err := os.WriteFile(probe, []byte("x"), 0o600); err != nil {
+		return "", "مش قادر أكتب في المجلد ده — اختار مجلد تاني"
+	}
+	os.Remove(probe)
+	return clean, ""
 }
 
 func sanitizeName(s string) string {

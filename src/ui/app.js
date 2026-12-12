@@ -2185,7 +2185,7 @@ function isoMsg(id, t) { const b = $(id); if (b) { b.hidden = !t; b.textContent 
 async function isoOffers() {
   isoMsg('#isomsg', 'بسأل مايكروسوفت عن اللغات…');
   try {
-    const r = await fetch('/api/iso/offers').then((x) => x.json());
+    const r = await fetch('/api/iso/offers?win=10').then((x) => x.json());
     if (!r || !r.ok) {
       isoMsg('#isomsg', ((r && r.why) || 'مقدرتش أجيب اللغات') + ' — تقدر تنزّل النسخة من صفحة مايكروسوفت الرسمية، وبعدها البرنامج يقرا الملف ويتحقق منه.');
       return;
@@ -2211,13 +2211,15 @@ async function isoDownload() {
   if (!sku) { isoMsg('#isomsg', 'اختار اللغة الأول.'); return; }
   isoMsg('#isomsg', 'بأطلب رابط التنزيل من مايكروسوفت…');
   try {
-    const r = await post('/api/iso/download', { sku: sku, lang: (sel.options[sel.selectedIndex] || {}).text || '' });
+    const destEl = $('#isodest');
+    const dest = destEl ? destEl.value.trim() : '';
+    const r = await post('/api/iso/download', { sku: sku, lang: (sel.options[sel.selectedIndex] || {}).text || '', Dest: dest, Edition: '10' });
     if (!r || !r.ok) {
       isoMsg('#isomsg', ((r && r.why) || 'مقدرتش أبدأ التنزيل') + (r && r.open_page ? ' — افتح الصفحة الرسمية من الزرار فوق.' : ''));
       return;
     }
     isoPath = r.path || '';
-    isoMsg('#isomsg', 'التنزيل بدأ. الملف: ' + isoPath);
+    isoMsg('#isomsg', 'التنزيل بدأ. الملف: ' + isoPath + ' (المكان: ' + (r.dir || '') + ')');
     const p = $('#isoprog'); if (p) p.hidden = false;
     if (isoPoll) clearInterval(isoPoll);
     isoPoll = setInterval(isoProgress, 2000);

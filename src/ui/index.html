@@ -44,6 +44,7 @@
 <div id="cfgbanner" class="note" hidden></div>
 <main>
 <section id="health">
+  <div class="note">مقترح — مش بيتنفّذ: القسم ده بيقيس ويعرض، ومابيغيّرش أي حاجة على الجهاز.</div>
   <div class="card" id="firstcheck">
     <b>ابدأ من هنا: افحص نظامي</b>
     <div class="note">يعرض البرنامج ما يراه عن جهازك (نظام التشغيل وبناؤه)، وهل الفحوصات تعمل أم لا، في ثانية واحدة. وإذا لم يعمل فحص منها يذكر السبب نصًّا.</div>
@@ -141,6 +142,7 @@
   </div>
 </section>
 <section id="advisor" hidden>
+  <div class="note">مقترح — مش بيتنفّذ: المستشار بيقرا ويقترح بس، وأي تنفيذ بيحصل بضغطة في تاب التسريع.</div>
   <h2>المستشار</h2>
   <div class="note">يقرأ أرقامًا من جهازك ويشرحها بالعربي: ما وجدته، ولماذا يهم، والخطوة المقترحة. القواعد ثابتة داخل البرنامج، ولا يوجد نموذج لغوي، ولا اتصال بالشبكة، ولا تنفيذ من هنا: كل خطوة تعملها في تابها بعد موافقتك، والبرنامج يسجل ما قبلته فقط ليرتب الاقتراحات في المرة القادمة.</div>
   <div class="row"><button id="badv" class="btn">افحص واقترح</button></div>
@@ -238,8 +240,11 @@
   <div class="row"><button id="bdl11" class="btn">حمّل أداة ويندوز ١١</button><button id="bdl10" class="btn ghost">حمّل أداة ويندوز ١٠</button><button id="bpage" class="btn ghost">افتح صفحة ISO الرسمية</button></div>
   <div id="dlbox" class="note">لا يوجد تنزيل جارٍ.</div>
   <h2>نسخة ويندوز من غير فلاشة</h2>
+  <div class="note">الترقية لويندوز ١١ محتاجة ٤ جيجا رام على الأقل، ورام جهازك ٣.٨ جيجا — فالأنسب إنك تفضل على ويندوز ١٠، والزرار الافتراضي هنا لويندوز ١٠.</div>
   <div class="note">بيتنفّذ: بيحاول يجيب رابط التنزيل الرسمي من مايكروسوفت، وبينزّل النسخة مع إمكانية إكمال التنزيل لو الاتصال اتقطع، وبيحسب بصمتها ويقارنها بالبصمة اللي تلصقها من صفحة مايكروسوفت. بعدها بيحمّل النسخة كقرص، بيتأكد إن setup.exe جواها موقّع من مايكروسوفت، وبيشغّل التسطيب بضغطتك. مفيش فلاشة ومفيش فورمات، ومفيش حاجة بتتنزّل من مكان غير سيرفرات مايكروسوفت.</div>
   <div class="row"><button id="bisolang" class="btn ghost">هات اللغات من مايكروسوفت</button><button id="bisoopen" class="btn ghost">افتح صفحة مايكروسوفت</button></div>
+  <div class="row"><label class="note" for="isodest">مكان التنزيل</label><input id="isodest" class="in" dir="ltr" placeholder="فاضي = Downloads على C: · أو اكتب D:\"></div>
+  <div class="note">المكان اللي تكتبه هنا هو اللي النسخة هتتنزّل فيه — لو كتبت D:\ النسخة بتتكتب على D: بضغطتك إنت، ومفيش أي كتابة هناك من غير كده. والبرنامج بيتأكد الأول إن المجلد موجود وإن فيه مساحة تكفي.</div>
   <div id="isomsg" class="note">اضغط «هات اللغات» الأول.</div>
   <div class="row" id="isorow" hidden><label class="note" for="isosel">اللغة</label><select id="isosel"></select><button id="bisodl" class="btn">نزّل النسخة</button></div>
   <div id="isoprog" class="note" hidden></div>
@@ -283,6 +288,7 @@
   </div>
 </section>
 <section id="ai" hidden>
+  <div class="note">مقترح — مش بيتنفّذ: البرنامج بيدوّر ويعرض ويكلّم سيرفر شغال إنت اللي شغّلته، ومش بينزّل ولا بيشغّل حاجة.</div>
   <p class="note">المحرك المحلي: البرنامج بيدوّر على سيرفر موديلات شغال على جهازك (LM Studio على المنفذ 1234، Ollama على 11434، llama.cpp على 8080)، بيعرض موديلاته، وبيكلّمه من هنا. كل حاجة على جهازك: مفيش إنترنت ومفيش أي بيانات بتطلع، ومفيش موديل بيتنزّل من غير ما تعمله إنت بنفسك.</p>
   <div class="row"><button id="baiscan" class="btn">دوّر على سيرفر شغال</button><button id="baimodels" class="btn ghost" hidden>هات الموديلات</button></div>
   <div id="aistate" class="note"></div>
@@ -297,6 +303,7 @@
   <div class="note" id="airo">قراءة فقط: البرنامج بيدوّر ويعرض ويكلّم سيرفر شغّال إنت اللي شغّلته. مفيش أي حاجة بتتشغّل أو بتتقفل أو بتتنزّل من هنا.</div>
 </section>
 <section id="log" hidden>
+  <div class="note">مقترح — مش بيتنفّذ: السجل عرض بس، مابيغيّرش أي حاجة.</div>
   <p class="note">يُسجَّل هنا كل فحص وكل محاولة إجراء (على جهازك فقط).</p>
   <h2>قناة أوامر أنيس</h2>
   <div id="chanstate" class="note">مقفولة. لا يحدث أي اتصال خارجي.</div>

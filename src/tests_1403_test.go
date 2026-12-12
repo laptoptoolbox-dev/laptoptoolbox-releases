@@ -209,3 +209,97 @@ func TestWingetUndoIsStatedHonestly(t *testing.T) {
 		t.Fatal("الواجهة مش بتنادي تنفيذ الترقية")
 	}
 }
+
+// ٩) مكان تنزيل النسخة: البرنامج بيقبل مكان يختاره المستخدم (بما فيه D:)،
+// وبيرفض المسار النسبي ومجلد مش موجود ومجلدات النظام. وكل كتابة على D:
+// لازم تكون بعد اختيار صريح منه — الاختيار الفاضي بيرجع لـDownloads.
+func TestISODestinationChoice(t *testing.T) {
+	if _, why := isoDestOK(""); why == "" {
+		t.Fatal("مسار فاضي اتحسب صالح")
+	}
+	if _, why := isoDestOK("Downloads"); why == "" {
+		t.Fatal("مسار نسبي اتقبل")
+	}
+	if _, why := isoDestOK("/tmp/مش-موجود-خالص"); why == "" {
+		t.Fatal("مجلد مش موجود اتقبل")
+	}
+	dir := t.TempDir()
+	got, why := isoDestOK(dir)
+	if why != "" || got != dir {
+		t.Fatalf("مجلد صالح اترفض: %s / %s", got, why)
+	}
+	// مجلد النظام لازم يترفض حتى لو موجود وقابل للكتابة.
+	if _, why := isoDestOK(os.TempDir() + "/Windows"); why == "" {
+		t.Fatal("مجلد اسمه Windows اتقبل")
+	}
+	b, err := os.ReadFile("ui/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(b)
+	if !strings.Contains(html, `id="isodest"`) {
+		t.Fatal("مفيش خانة مكان التنزيل في الصفحة")
+	}
+	if !strings.Contains(html, "النسخة بتتكتب على D: بضغطتك") {
+		t.Fatal("مفيش نص بيقول إن الكتابة على D: بضغطة منه")
+	}
+	js, err := os.ReadFile("ui/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(js), "Dest: dest") {
+		t.Fatal("الواجهة مش بتبعت مكان التنزيل")
+	}
+}
+
+// ١٠) تأكيد الترقية: مفيش «اتحدّث» من غير قراءة البند نفسه.
+func TestWingetUpgradeNeedsOwnReadBack(t *testing.T) {
+	b, err := os.ReadFile("winget.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(b)
+	if !strings.Contains(src, "wingetInstalledVersion") {
+		t.Fatal("مفيش قراءة للبند نفسه بعد الترقية")
+	}
+	if !strings.Contains(src, "مش قادر أتأكد") {
+		t.Fatal("مفيش نص «مش قادر أتأكد» لما البند يختفي")
+	}
+	// أسماء فيها نقط: البند لازم يتقرا كامل بمعرّفه مش باسم البرنامج.
+	line := "Node.js LTS                 OpenJS.NodeJS.LTS        20.11.0   22.2.0    winget"
+	items := parseWingetTable(line)
+	if len(items) != 1 || items[0].ID != "OpenJS.NodeJS.LTS" {
+		t.Fatalf("سطر فيه اسم بنقطة اتقرا غلط: %+v", items)
+	}
+	if items[0].Name != "Node.js LTS" || items[0].Version != "20.11.0" {
+		t.Fatalf("اسم/نسخة غلط: %+v", items[0])
+	}
+	inst := parseWingetInstalled("Name        Id                      Version\n" +
+		"----------------------------------------------\n" +
+		"Node.js LTS OpenJS.NodeJS.LTS       22.2.0\n")
+	if len(inst) != 1 || inst[0].Version != "22.2.0" {
+		t.Fatalf("قراءة البند المثبّت غلط: %+v", inst)
+	}
+}
+
+// ١١) كل تاب عرض لازم يبقى عليه تعليم «مقترح» — بما فيها اللي الفحص رجّعه.
+func TestAllReadOnlyTabsAreLabelled(t *testing.T) {
+	b, err := os.ReadFile("ui/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(b)
+	if n := strings.Count(html, "مقترح — مش بيتنفّذ"); n < 7 {
+		t.Fatalf("عدد الأقسام المعلّمة «مقترح» %d — لازم ٧ على الأقل", n)
+	}
+	for _, id := range []string{"log", "advisor", "health", "ai"} {
+		i := strings.Index(html, `<section id="`+id+`"`)
+		if i < 0 {
+			t.Fatalf("قسم %s مش موجود", id)
+		}
+		chunk := html[i:min(i+400, len(html))]
+		if !strings.Contains(chunk, "مقترح — مش بيتنفّذ") {
+			t.Fatalf("قسم %s من غير تعليم «مقترح»", id)
+		}
+	}
+}

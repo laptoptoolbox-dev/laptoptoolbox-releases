@@ -58,10 +58,18 @@ func parseWingetTable(out string) []wgUpgrade {
 		var idStart, idEnd = -1, -1
 		for _, loc := range wgIDToken.FindAllStringSubmatchIndex(t, -1) {
 			tok := t[loc[4]:loc[5]]
-			if wgValidID(tok) {
-				idStart, idEnd = loc[4], loc[5]
-				break
+			if !wgValidID(tok) {
+				continue
 			}
+			// 1.4.4: الأسماء اللي فيها نقط (زي «Node.js LTS») كانت بتتلخبط مع
+			// المعرّف. الشرط الجديد: المعرّف الحقيقي هو اللي بعده قيمتين
+			// شكلهم نسخة (فيهم رقم على الأقل).
+			after := strings.Fields(t[loc[5]:])
+			if len(after) < 2 || !wgLooksVersion(after[0]) || !wgLooksVersion(after[1]) {
+				continue
+			}
+			idStart, idEnd = loc[4], loc[5]
+			break
 		}
 		if idStart < 0 {
 			continue
@@ -88,6 +96,25 @@ func parseWingetTable(out string) []wgUpgrade {
 // wgIDToken: المعرّف زي Vendor.App أو microsoft.edge — حروف وأرقام ونقطة،
 // ومحاط بمسافة أو بداية/نهاية السطر.
 var wgIDToken = regexp.MustCompile(`(^|\s)([A-Za-z0-9][A-Za-z0-9._+-]*\.[A-Za-z0-9][A-Za-z0-9._+-]*)(\s|$)`)
+
+// wgLooksVersion: قيمة شكلها رقم نسخة — فيها رقم واحد على الأقل، ومفيهاش
+// مسافات (النسخ في winget زي 1.2.3 أو 24.08 أو 1.0.0-beta).
+func wgLooksVersion(s string) bool {
+	if s == "" {
+		return false
+	}
+	hasDigit := false
+	for _, r := range s {
+		if r >= '0' && r <= '9' {
+			hasDigit = true
+			continue
+		}
+		if !strings.ContainsRune(".-+_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", r) {
+			return false
+		}
+	}
+	return hasDigit
+}
 
 // wgIsSeparator: سطر الفواصل اللي winget بيحطه تحت العناوين.
 func wgIsSeparator(line string) bool {
@@ -198,33 +225,86 @@ func wingetUpgradeOne(id string) (before string, after string, okUp bool, why st
 		[]string{"upgrade", "--id", it.ID, "--exact", "--silent",
 			"--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"},
 		nil, 15*time.Minute)
-	// الحكم من إعادة القراءة، مش من رمز الخروج.
-	list, listWhy := wingetListUpgrades()
+	// 1.4.4: الحكم من قراءة البند نفسه (winget list --id --exact)، مش من
+	// اختفائه من قايمة التحديثات. الاختفاء مش دليل: ممكن يكون البند اتشال
+	// من المصدر، أو القايمة اتغيرت. من غير قراءة = «مش قادر أتأكد».
+	installed, listWhy := wingetInstalledVersion(it.ID)
 	if listWhy != "" {
-		return before, "", false, "الأمر خلص بس مش قادر أقرا القايمة تاني: " + listWhy
+		return before, "", false, "الأمر خلص بس مش قادر أتأكد من النسخة: " + listWhy
 	}
-	after = ""
-	stillThere := false
-	for _, x := range list {
-		if strings.EqualFold(x.ID, it.ID) {
-			stillThere = true
-			after = x.Version
-			break
+	if installed == "" {
+		return before, "", false, "مش قادر أتأكد: البند مش ظاهر في قايمة winget بعد المحاولة، ومش هعتبره اتحدّث"
+	}
+	after = installed
+	if r.TimedOut {
+		return before, after, false, "الترقية أخدت أكتر من ١٥ دقيقة ووقفتها، والنسخة اللي على الجهاز " + after
+	}
+	if !strings.EqualFold(after, it.Available) {
+		msg := "لسه على النسخة " + after + " والمتاح " + it.Available
+		if r.Code != 0 {
+			msg += " — winget رجع برمز " + itoa(r.Code)
+		}
+		return before, after, false, msg
+	}
+	return before, after, true, ""
+}
+
+// wingetInstalledVersion: النسخة المثبّتة لبند واحد، من قراءة الجهاز نفسه.
+// بترجّع نص فاضي لو البند مش موجود في القايمة.
+func wingetInstalledVersion(id string) (string, string) {
+	if !wgValidID(id) {
+		return "", "معرّف غير صالح"
+	}
+	r := runCmdTimeout("winget.exe",
+		[]string{"list", "--id", id, "--exact", "--accept-source-agreements", "--disable-interactivity"},
+		nil, 90*time.Second)
+	if r.TimedOut {
+		return "", "قراءة البند أخدت أكتر من ٩٠ ثانية"
+	}
+	items := parseWingetInstalled(r.Out)
+	for _, it := range items {
+		if strings.EqualFold(it.ID, id) {
+			return it.Version, ""
 		}
 	}
-	if !stillThere {
-		// مبقى في القايمة = النسخة اللي عنده بقت الأحدث.
-		after = it.Available
-		return before, after, true, ""
+	return "", ""
+}
+
+// parseWingetInstalled: بيقرا جدول winget list (اسم، معرّف، نسخة، [متاح]، مصدر).
+// نفس فكرة parseWingetTable بس من غير عمود «متاح».
+func parseWingetInstalled(out string) []wgUpgrade {
+	lines := strings.Split(strings.ReplaceAll(out, "\r\n", "\n"), "\n")
+	items := []wgUpgrade{}
+	for _, l := range lines {
+		t := strings.TrimRight(l, " \t")
+		if strings.TrimSpace(t) == "" || wgIsSeparator(t) {
+			continue
+		}
+		var idStart, idEnd = -1, -1
+		for _, loc := range wgIDToken.FindAllStringSubmatchIndex(t, -1) {
+			tok := t[loc[4]:loc[5]]
+			if !wgValidID(tok) {
+				continue
+			}
+			after := strings.Fields(t[loc[5]:])
+			if len(after) < 1 || !wgLooksVersion(after[0]) {
+				continue
+			}
+			idStart, idEnd = loc[4], loc[5]
+			break
+		}
+		if idStart < 0 {
+			continue
+		}
+		name := strings.TrimSpace(t[:idStart])
+		id := strings.TrimSpace(t[idStart:idEnd])
+		rest := strings.Fields(strings.TrimSpace(t[idEnd:]))
+		if name == "" || len(rest) < 1 {
+			continue
+		}
+		items = append(items, wgUpgrade{Name: name, ID: id, Version: rest[0]})
 	}
-	if r.TimedOut {
-		return before, after, false, "الترقية أخدت أكتر من ١٥ دقيقة ووقفتها، والنسخة لسه " + after
-	}
-	msg := "لسه محتاج تحديث بعد المحاولة (النسخة " + after + ")"
-	if r.Code != 0 {
-		msg += " — winget رجع برمز " + itoa(r.Code)
-	}
-	return before, after, false, msg
+	return items
 }
 
 var errWingetBusy = errors.New("في ترقية شغالة دلوقتي")
