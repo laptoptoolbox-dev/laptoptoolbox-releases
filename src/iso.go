@@ -396,6 +396,32 @@ func isoRunSetup(drive string) error {
 	return nil
 }
 
+// isoStart (1.4.12): نفس المسار اللي الشات بيستخدمه، ومتاح كمان من القناة
+// عشان أنيس يقدر يبدأ التنزيل بنفسه. المكان لازم يكون اختيار صريح،
+// والمساحة بتتفحص قبل أي تنزيل.
+func isoStart(edition string, pick msLink, destArg string) (map[string]any, string) {
+	dir := downloadsDir()
+	if d := strings.TrimSpace(destArg); d != "" {
+		clean, why := isoDestOK(d)
+		if why != "" {
+			return nil, why
+		}
+		dir = clean
+	}
+	if ok, msg := needSpace(dir, 6*GB); !ok {
+		return nil, msg + " المكان: " + dir
+	}
+	name := "Windows10_" + sanitizeName(pick.Lang) + "_x64.iso"
+	if edition != "10" {
+		name = "Windows11_" + sanitizeName(pick.Lang) + "_x64.iso"
+	}
+	dest := filepath.Join(dir, name)
+	if err := isoDownload(pick.URL, dest); err != nil {
+		return nil, err.Error()
+	}
+	return map[string]any{"ok": true, "path": dest, "lang": pick.Lang, "dir": dir}, ""
+}
+
 func registerISO(mux *http.ServeMux) {
 	mux.HandleFunc("/api/iso/offers", guard(func(w http.ResponseWriter, r *http.Request) {
 		edition := msWin11Edition
@@ -440,31 +466,12 @@ func registerISO(mux *http.ServeMux) {
 				break
 			}
 		}
-		// 1.4.4: المكان اللي المستخدم يختاره — وده اللي بيسمح بالتنزيل على D:
-		// من غير ما البرنامج يكتب هناك من نفسه. الاختيار ده بيحصل بضغطة منه.
-		dir := downloadsDir()
-		if d := strings.TrimSpace(in.Dest); d != "" {
-			clean, why := isoDestOK(d)
-			if why != "" {
-				js(w, map[string]any{"ok": false, "why": why})
-				return
-			}
-			dir = clean
-		}
-		if ok, msg := needSpace(dir, 6*GB); !ok {
-			js(w, map[string]any{"ok": false, "why": msg + " المكان: " + dir})
+		out, why := isoStart(edition, pick, in.Dest)
+		if why != "" {
+			js(w, map[string]any{"ok": false, "why": why})
 			return
 		}
-		name := "Windows10_" + sanitizeName(pick.Lang) + "_x64.iso"
-		if edition != "10" {
-			name = "Windows11_" + sanitizeName(pick.Lang) + "_x64.iso"
-		}
-		dest := filepath.Join(dir, name)
-		if err := isoDownload(pick.URL, dest); err != nil {
-			js(w, map[string]any{"ok": false, "why": err.Error()})
-			return
-		}
-		js(w, map[string]any{"ok": true, "path": dest, "lang": pick.Lang, "dir": dir})
+		js(w, out)
 	}))
 	mux.HandleFunc("/api/iso/progress", guard(func(w http.ResponseWriter, r *http.Request) {
 		st := isoSnapshot()

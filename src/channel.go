@@ -66,6 +66,8 @@ var allowedCmds = map[string]string{
 	"facts":         "أرقام الجهاز المطلقة: الرام كلها وفاضيها، كل قرص بحجمه وفاضيه، وعدد بنود بدء التشغيل (قراءة فقط، أرقام فقط بلا أي اسم برنامج)",
 	"repair-list":   "قايمة بنود الإصلاح بحالتها (قراءة فقط، بأسماء البنود فقط)",
 	"repair-apply":  "تنفيذ بند إصلاح واحد بمعرّفه من القايمة، مع تسجيل التراجع. بيقف على موافقة المستخدم على الشاشة",
+	"iso-start":     "بدء تنزيل نسخة ويندوز الرسمية من مايكروسوفت على المكان اللي المستخدم حدده (D: افتراضيًا). بيقف على موافقة المستخدم",
+	"iso-progress":  "تقدّم تنزيل نسخة ويندوز: النسبة والسرعة والمتبقي (قراءة فقط)",
 	"speed-apply":   "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
 	"clean-apply":   "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
 	"update":        "تحديث ذاتي: قراءة المانيفست والتحقق منه وتنزيل النسخة الجديدة وتجهيز المساعد",
@@ -89,6 +91,8 @@ var cmdTitles = map[string]string{
 	"facts":         "أرقام الجهاز",
 	"repair-list":   "قايمة بنود الإصلاح",
 	"repair-apply":  "تنفيذ بند إصلاح واحد",
+	"iso-start":     "تنزيل نسخة ويندوز",
+	"iso-progress":  "تقدّم تنزيل ويندوز",
 	"speed-apply":   "تنفيذ بنود التسريع",
 	"clean-apply":   "تنفيذ بنود التنظيف",
 	"update":        "تحديث البرنامج",
@@ -125,14 +129,14 @@ func cmdItems() []map[string]any {
 // في allowedCmds وهو مش في readOnly ولا في approvalCmds.
 var readOnly = map[string]bool{
 	"ping": true, "scan": true, "scan-detail": true, "log": true,
-	"diag": true, "detail": true, "speed-list": true, "clean-list": true,
+	"diag": true, "detail": true, "speed-list": true, "clean-list": true, "iso-progress": true,
 	"clean-last": true, "recycle-probe": true, "space-top": true,
 	"facts": true, "repair-list": true,
 }
 
 // approvalCmds: أوامر بتغيّر حاجة — كلها بتمر على مسار الموافقة على الشاشة.
 var approvalCmds = map[string]bool{
-	"restart": true, "speed-apply": true, "clean-apply": true, "update": true,
+	"restart": true, "speed-apply": true, "clean-apply": true, "update": true, "iso-start": true,
 	"repair-apply": true,
 }
 
@@ -1368,6 +1372,18 @@ func runCommand(c *command) (map[string]any, error) {
 		return speedListPayload(time.Now())
 	case "clean-list":
 		return cleanListPayload(time.Now()), nil
+	case "iso-progress":
+		st := isoSnapshot()
+		pct := 0
+		if st.Total > 0 {
+			pct = int(st.Got * 100 / st.Total)
+		}
+		return map[string]any{
+			"ok": true, "percent": pct, "downloaded": st.Got, "total": st.Total,
+			"done": st.Done, "active": st.Active, "why": st.Err, "path": st.Path, "sha256": st.SHA256,
+		}, nil
+	case "iso-start":
+		return isoStartCmd(c.Arg, time.Now())
 	case "speed-apply":
 		return speedApply(c.Arg, time.Now())
 	case "clean-apply":

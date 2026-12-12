@@ -110,18 +110,55 @@ function homeResult(s, a) {
 // ===== 1.4.12: الشاشة الأولى بقت محادثة =====
 // الأرقام فوق، والبرنامج بيسأل «أقدر أعمل إيه؟»، والمستخدم بيختار أوبشن،
 // والنتيجة وكارت القرار بيظهروا في نفس الشاشة — مفيش تنقّل تابات.
-function chatBubble(text, who) {
+function chatBubble(text, who, kind) {
   const log = $('#chatlog');
   if (!log) return null;
-  const b = el('div', 'bub ' + (who || 'bot'));
+  const b = el('div', 'bub ' + (who || 'bot') + (kind ? ' ' + kind : ''));
+  const body = el('span', 'bubbody');
   String(text).split('\n').forEach((line, i) => {
-    if (i) b.appendChild(document.createElement('br'));
-    b.appendChild(document.createTextNode(line));
+    if (i) body.appendChild(document.createElement('br'));
+    body.appendChild(document.createTextNode(line));
   });
+  b.appendChild(body);
+  const now = new Date();
+  b.appendChild(el('span', 'bubtime', ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2)));
   log.appendChild(b);
   log.scrollTop = log.scrollHeight;
   return b;
 }
+// «بيشتغل…» بنقاط متحركة — بتتقفل أول ما النتيجة توصل.
+function chatTyping(text) {
+  const b = chatBubble(text || 'بشتغل', 'bot', 'typing');
+  if (!b) return { stop() {} };
+  const dots = el('span', 'dots');
+  b.appendChild(dots);
+  return { stop() { if (b.parentNode) b.parentNode.removeChild(b); } };
+}
+// شريط تقدّم حقيقي: بيتحدّث من الجهاز، ومفيش رقم بيتكتب من عندنا.
+function chatProgress(title) {
+  const b = chatBubble(title, 'bot');
+  if (!b) return { update() {}, done() {}, fail() {} };
+  const body = b.querySelector('.bubbody');
+  // <progress> بدل div بعرض inline: الصفحة فيها CSP بيمنع أي style مكتوب في الـHTML.
+  const bar = el('progress', 'pbar');
+  bar.setAttribute('max', '100');
+  bar.setAttribute('value', '0');
+  const line = el('div', 'pline', '…');
+  b.appendChild(bar);
+  b.appendChild(line);
+  return {
+    update(pct, sub) {
+      const p = Math.max(0, Math.min(100, Number(pct) || 0));
+      bar.setAttribute('value', String(p));
+      line.textContent = sub || (p + '%');
+      const log = $('#chatlog');
+      if (log) log.scrollTop = log.scrollHeight;
+    },
+    done(t) { if (body) body.textContent = t; bar.hidden = true; line.textContent = ''; },
+    fail(why) { if (body) body.textContent = 'فشل: ' + why; b.classList.add('err'); bar.hidden = true; line.textContent = ''; },
+  };
+}
+function chatError(why) { return chatBubble('فشل: ' + (why || 'سبب غير معروف'), 'bot', 'err'); }
 function chatCard(title, text, actions) {
   const log = $('#chatlog');
   if (!log) return null;
@@ -143,45 +180,90 @@ function chatCard(title, text, actions) {
 }
 async function chatAct(act, btn) {
   if (btn) btn.disabled = true;
+  const fmt = (b) => (b >= 1024 * 1024 * 1024 ? (b / 1073741824).toFixed(2) + ' جيجا' : Math.round(b / 1048576) + ' ميجا');
   try {
     if (act === 'scan') {
       chatBubble('افحص الجهاز', 'me');
-      chatBubble('بفحص… النتيجة هتظهر هنا.');
+      const wait = chatTyping('بفحص الجهاز');
       await scan();
+      wait.stop();
       chatBubble(lastScanText || 'الفحص خلص.', 'bot');
       return;
     }
+
     if (act === 'speed') {
       chatBubble('سرّع الجهاز', 'me');
       const r = await fetch('/api/speed/list').then((x) => x.json());
-      const rows = (r && (r.items || r.rows)) || [];
-      const on = rows.filter((x) => x && (x.on === true || x.state === 'on')).length;
-      let t = 'بنود بدء التشغيل اللي أقدر أتحكم فيها: ' + rows.length + ' بند';
-      if (on) t += '، منها ' + on + ' شغال';
-      t += '. افتح تاب «تسريع الجهاز» للتحكم في بند بند.';
-      chatBubble(t, 'bot');
+      if (!r || r.ok === false) { chatBubble('مش قادر أقرا بنود بدء التشغيل: ' + ((r && r.why) || 'سبب غير معروف'), 'bot'); return; }
+      const rows = (r.items || []).filter((x) => x && x.name);
+      if (!rows.length) { chatBubble('مفيش بنود بدء تشغيل أقدر أتحكم فيها بحسابك الحالي.', 'bot'); return; }
+      const on = rows.filter((x) => x.state === 'on').length;
+      const c = chatCard('بنود بدء التشغيل', rows.length + ' بند، منها ' + on + ' شغال. اختار اللي تحبه وهيتم فورًا من هنا.', rows.slice(0, 6).map((x) => ({
+        label: (x.state === 'on' ? 'أوقف: ' : 'شغّل: ') + x.name,
+        ghost: x.state === 'on',
+        run: async () => {
+          const mode = x.state === 'on' ? 'off' : 'on';
+          const res = await post('/api/speed/apply', { Name: x.name, Mode: mode, Confirmed: true });
+          if (res && res.ok) chatBubble((mode === 'off' ? 'اتوقف: ' : 'اتشغّل: ') + x.name, 'bot');
+          else chatBubble('مش اتنفّذ ' + x.name + ': ' + ((res && res.why) || 'سبب غير معروف'), 'bot');
+        },
+      })));
+      if (c) chatBubble('كل تغيير بيتسجل، وترجع تعيده من نفس المكان.', 'bot');
       return;
     }
+
     if (act === 'space') {
       chatBubble('وفّر مساحة', 'me');
-      const r = await fetch('/api/space/top').then((x) => x.json());
-      const rows = (r && (r.items || r.rows || r.folders)) || [];
-      if (!rows.length) {
-        chatBubble(r && r.why ? ('مش قادر أقيس: ' + r.why) : 'مش قادر أقرا أكبر المجلدات دلوقتي.', 'bot');
+      const wait = chatTyping('بقيس الملفات اللي ممكن تتشال');
+      const r = await post('/api/clean/scan');
+      wait.stop();
+      if (!r || r.ok === false) { chatBubble('مش قادر أقيس: ' + ((r && r.why) || 'سبب غير معروف'), 'bot'); return; }
+      const rows = (r.items || r.rows || []).filter((x) => x && x.id);
+      const free = r.freeBytes || r.free || 0;
+      const can = rows.filter((x) => x.known !== false && (x.bytes || 0) > 0 && !x.strong && !x.admin);
+      if (!can.length) {
+        chatBubble('مفيش بند أقدر أنفّذه من هنا بحسابك الحالي' + (rows.length ? ' (الباقي محتاج صلاحية مدير أو مالوش رجوع).' : '.'), 'bot');
         return;
       }
-      const G = 1024 * 1024 * 1024;
-      const fmt = (b) => (b >= G ? (b / G).toFixed(2) + ' جيجا' : Math.round(b / 1048576) + ' ميجا');
-      const top = rows.slice(0, 5).map((x) => '• ' + (x.name || x.path || '—') + ' — ' + fmt(x.bytes || x.size || 0));
-      chatBubble('أكبر خمس حاجات واخدة مساحة:\n' + top.join('\n'), 'bot');
+      const total = can.reduce((a, x) => a + (x.bytes || 0), 0);
+      chatCard('أقدر أحرّر ' + fmt(total), 'البنود دي قابلة للتنفيذ من غير صلاحية مدير، والحذف نهائي داخل البند الواحد.',
+        can.slice(0, 4).map((x) => ({
+          label: 'نظّف: ' + x.name + ' (' + fmt(x.bytes || 0) + ')',
+          run: async () => {
+            const before = free;
+            const res = await post('/api/clean/run', { ID: x.id, Confirmed: true });
+            if (res && res.ok !== false) {
+              const r2 = await post('/api/clean/scan');
+              const after = (r2 && (r2.freeBytes || r2.free)) || 0;
+              chatBubble('اتنفّذ: ' + x.name + '. الفاضي قبل ' + fmt(before) + ' ← بعد ' + fmt(after) + '.', 'bot');
+            } else {
+              chatBubble('مش اتنفّذ ' + x.name + ': ' + ((res && (res.why || res.reason)) || 'سبب غير معروف'), 'bot');
+            }
+          },
+        })));
       return;
     }
+
+    if (act === 'install') { chatBubble('سطّب ويندوز', 'me'); await installSpaceStep(); return; }
     if (act === 'update') {
       chatBubble('حدّث البرنامج', 'me');
+      const wt = chatTyping('بتأكد من آخر نسخة');
       const r = await post('/api/update/check');
-      const v = (r && (r.version || (r.manifest && r.manifest.version))) || '';
-      chatBubble(r && r.ok === false ? ('مش قادر أتحقق: ' + (r.why || 'سبب غير معروف'))
-        : (v ? ('أحدث نسخة متاحة: ' + v + '. لو فيها جديد هتلاقي زرار التثبيت في تاب «التحديثات».') : 'مفيش نسخة جديدة معروفة دلوقتي.'), 'bot');
+      wt.stop();
+      if (!r) { chatBubble('مش قادر أتحقق من التحديث دلوقتي.', 'bot'); return; }
+      if (r.ok === false) { chatBubble('مش قادر أتحقق من التحديث: ' + (r.why || 'سبب غير معروف'), 'bot'); return; }
+      const have = r.current || r.version || '';
+      if (r.available && (r.newVersion || r.latest)) {
+        chatCard('فيه نسخة أحدث: ' + (r.newVersion || r.latest), 'عندك ' + have + '. التنزيل والتحقق بيتموا هنا، والتثبيت بعد ما تقفل البرنامج.', [{
+          label: 'نزّل وجهّز التثبيت',
+          run: async () => {
+            const res = await post('/api/update/apply');
+            chatBubble(res && res.ok !== false ? 'اتنزّل واتحقق منه، وجهّز التثبيت. اقفل البرنامج وافتحه وهيتركّب.' : ('مش اتنفّذ: ' + ((res && res.why) || 'سبب غير معروف')), 'bot');
+          },
+        }]);
+      } else {
+        chatBubble('أنت على أحدث نسخة (' + (have || 'الحالية') + ')، ومفيش أي حاجة تتنزّل.', 'bot');
+      }
       return;
     }
   } catch (e) {
@@ -190,6 +272,117 @@ async function chatAct(act, btn) {
     if (btn) btn.disabled = false;
   }
 }
+
+// ===== 1.4.12: مسار تسطيب ويندوز — أربع خطوات، كل واحدة مقيسة من الجهاز =====
+// ١) مساحة  ٢) نسخة ويندوز (تنزيل + تحقق بصمة)  ٣) نسخة احتياطية متحققة  ٤) تشغيل setup
+// مفيش «تم» من غير رقم مقيس، وأي خطوة مالهاش رجوع بتقف على ضغطة.
+const GB = 1073741824;
+const fmtB = (b) => (b >= GB ? (b / GB).toFixed(2) + ' جيجا' : Math.round(b / 1048576) + ' ميجا');
+
+function chatBubbleLive(text) {
+  const b = chatBubble(text, 'bot');
+  return (t) => { if (b) b.textContent = t; };
+}
+
+async function installSpaceStep() {
+  const say = chatBubbleLive('الخطوة ١ — بقيس المساحة…');
+  const r = await post('/api/clean/scan');
+  const rows = (r && (r.items || r.rows)) || [];
+  const free = (r && (r.freeBytes || r.free)) || 0;
+  const can = rows.filter((x) => x && x.id && (x.bytes || 0) > 0 && !x.strong && !x.admin);
+  const total = can.reduce((a, x) => a + (x.bytes || 0), 0);
+  say('الخطوة ١ — المساحة: الفاضي على قرص النظام ' + fmtB(free) + '. ' +
+    (can.length ? ('أقدر أحرّر ' + fmtB(total) + ' من غير صلاحية مدير.') : 'مفيش بند أقدر أحرّره من هنا (الباقي محتاج مدير أو مالوش رجوع).'));
+  if (can.length) {
+    chatCard('حرّر مساحة قبل التسطيب', 'البنود دي قابلة للتنفيذ من هنا، والحذف نهائي داخل البند الواحد.',
+      can.slice(0, 3).map((x) => ({
+        label: 'نظّف: ' + x.name + ' (' + fmtB(x.bytes || 0) + ')',
+        run: async () => {
+          const res = await post('/api/clean/run', { ID: x.id, Confirmed: true });
+          const r2 = await post('/api/clean/scan');
+          const after = (r2 && (r2.freeBytes || r2.free)) || 0;
+          chatBubble(res && res.ok !== false ? ('اتنفّذ ' + x.name + '. الفاضي بقى ' + fmtB(after) + '.') : ('مش اتنفّذ: ' + ((res && res.why) || 'سبب غير معروف')), 'bot');
+        },
+      })));
+  }
+  chatCard('كمّل للخطوة ٢', 'بعد كده ننزّل نسخة ويندوز الرسمية على D: ونتحقق من بصمتها.', [{
+    label: 'نزّل نسخة ويندوز', run: () => installIsoStep(),
+  }]);
+}
+
+async function installIsoStep() {
+  const prog = chatProgress('الخطوة ٢ — بنزّل نسخة ويندوز على D:');
+  const d = await post('/api/iso/download', { Edition: '11', Dest: 'D:\\' });
+  if (!d || d.ok === false) {
+    prog.fail((d && d.why) || 'سبب غير معروف');
+    return;
+  }
+  const timer = setInterval(async () => {
+    try {
+      const p = await fetch('/api/iso/progress').then((x) => x.json());
+      const st = (p && p.state) || {};
+      const pct = st.percent || st.pct || 0;
+      const sp = st.speed || st.mbps || '';
+      const got = st.downloaded || st.got || 0;
+      const tot = st.total || st.size || 0;
+      const eta = st.eta || st.remaining || '';
+      let sub = pct + '%';
+      if (sp) sub += ' · ' + sp;
+      if (tot) sub += ' · ' + fmtB(got) + ' من ' + fmtB(tot);
+      if (eta) sub += ' · باقي ' + eta;
+      prog.update(pct, sub);
+      if (st.done) {
+        clearInterval(timer);
+        prog.done('الخطوة ٢ — النسخة نزلت كاملة.');
+        const v = await fetch('/api/iso/verify?path=' + encodeURIComponent(st.path || '')).then((x) => x.json());
+        if (v && v.ok !== false) chatBubble('الخطوة ٢ — البصمة مطابقة، النسخة جاهزة.', 'bot');
+        else chatError('النسخة ناقصة أو مش متحققة: ' + ((v && v.why) || 'سبب غير معروف'));
+        chatCard('كمّل للخطوة ٣', 'النسخة جاهزة. الخطوة الجاية نسخة احتياطية متحققة قبل أي تسطيب.', [{
+          label: 'اعمل نسخة احتياطية', run: () => installBackupStep(),
+        }]);
+      }
+      if (st.error || st.why) { clearInterval(timer); prog.fail(st.error || st.why); }
+    } catch (e) {}
+  }, 2000);
+}
+
+async function installBackupStep() {
+  const say = chatBubbleLive('الخطوة ٣ — بجهّز خطة النسخة الاحتياطية…');
+  const pl = await fetch('/api/backup/plan').then((x) => x.json());
+  if (!pl || pl.ok === false) { say('الخطوة ٣ — مش قادر أجهّز الخطة: ' + ((pl && pl.why) || 'سبب غير معروف')); return; }
+  const n = (pl.files || pl.count || 0);
+  const size = pl.bytes || 0;
+  say('الخطوة ٣ — النسخة الاحتياطية: ' + n + ' ملف، ' + fmtB(size) + '. الوجهة لازم تكون D:.');
+  chatCard('اعمل النسخة الاحتياطية على D:', 'مش هنتقدّم للتسطيب قبل ما النسخة تتحقق بالبصمة.', [{
+    label: 'ابدأ النسخ',
+    run: async () => {
+      const r = await post('/api/backup/run', { Confirmed: true });
+      const st = await fetch('/api/backup/state').then((x) => x.json());
+      if (r && r.ok !== false) {
+        chatBubble('الخطوة ٣ — خلص النسخ. التحقق: ' + ((st && st.verified) ? 'البصمات مطابقة' : 'لسه مش متحقق — ' + ((st && st.why) || 'شوف تاب النسخ الاحتياطي')), 'bot');
+        if (st && st.verified) chatCard('كمّل للخطوة ٤', 'النسخة متحققة. التسطيب ترقية في مكانها بتحتفظ بالملفات والبرامج.', [{ label: 'شغّل التسطيب', run: () => installRunStep() }]);
+      } else {
+        chatBubble('الخطوة ٣ — مش اتنفّذ: ' + ((r && r.why) || 'سبب غير معروف'), 'bot');
+      }
+    },
+  }]);
+}
+
+async function installRunStep() {
+  const say = chatBubbleLive('الخطوة ٤ — بركّب النسخة كقرص…');
+  const pr = await post('/api/iso/prepare', { Confirmed: true });
+  if (!pr || pr.ok === false) { say('الخطوة ٤ — مش قادر أركّب النسخة: ' + ((pr && pr.why) || 'سبب غير معروف')); return; }
+  const drive = (pr.prepare && (pr.prepare.drive || pr.prepare.Drive)) || '';
+  say('الخطوة ٤ — النسخة اتركّبت على ' + (drive || 'قرص جديد') + '.');
+  chatCard('ابدأ التسطيب', 'هيفتح معالج ويندوز. اختار «الاحتفاظ بالملفات والبرامج» (ترقية في مكانها). الجهاز هيعيد التشغيل كام مرة، وسيبه لوحده.', [{
+    label: 'شغّل setup',
+    run: async () => {
+      const r = await post('/api/iso/run', { Drive: drive, Confirmed: true });
+      chatBubble(r && r.ok !== false ? 'الخطوة ٤ — setup اشتغل. كمّل في نافذة ويندوز اللي فتحت.' : ('الخطوة ٤ — مش اشتغل: ' + ((r && r.why) || 'سبب غير معروف')), 'bot');
+    },
+  }]);
+}
+
 document.querySelectorAll('#chatopts .opt').forEach((b) => {
   b.addEventListener('click', () => chatAct(b.dataset.act, b));
 });
@@ -944,7 +1137,8 @@ $('#rfolder').addEventListener('click', async () => {
     box.textContent = 'مجلد التقرير: ' + r.path + (copied ? ' (نُسخ المسار)' : ' (النسخ غير مسموح، انسخه يدويًا من هنا)') + (r.opened ? '' : ' · لا يفتح مستكشف الملفات، لكن الملفات موجودة في هذا المسار.');
   } catch (e) { box.textContent = 'حدثت مشكلة: ' + errText(e); }
 });
-scan();
+// 1.4.12: مفيش فحص تلقائي عند الفتح — الشاشة الأولى أرقام وشات، والفحص
+// بيبدأ لما المستخدم يدوس «افحص الجهاز».
 
 // 1.3.15: نبضة. أي صفحة بقت من غير سيرفر حي بتعلن نفسها مقفولة بدل ما تفضل
 // تبان زي اللوحة الشغالة (ده اللي حصل مع تاب 8099 القديم).
@@ -984,6 +1178,9 @@ beat();
     b.hidden = false;
     b.textContent = 'البورت ' + w.port + ' · النسخة ' + w.version + ' · ' +
       (w.elevated ? 'يعمل كمسؤول' : 'مش شغال كمسؤول: بنود التنظيف اللي محتاجة صلاحية مدير هتترفض. اقفل البرنامج، وكليك يمين على LaptopToolbox.exe، واختر «تشغيل كمسؤول».');
+    // 1.4.12: تفاصيل التشخيص مكانها الأدوات المتقدمة، مش أول الشاشة.
+    const advBox = document.querySelector('details.adv');
+    if (advBox && b.parentNode) advBox.insertBefore(b, advBox.firstChild ? advBox.firstChild.nextSibling : null);
   } catch (e) {}
 })();
 
@@ -2620,3 +2817,9 @@ const bisodl = $('#bisodl'); if (bisodl) bisodl.addEventListener('click', isoDow
 const bisocmp = $('#bisocmp'); if (bisocmp) bisocmp.addEventListener('click', isoCompare);
 const bisoprep = $('#bisoprep'); if (bisoprep) bisoprep.addEventListener('click', isoPrepare);
 const bisorun = $('#bisorun'); if (bisorun) bisorun.addEventListener('click', isoRun);
+
+// 1.4.12: القائمة الجانبية مخفية في وضع الشات، وبتتفتح بزر واحد.
+const brailBtn = $('#brail');
+if (brailBtn) brailBtn.addEventListener('click', () => {
+  document.body.classList.toggle('showrail');
+});

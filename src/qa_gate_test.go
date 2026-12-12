@@ -81,6 +81,9 @@ func TestQAEveryNonReadOnlyCommandNeedsClick(t *testing.T) {
 		// 1.4.7: قايمة بنود الإصلاح — أسماء وحالات بس، قراءة فقط. (التنفيذ
 		// repair-apply محتاج موافقة على الشاشة.)
 		"repair-list": true,
+		// 1.4.12: تقدّم تنزيل ويندوز — قراءة حالة بس (نسبة وحجم)، مابيغيّرش حاجة.
+		// اللي بيغيّر هو iso-start، وهو في mutating وبيقف على ضغطة.
+		"iso-progress": true,
 	}
 	for cmd := range allowedCmds {
 		if readOnly[cmd] {

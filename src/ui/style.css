@@ -430,3 +430,31 @@ pre, .out {
 .adv { margin-top: 14px; border: 1px solid #22333f; border-radius: 14px; padding: 10px 14px; background: #0d1a22; }
 .adv > summary { cursor: pointer; font-size: 15px; color: #b8c8d6; }
 .adv[open] > summary { margin-bottom: 10px; }
+
+/* 1.4.12: وضع الشات — شاشة واحدة: أرقام في سطر + شات. مفيش تابات ظاهرة. */
+body.chatmode .rail { display: none; }
+body.chatmode.showrail .rail { display: flex; }
+body.chatmode .hdtext h1 { font-size: 17px; }
+body.chatmode .hdtext h1 .dm, body.chatmode .hdesc { display: none; }
+body.chatmode .hdrow { padding: 6px 0 2px; }
+.numstrip {
+  display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline;
+  margin: 10px 0 4px; padding: 10px 14px;
+  background: #0f1d27; border: 1px solid #22333f; border-radius: 12px;
+  font-size: 15px; color: #c8d6e2;
+}
+.numstrip span { white-space: nowrap; }
+.numstrip b { color: #f0f6fb; font-size: 16px; }
+.numstrip i { color: #8fa6b8; font-style: normal; font-size: 13px; }
+.railbtn { margin-left: 8px; }
+
+/* 1.4.12: الشات حي — وقت لكل رسالة، نقاط «بيشتغل»، شريط تقدّم حقيقي، فقاعة خطأ */
+.bub { position: relative; }
+.bubtime { display: block; margin-top: 4px; font-size: 11px; color: #7f95a6; text-align: left; }
+.bub.typing .dots::after { content: ''; animation: dots 1.2s steps(4, end) infinite; }
+@keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+.bub.err { border-color: #7a2b2b; background: #2a1414; color: #ffd9d9; }
+.pbar { display: block; width: 100%; height: 10px; margin-top: 8px; appearance: none; border: 1px solid #22333f; border-radius: 999px; background: #0a1620; }
+.pbar::-webkit-progress-bar { background: #0a1620; border-radius: 999px; }
+.pbar::-webkit-progress-value { background: linear-gradient(90deg, #3f7f5f, #6fd3a0); border-radius: 999px; }
+.pline { margin-top: 6px; font-size: 13px; color: #a8bccb; }
