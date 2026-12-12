@@ -342,6 +342,102 @@ document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', asy
     }
   }
 }));
+// ---- المحرك المحلي (1.3.58): موديل مفتوح على جهاز المستخدم ----
+// البرنامج بيكلم السيرفر بنفسه (127.0.0.1)، فمفيش CORS ولا حجب من المتصفح.
+let aiUp = '';
+let aiAbort = null;
+function aiSay(id, text) { const b = $(id); if (b) { b.hidden = !text; b.textContent = text || ''; } }
+async function aiScan() {
+  aiSay('#aistate', 'بيدوّر على سيرفر شغال…');
+  try {
+    const r = await fetch('/api/ai').then((x) => x.json());
+    if (!r || !r.ok) { aiSay('#aistate', 'مقدرتش أفحص السيرفرات. جرّب تاني.'); return; }
+    aiUp = r.up || '';
+    const upName = (r.servers || []).filter((s) => s.up).map((s) => s.name).join('، ');
+    aiSay('#aistate', aiUp ? ('سيرفر شغال: ' + upName + '.') : (r.hint || 'مفيش سيرفر شغال.'));
+    aiSay('#airec', r.rec ? ('الحجم المناسب لجهازك: ' + r.rec.size + ' — ' + r.rec.why) : '');
+    aiSay('#aicors', r.cors || '');
+    aiSay('#airo', r.readonly || '');
+    const bm = $('#baimodels'); if (bm) bm.hidden = !aiUp;
+    if (!aiUp) { const row = $('#airow'); if (row) row.hidden = true; const box = $('#aichatbox'); if (box) box.hidden = true; }
+  } catch (e) { aiSay('#aistate', 'مقدرتش أوصل للبرنامج. جرّب تاني.'); }
+}
+async function aiModels() {
+  if (!aiUp) { aiSay('#aistate', 'مفيش سيرفر شغال — شغّل LM Studio أو Ollama الأول.'); return; }
+  aiSay('#aistate', 'بجيب الموديلات…');
+  try {
+    const r = await post('/api/ai', { op: 'models', server: aiUp });
+    if (!r || !r.ok) { aiSay('#aistate', (r && r.why) || 'مقدرتش أجيب الموديلات.'); return; }
+    const sel = $('#aimodel');
+    if (sel) {
+      sel.textContent = '';
+      (r.models || []).forEach((m) => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.id; sel.appendChild(o); });
+    }
+    const row = $('#airow'), box = $('#aichatbox');
+    if (row) row.hidden = !(r.models || []).length;
+    if (box) box.hidden = !(r.models || []).length;
+    aiSay('#aistate', (r.models || []).length ? ('السيرفر بيدي ' + r.models.length + ' موديل. اختار واحد واكتب سؤالك.') : 'مفيش موديل محمّل على السيرفر.');
+  } catch (e) { aiSay('#aistate', 'مقدرتش أجيب الموديلات. جرّب تاني.'); }
+}
+async function aiSend() {
+  const sel = $('#aimodel'), inp = $('#aiin'), out = $('#aiout');
+  const model = sel && sel.value;
+  const text = inp && inp.value.trim();
+  if (!aiUp || !model || !text) { aiSay('#aistate', 'اختار موديل واكتب سؤال الأول.'); return; }
+  if (out) out.textContent = '';
+  const btn = $('#baisend'), stop = $('#baistop');
+  if (btn) btn.disabled = true;
+  if (stop) stop.hidden = false;
+  aiAbort = new AbortController();
+  try {
+    const resp = await fetch('/api/ai', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ op: 'chat', server: aiUp, model, messages: [{ role: 'user', content: text }] }),
+      signal: aiAbort.signal,
+    });
+    if (!resp.ok || !resp.body) {
+      let why = '';
+      try { why = (await resp.json()).why || ''; } catch (e) { why = ''; }
+      if (out) out.textContent = why || 'السيرفر رفض الطلب.';
+      return;
+    }
+    const reader = resp.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split('\n');
+      buf = lines.pop() || '';
+      for (const line of lines) {
+        const t = line.trim();
+        if (!t.startsWith('data:')) continue;
+        const payload = t.slice(5).trim();
+        if (payload === '[DONE]') continue;
+        try {
+          const j = JSON.parse(payload);
+          const d = j.choices && j.choices[0] && j.choices[0].delta;
+          if (d && d.content && out) out.textContent += d.content;
+        } catch (e) { /* سطر مش كامل */ }
+      }
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') { if (out) out.textContent += '\n\n[وقفت]'; }
+    else if (out) out.textContent += '\n\n[انقطع الاتصال بالسيرفر]';
+  } finally {
+    aiAbort = null;
+    if (btn) btn.disabled = false;
+    if (stop) stop.hidden = true;
+  }
+}
+if ($('#baiscan')) {
+  $('#baiscan').addEventListener('click', aiScan);
+  const bm = $('#baimodels'); if (bm) bm.addEventListener('click', aiModels);
+  const bs = $('#baisend'); if (bs) bs.addEventListener('click', aiSend);
+  const st = $('#baistop'); if (st) st.addEventListener('click', () => { if (aiAbort) aiAbort.abort(); });
+}
+
 // ---- قناة أوامر أنيس (1.3.1): حالة واضحة + قفل + موافقة على أوامر التغيير ----
 // 1.3.48: الاسم العربي الأول، والمعرّف التقني جنبه بخط صغير (هو اللي بيتكتب في واتساب).
 let cmdNameMap = {};

@@ -18,6 +18,7 @@
     <button class="tab" data-tab="install"><span class="dot"></span><span class="lbl">تثبيت ويندوز</span></button>
     <button class="tab" data-tab="remote"><span class="dot"></span><span class="lbl">التحكم من الهاتف</span></button>
     <button class="tab" data-tab="autoagent"><span class="dot"></span><span class="lbl">تشخيص تلقائي</span></button>
+    <button class="tab" data-tab="ai"><span class="dot"></span><span class="lbl">المحرك المحلي</span></button>
     <button class="tab" data-tab="log"><span class="dot"></span><span class="lbl">السجل</span></button>
   </nav>
   <div class="railfoot">
@@ -260,6 +261,20 @@
     <div class="row"><button id="rforgetall" class="btn ghost">انسَ كل الأجهزة (إعادة اقتران)</button></div>
     <div class="note">«انسَ» يزيل الجهاز من القائمة فورًا، ويمنعه من الدخول مجددًا، ويمسح أي جلسة مفتوحة منه. وبدونه يبقى الهاتف المسروق موثوقًا إلى الأبد.</div>
   </div>
+</section>
+<section id="ai" hidden>
+  <p class="note">المحرك المحلي: البرنامج بيدوّر على سيرفر موديلات شغال على جهازك (LM Studio على المنفذ 1234، Ollama على 11434، llama.cpp على 8080)، بيعرض موديلاته، وبيكلّمه من هنا. كل حاجة على جهازك: مفيش إنترنت ومفيش أي بيانات بتطلع، ومفيش موديل بيتنزّل من غير ما تعمله إنت بنفسك.</p>
+  <div class="row"><button id="baiscan" class="btn">دوّر على سيرفر شغال</button><button id="baimodels" class="btn ghost" hidden>هات الموديلات</button></div>
+  <div id="aistate" class="note"></div>
+  <div id="airec" class="note"></div>
+  <div id="aicors" class="note"></div>
+  <div id="airow" class="row" hidden><label class="note" for="aimodel">الموديل</label><select id="aimodel"></select></div>
+  <div id="aichatbox" hidden>
+    <div id="aiout" class="note" style="min-height:90px;white-space:pre-wrap"></div>
+    <div class="row"><textarea id="aiin" rows="3" style="flex:1" placeholder="اكتب سؤالك هنا…"></textarea></div>
+    <div class="row"><button id="baisend" class="btn">ابعت</button><button id="baistop" class="btn ghost" hidden>اقف</button></div>
+  </div>
+  <div class="note" id="airo">قراءة فقط: البرنامج بيدوّر ويعرض ويكلّم سيرفر شغّال إنت اللي شغّلته. مفيش أي حاجة بتتشغّل أو بتتقفل أو بتتنزّل من هنا.</div>
 </section>
 <section id="log" hidden>
   <p class="note">يُسجَّل هنا كل فحص وكل محاولة إجراء (على جهازك فقط).</p>

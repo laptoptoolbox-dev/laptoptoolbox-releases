@@ -19,6 +19,7 @@ import (
 var auditRoutes = []string{
 	"/",
 	"/api/actions",
+	"/api/ai",
 	"/api/advisor/done",
 	"/api/advisor/run",
 	"/api/autoagent",

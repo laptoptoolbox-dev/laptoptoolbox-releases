@@ -193,3 +193,15 @@ func nativeProbe(key string, timeout time.Duration) (Probe, bool) {
 	p.Data = rows
 	return p, true
 }
+
+// memTotalFree: الرام الكلية والفاضية لترشيح حجم الموديل. نفس النداء اللي
+// القياس بيستخدمه، من غير أي عملية جديدة.
+func memTotalFree() (int64, int64, bool) {
+	var m memoryStatusEx
+	m.Length = uint32(unsafe.Sizeof(m))
+	r, _, _ := procGlobalMemoryStatusEx.Call(uintptr(unsafe.Pointer(&m)))
+	if r == 0 || m.TotalPhys == 0 {
+		return 0, 0, false
+	}
+	return int64(m.TotalPhys), int64(m.AvailPhys), true
+}

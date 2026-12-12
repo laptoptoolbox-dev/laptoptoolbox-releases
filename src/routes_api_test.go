@@ -13,6 +13,7 @@ import (
 var apiRoutes = []string{
 	"/",
 	"/api/actions",
+	"/api/ai",
 	"/api/advisor/done",
 	"/api/advisor/run",
 	"/api/channel",
