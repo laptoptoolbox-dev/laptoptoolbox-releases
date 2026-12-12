@@ -1131,13 +1131,20 @@ function chatPendingCard(it) {
     chatBubble(line, 'bot', bad ? 'err' : '');
     loadPending();
   };
-  const left = pendLeft(it);
-  cardEl = chatCard('أمر من أنيس بانتظار موافقتك: ' + (it.title || cmdName(it.cmd)),
-    String(it.preview || '').slice(0, 200) + (left ? ' · ' + left : ''), [
+  const title = 'أمر من أنيس بانتظار موافقتك: ' + (it.title || cmdName(it.cmd));
+  cardEl = chatCard(title,
+    String(it.preview || '').slice(0, 200), [
     { label: 'موافق، نفّذ', run: row(true) },
     { label: 'رفض', ghost: true, run: row(false) },
   ]);
-  if (cardEl) chatPendingCards.set(it.id, cardEl);
+  if (cardEl) {
+    // 1.4.18: الوقت الباقي عنصر مستقل بيترّقى لوحده، والكارت نفسه بيشيل وقت الانتهاء.
+    cardEl.dataset.exp = it.expires || '';
+    cardEl.dataset.title = title;
+    const left = el('p', 'note pendleft', pendLeft(it));
+    cardEl.insertBefore(left, cardEl.querySelector('.chatacts'));
+    chatPendingCards.set(it.id, cardEl);
+  }
 }
 
 function renderPending(items) {
@@ -1202,6 +1209,27 @@ function reconcileChatPending(items) {
     chatBubble('انتهى وقت الأمر' + (title ? ' — ' + String(title).replace('أمر من أنيس بانتظار موافقتك: ', '') : '') + '. اطلب أمرًا جديدًا لو لسه محتاجه.', 'bot');
   });
 }
+
+// 1.4.18: عدّاد حي + انتهاء تلقائي. الكارت مايفضلش قابل للدوس بعد ما وقته يخلص.
+function pendTick() {
+  const nowMs = Date.now();
+  chatPendingCards.forEach((elx, id) => {
+    const exp = elx && elx.dataset ? elx.dataset.exp : '';
+    const lab = elx ? elx.querySelector('.pendleft') : null;
+    if (!exp) return;
+    const ms = Date.parse(exp) - nowMs;
+    if (!isFinite(ms)) return;
+    if (ms <= 0) {
+      const t = String((elx.dataset && elx.dataset.title) || '').replace('أمر من أنيس بانتظار موافقتك: ', '');
+      if (elx.parentNode) elx.parentNode.removeChild(elx);
+      chatPendingCards.delete(id);
+      chatBubble('انتهى وقت الأمر' + (t ? ' — ' + t : '') + '. اطلب أمرًا جديدًا لو لسه محتاجه.', 'bot');
+      return;
+    }
+    if (lab) lab.textContent = pendLeft({ expires: exp });
+  });
+}
+setInterval(pendTick, 20000);
 
 async function loadPending() {
   try {

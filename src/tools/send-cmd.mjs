@@ -55,7 +55,12 @@ const outTopic = inTopic.replace(/^ltb-c-/, 'ltb-r-');
 
 // نفس الشكل القانوني اللي البرنامج بيوقّع ويتحقق بيه بالحرف.
 function canonical(c) {
-  const w = (k, v) => k + ':' + Buffer.byteLength(v, 'utf8') + ':' + v + '\n';
+  // 1.4.18: أي حقل مش نص = خطأ صريح. الغلط اللي عدّى قبل كده كان Date
+  // بيتوقّع بشكل وبيوصل بشكل تاني، والتوقيع يطلع مش متحقق على الجهاز.
+  const w = (k, v) => {
+    if (typeof v !== 'string') throw new Error('حقل التوقيع «' + k + '» لازم يكون نص، وهو ' + typeof v);
+    return k + ':' + Buffer.byteLength(v, 'utf8') + ':' + v + '\n';
+  };
   return (
     DOMAIN + '\n' +
     w('id', c.id) + w('cmd', c.cmd) + w('arg', c.arg) + w('data', c.data) +
@@ -75,9 +80,17 @@ const c = {
   dev,
   ver: VERSION,
   issued: now.toISOString().replace(/\.\d{3}Z$/, 'Z'),
-  expires: new Date(now.getTime() + 30 * 60 * 1000) // 1.4.17: 30 دقيقة — 5 كانت قصيرة على المستخدم.toISOString().replace(/\.\d{3}Z$/, 'Z'),
+  // 1.4.18: لازم نص دايماً. كومنت اتحط قبل .toISOString فبلع التحويل،
+  // فبقى Date في الذاكرة ونص في JSON، والتوقيع بقى مايتحققش.
+  expires: new Date(now.getTime() + 30 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z'),
 };
 c.sig = crypto.sign(null, Buffer.from(canonical(c)), priv).toString('base64');
+// 1.4.18: تفريغ الظرف للتحقق المستقل (نفس الحقول اللي بتتبعت بالحرف).
+if (process.env.LTB_DUMP) {
+  fs.writeFileSync(process.env.LTB_DUMP, JSON.stringify(c));
+  console.log(JSON.stringify({ dumped: process.env.LTB_DUMP }));
+  process.exit(0);
+}
 
 // تحقق محلي من التوقيع قبل أي إرسال.
 const pubObj = crypto.createPublicKey({ key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(pubB64, 'base64')]), format: 'der', type: 'spki' });
