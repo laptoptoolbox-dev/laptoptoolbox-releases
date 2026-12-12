@@ -32,7 +32,7 @@ async function loadUndo() {
       row.appendChild(el('span', '', it.text + ' (' + it.at + ')'));
       const b = el('button', 'btn sm', 'تراجع');
       b.addEventListener('click', async () => {
-        if (!confirm('هيرجع: ' + it.text + '\n\nهل توافق؟')) return;
+        if (!armedConfirm('undo:' + it.id, 'هيرجع: ' + it.text)) return;
         b.disabled = true;
         try {
           const r = await fetch('/api/undo/run', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ID: it.id, Confirmed: true }) }).then((x) => x.json());
@@ -159,6 +159,22 @@ function chatProgress(title) {
   };
 }
 function chatError(why) { return chatBubble('فشل: ' + (why || 'سبب غير معروف'), 'bot', 'err'); }
+// 1.4.20: تأكيد بدون أي دايالوج متصفح. أول دوسة بتسأل في الشات،
+// وتاني دوسة على نفس الزرار خلال 15 ثانية بتنفّذ.
+const armedState = { key: '', until: 0 };
+function armedConfirm(key, question) {
+  const now = Date.now();
+  if (armedState.key === key && now < armedState.until) {
+    armedState.key = '';
+    armedState.until = 0;
+    return true;
+  }
+  armedState.key = key;
+  armedState.until = now + 15000;
+  chatBubble('متأكد؟ ' + question + ' — دوس تاني على نفس الزرار في 15 ثانية.', 'bot');
+  return false;
+}
+
 function chatCard(title, text, actions) {
   const log = $('#chatlog');
   if (!log) return null;
@@ -495,7 +511,7 @@ async function showActs() {
       const c = el('span', 'note', '');
       t.addEventListener('click', async () => {
         if (t.disabled) return;
-        if (!confirm(trialConfirmText(a.name))) return;
+        if (!armedConfirm('trial-startup:' + a.name, trialConfirmText(a.name))) return;
         t.disabled = true; c.textContent = 'بيجرّب ويرجّع…';
         await runTrial({ ID: 'speed', Name: a.name }, (res) => {
           t.disabled = false;
@@ -513,7 +529,7 @@ async function showActs() {
       const c = el('span', 'note', 'اتجرب واتشال في ' + (a.test_at || '—'));
       b.addEventListener('click', async () => {
         if (b.disabled) return;
-        if (!confirm('سيتم ' + (mode === 'on' ? 'تشغيل' : 'إيقاف') + ': ' + a.name + '\nالحالة الآن: ' + (a.state === 'on' ? 'شغّال' : 'متوقف') + '\nهيتسجّل في كارت التراجع، وتقدر ترجّعه بضغطة.')) return;
+        if (!armedConfirm('startup:' + a.name + ':' + mode, 'سيتم ' + (mode === 'on' ? 'تشغيل' : 'إيقاف') + ': ' + a.name + ' (الحالة الآن: ' + (a.state === 'on' ? 'شغّال' : 'متوقف') + ')، وهيتسجّل في كارت التراجع.')) return;
         b.disabled = true;
         c.textContent = 'جارٍ التنفيذ…';
         try {
@@ -567,7 +583,7 @@ async function showRepairs() {
       const c = el('span', 'note', '');
       t.addEventListener('click', async () => {
         if (t.disabled) return;
-        if (!confirm(trialConfirmText(it.title))) return;
+        if (!armedConfirm('trial:' + it.title, trialConfirmText(it.title))) return;
         t.disabled = true; c.textContent = 'بيجرّب ويرجّع…';
         await runTrial({ ID: it.id }, (res) => {
           t.disabled = false;
@@ -584,7 +600,7 @@ async function showRepairs() {
       const c = el('span', 'note', 'اتجرب واتشال في ' + (it.test_at || '—'));
       b.addEventListener('click', async () => {
         if (b.disabled) return;
-        if (!confirm('هيتم: ' + it.title + '\n' + it.what + '\n\nالخطورة: ' + it.risk + '\n\nهيتسجّل في كارت التراجع بحالته القديمة، وتقدر ترجّعه بضغطة.')) return;
+        if (!armedConfirm('apply:' + it.id, 'هيتم: ' + it.title + ' — ' + it.what + '. الخطورة: ' + it.risk + '. وهيتسجّل في كارت التراجع.')) return;
         b.disabled = true; c.textContent = 'جارٍ التنفيذ…';
         try {
           const res = await post('/api/repair/apply', { ID: it.id, Confirmed: true });
@@ -1357,7 +1373,7 @@ $('#share').addEventListener('click', async () => {
       const b1 = el('button', 'btn sm', 'افتح في واتساب');
       b1.addEventListener('click', () => window.open(p.url, '_blank'));
       const b2 = el('button', 'btn ghost sm', 'انسخ النص');
-      b2.addEventListener('click', () => copyText(p.text).then(() => { b2.textContent = 'نُسخ'; }).catch(() => { window.prompt('انسخ النص يدويًا:', p.text); }));
+      b2.addEventListener('click', () => copyText(p.text).then(() => { b2.textContent = 'نُسخ'; }).catch(() => { chatBubble('مش قادر أنسخ تلقائيًا — اختار النص بإيدك من الفقاعة اللي فوق.', 'bot', 'err'); }));
       const sp = el('span', 'b'); sp.appendChild(b1); sp.appendChild(b2);
       row.appendChild(sp);
       box.appendChild(row);
@@ -2051,7 +2067,7 @@ function drawClean(r) {
             });
             c.appendChild(er);
             const cp = el('button', 'btn sm', 'انسخ التعليمات');
-            cp.addEventListener('click', () => copyText(res.instruction || '').then(() => { cp.textContent = 'نُسخت'; }).catch(() => { window.prompt('انسخ التعليمات:', res.instruction || ''); }));
+            cp.addEventListener('click', () => copyText(res.instruction || '').then(() => { cp.textContent = 'نُسخت'; }).catch(() => { chatBubble('مش قادر أنسخ تلقائيًا — اختار التعليمات بإيدك من اللي فوق.', 'bot', 'err'); }));
             c.appendChild(cp);
             b.disabled = false;
             return;
@@ -2363,7 +2379,7 @@ $('#bdiagshare').addEventListener('click', async () => {
       const b1 = el('button', 'btn sm', 'افتح في واتساب');
       b1.addEventListener('click', () => window.open(p.url, '_blank'));
       const b2 = el('button', 'btn ghost sm', 'انسخ النص');
-      b2.addEventListener('click', () => copyText(p.text).then(() => { b2.textContent = 'نُسخ'; }).catch(() => { window.prompt('انسخ النص يدويًا:', p.text); }));
+      b2.addEventListener('click', () => copyText(p.text).then(() => { b2.textContent = 'نُسخ'; }).catch(() => { chatBubble('مش قادر أنسخ تلقائيًا — اختار النص بإيدك من الفقاعة اللي فوق.', 'bot', 'err'); }));
       const sp = el('span', 'b'); sp.appendChild(b1); sp.appendChild(b2);
       row.appendChild(sp);
       box.appendChild(row);

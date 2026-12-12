@@ -86,9 +86,10 @@ func TestNoBrowserDialogsAnywhere(t *testing.T) {
 			if strings.HasPrefix(code, "//") || strings.HasPrefix(code, "*") {
 				continue // الكومنت مش كود
 			}
-			for _, bad := range []string{"window.confirm", "window.alert"} {
-				if strings.Contains(code, bad) {
-					t.Fatalf("%s سطر %d فيه %s — استخدم كارت أو صف أزرار في الصفحة بدله", f, i+1, bad)
+			// 1.4.20: أي صيغة — window.confirm أو confirm العارية أو alert.
+			for _, bad := range []string{"confirm(", "alert(", "prompt("} {
+				if strings.Contains(code, bad) && !strings.Contains(code, "armedConfirm(") {
+					t.Fatalf("%s سطر %d فيه %s — استخدم armedConfirm أو كارت في الصفحة", f, i+1, bad)
 				}
 			}
 		}

@@ -502,3 +502,14 @@ body.chatmode .hdrow { padding: 6px 0 2px; }
   background:transparent;color:var(--ink);border-color:var(--line);
 }
 #panels .row .btn ~ .btn:hover{border-color:var(--gold-dim)}
+
+/* 1.4.20: في أي صف جوه أي قسم، الزرار الأول بس هو الأساسي.
+   القاعدة القديمة كانت بتغطي جزء من الصفوف؛ دي بتغطي كل صف في اللوحة. */
+#panels .row > .btn:not(:first-child),
+#panels .row > button.btn:not(:first-child){
+  background:transparent !important;
+  color:var(--ink) !important;
+  border-color:var(--line) !important;
+}
+#panels .row > .btn:not(:first-child):hover,
+#panels .row > button.btn:not(:first-child):hover{border-color:var(--gold-dim) !important}

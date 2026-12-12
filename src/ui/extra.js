@@ -342,7 +342,22 @@
   });
   const rfa = q('#rforgetall');
   if (rfa) rfa.addEventListener('click', () => {
-    if (confirm('أنسى كل الأجهزة المعتمدة؟ أي هاتف سيعود يحتاج اعتمادًا من جديد.')) forgetDev('', true);
+    // 1.4.20: مفيش دايالوج. أول دوسة تحذير على الزرار نفسه، وتاني دوسة تنفّذ.
+    if (rfa.dataset.armed !== '1') {
+      rfa.dataset.armed = '1';
+      rfa.textContent = 'متأكد؟ دوس تاني — كل الأجهزة هتحتاج اقتران جديد';
+      banner('هتفقد اعتماد كل الأجهزة المعتمدة. دوس تاني على نفس الزرار في ١٥ ثانية.');
+      setTimeout(() => {
+        if (rfa.dataset.armed === '1') {
+          delete rfa.dataset.armed;
+          rfa.textContent = 'انسَ كل الأجهزة (إعادة اقتران)';
+        }
+      }, 15000);
+      return;
+    }
+    delete rfa.dataset.armed;
+    rfa.textContent = 'انسَ كل الأجهزة (إعادة اقتران)';
+    forgetDev('', true);
   });
   async function pullRemote() {
     try { drawRemote(await api('/api/r/state')); } catch (e) { /* البرنامج قافل */ }
@@ -441,9 +456,29 @@
     copyText(arCode, 'نُسخ كود الاقتران');
     try { await api('/api/autoreport', { CodeShown: true }); await arLoad(); } catch (e) { banner(errText(e)); }
   });
+// 1.4.20: تأكيد بدون أي دايالوج — دوسة تانية على نفس الزرار في 15 ثانية.
+function twice(el, question) {
+  if (el.dataset.armed === '1') {
+    delete el.dataset.armed;
+    el.textContent = el.dataset.label || el.textContent;
+    return true;
+  }
+  el.dataset.label = el.textContent;
+  el.dataset.armed = '1';
+  el.textContent = 'متأكد؟ دوس تاني';
+  banner(question + ' — دوس تاني على نفس الزرار في ١٥ ثانية.');
+  setTimeout(() => {
+    if (el.dataset.armed === '1') {
+      delete el.dataset.armed;
+      el.textContent = el.dataset.label || el.textContent;
+    }
+  }, 15000);
+  return false;
+}
+
   const barrepair = q('#barrepair');
   if (barrepair) barrepair.addEventListener('click', async () => {
-    if (!confirm('إعادة الاقتران بتولّد كود جديد وموضوع جديد، والكود القديم بيبقى لاغي. تكمل؟')) return;
+    if (!twice(barrepair, 'إعادة الاقتران بتولّد كود جديد وموضوع جديد، والكود القديم بيبقى لاغي.')) return;
     try { await api('/api/autoreport/repair', {}); await arLoad(); } catch (e) { banner(errText(e)); }
   });
   const barsend = q('#barsend');
@@ -558,7 +593,7 @@
   // مسح السجل
   const bcl = q('#bclearlog');
   if (bcl) bcl.addEventListener('click', async () => {
-    if (!confirm('أمسح محتوى السجل؟ (يبقى الملف نفسه، لكنه يُفرَّغ)')) return;
+    if (!twice(bcl, 'أمسح محتوى السجل؟ (الملف نفسه يبقى، لكنه يُفرَّغ)')) return;
     try { const r = await api('/api/log/clear', {}); banner('مُسح السجل (' + (r.files || 0) + ' ملف)'); const box = q('#diagboxlog'); if (box) box.hidden = true; }
     catch (e) { banner(errText(e)); }
   });
