@@ -76,6 +76,7 @@
   <div class="note">كل بند هنا في حسابك أنت (HKCU)، وبيتطبّق بموافقتك على الشاشة، وبيتسجّل في كارت التراجع. بنود مفاتيح النظام محتاجة صلاحية مدير ومش بتظهر هنا.</div>
   <div id="acts"></div>
   <h2>تشخيص — أرقام بس، مش تغيير</h2>
+  <div class="note">مقترح — مش بيتنفّذ: القسم ده بيقيس ويعرض أرقام وتوصيات بس، ومابيغيّرش أي حاجة.</div>
   <div class="note">بيقيس أسباب البطء الحقيقية على الجهاز: زمن الإقلاع، البرامج اللي بتفتح مع الويندوز، الخدمات اللي بتشتغل لوحدها، وسرعة القرص والرام والمعالج. كل رقم هنا مقيس من الجهاز دلوقتي، وأي حاجة مش مقاسة بتقول «مش قادر أقيس» وسببها. القسم ده مابيغيّرش أي حاجة — التغيير في قسم «إصلاح» فوق.</div>
   <div class="row"><button id="spmeasure" class="btn">اقيس الجهاز الآن</button><span id="spat" class="note"></span></div>
   <div class="cards four">
@@ -159,12 +160,13 @@
 </section>
 
 <section id="space" hidden>
-  <div class="note">قراءة فقط: يعرض الأحجام دون محتوى ملفاتك. ولا حذف ولا نقل من هنا. وما بعده يتم بموافقتك خطوة بخطوة.</div>
+  <div class="note">مقترح — مش بيتنفّذ: القسم ده بيقيس ويعرض بس، ومفيش حذف ولا نقل من هنا. وما بعده يتم بموافقتك خطوة بخطوة.</div>
   <div id="spbox" class="note">اضغط الزر.</div>
   <div class="row"><button id="bsp" class="btn">اعرف ما يشغل المساحة</button><button id="bspTop" class="btn ghost">أكبر المجلدات على القرص</button></div>
   <div id="spctop" class="note" hidden></div>
 </section>
 <section id="sec" hidden>
+  <div class="note">مقترح — مش بيتنفّذ: القسم ده عرض بس.</div>
   <div class="note">عرض فقط من إعدادات ويندوز المدمجة، دون تغيير أو تعطيل لأي حماية. ولا يرفع البرنامج صلاحياته بنفسه: الفحوصات التي تحتاج صلاحية مدير تعود فارغة، وللحصول عليها كاملة شغّل البرنامج كمسؤول.</div>
   <div id="secbox" class="note">اضغط الزر.</div>
   <div class="row"><button id="bsec" class="btn">افحص الأمان</button><button id="bsecadm" class="btn ghost">افحص Secure Boot وBitLocker وSMBv1</button><button id="bsecupd" class="btn ghost">التحديثات الأمنية الناقصة</button></div>
@@ -209,11 +211,16 @@
   <div id="updnotice" class="note" hidden></div>
   <div class="note">إذا حجب النظام التحديث: أرسل إلى أنيس وسيرسل إليك النسخة لتشغيلها بنفسك. وإعداداتك وسجلك وتقاريرك في مجلد بيانات البرنامج لا تتأثر.</div>
   <div class="note">فحص التحديث بيقرا رقم النسخة وبصمتها بس. لكن التحديث نفسه بيتنزّل ويتثبّت بضغطتك إنت على زر التثبيت، ومفيش تحديث بيتثبّت لوحده.</div>
+  <h2>تحديثات البرامج على الجهاز (winget)</h2>
+  <div class="note">بيتنفّذ: البرنامج بيعرض اللي محتاج تحديث، وبعد ضغطتك بينفّذ الترقية بند بند، وبعدها بيقرا winget تاني ويوريك النسخة قبل وبعد. مفيش تراجع لتحديث برامج: winget مش بيرجّع نسخة قديمة، والبرنامج بيقول ده بدل ما يوعد بتراجع مش موجود.</div>
+  <div class="row"><button id="bwglist" class="btn">اعرض اللي محتاج تحديث</button></div>
+  <div id="wgbox" class="note">لسه ما اتقراش.</div>
   <div class="note">أما الاتصال بالإنترنت: التقرير اليومي بيتبعت من نفسه (على تليجرام نص عادي لو اتفعّل، وعلى موضوع ntfy المشفّر لو تليجرام مقفول أو فشل)، وقناة الأوامر مقفولة افتراضيًا. والطلب التلقائي التاني هو فحص تحديث البرنامج: قراءة ملف مانيفست صغير من العنوان المدمج في البرنامج، أول مرة بعد دقيقتين من التشغيل وبعدها كل ٦ ساعات، والرد فيه رقم النسخة وبصمتها بس. والباقي بضغطك: تنزيل التحديث، وتنزيل أداة مايكروسوفت، وفحص تحديثات ويندوز. وكل طلب شبكة بيوصّل عنوان IP بتاع جهازك للخدمة اللي بيطلبها، وده طبيعي في أي اتصال بالإنترنت، ومفيش أي بيانات جهاز تانية بتتبعت معاه. وتحليل المثبّت جزئي: يعدّ الملفات والريجستري والخدمات لملفات MSI فقط، وفي غير ذلك «غير معروف».</div>
 </section>
 <section id="install" hidden>
   <div class="note">فحص الجهاز للتثبيت: إصدار ويندوز، والمساحة، ونظام الإقلاع (UEFI)، وTPM، وSecure Boot، والفلاشة. وكله قراءة فقط. وتنزيل أداة مايكروسوفت الرسمية من سيرفرات مايكروسوفت مباشرة، دون أي حساب. ولا يُرفع شيء إلى الإنترنت.</div>
   <h2>النسخة المرشّحة ومسار التسطيب</h2>
+  <div class="note">مقترح — مش بيتنفّذ: التقرير ده توصية مبنية على قياسات الجهاز، ومابيغيّرش أي حاجة.</div>
   <div class="row"><button id="badvice" class="btn">اقرأ التقرير</button></div>
   <div id="advicebox" class="note">لسه ما اتقراش.</div>
   <h2>النسخة الاحتياطية قبل التسطيب</h2>
@@ -230,6 +237,18 @@
   <div class="note">تُنزَّل من download.microsoft.com مباشرة، وتصنع ذاكرة إقلاع رسمية دون حساب. وحجمها نحو ٢٠ ميجابايت (وتنزّل الأداة ويندوز بعد ذلك بنفسها).</div>
   <div class="row"><button id="bdl11" class="btn">حمّل أداة ويندوز ١١</button><button id="bdl10" class="btn ghost">حمّل أداة ويندوز ١٠</button><button id="bpage" class="btn ghost">افتح صفحة ISO الرسمية</button></div>
   <div id="dlbox" class="note">لا يوجد تنزيل جارٍ.</div>
+  <h2>نسخة ويندوز من غير فلاشة</h2>
+  <div class="note">بيتنفّذ: بيحاول يجيب رابط التنزيل الرسمي من مايكروسوفت، وبينزّل النسخة مع إمكانية إكمال التنزيل لو الاتصال اتقطع، وبيحسب بصمتها ويقارنها بالبصمة اللي تلصقها من صفحة مايكروسوفت. بعدها بيحمّل النسخة كقرص، بيتأكد إن setup.exe جواها موقّع من مايكروسوفت، وبيشغّل التسطيب بضغطتك. مفيش فلاشة ومفيش فورمات، ومفيش حاجة بتتنزّل من مكان غير سيرفرات مايكروسوفت.</div>
+  <div class="row"><button id="bisolang" class="btn ghost">هات اللغات من مايكروسوفت</button><button id="bisoopen" class="btn ghost">افتح صفحة مايكروسوفت</button></div>
+  <div id="isomsg" class="note">اضغط «هات اللغات» الأول.</div>
+  <div class="row" id="isorow" hidden><label class="note" for="isosel">اللغة</label><select id="isosel"></select><button id="bisodl" class="btn">نزّل النسخة</button></div>
+  <div id="isoprog" class="note" hidden></div>
+  <div class="row" id="isohashrow" hidden><input id="isohash" class="in" dir="ltr" placeholder="البصمة المنشورة على صفحة مايكروسوفت"><button id="bisocmp" class="btn ghost">قارن البصمة</button></div>
+  <div id="isores" class="note" hidden></div>
+  <div class="row" id="isopreprow" hidden><button id="bisoprep" class="btn ghost">حمّل النسخة كقرص وافحص التوقيع</button></div>
+  <div id="isoprepbox" class="note" hidden></div>
+  <div class="row" id="isorunrow" hidden><button id="bisorun" class="btn">شغّل التسطيب</button></div>
+  <div id="isorunbox" class="note" hidden></div>
   <h2>ملفات ISO لديك</h2>
   <div id="isobox" class="note">…</div>
 </section>

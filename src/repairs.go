@@ -293,6 +293,15 @@ func repairList() ([]map[string]any, int) {
 		}
 		out = append(out, it)
 	}
+	// 1.4.3: البنود الجديدة بنفس القواعد: تجربة ناجحة قبل التنفيذ، وتراجع مسجّل.
+	for _, it := range repair2List() {
+		if it["applied"] != true && it["err"] == nil {
+			if tok, _, seen := trialStateForPanel(it["id"].(string)); seen && tok {
+				runnable++
+			}
+		}
+		out = append(out, it)
+	}
 	return out, runnable
 }
 
@@ -319,6 +328,10 @@ func registerRepairs(mux *http.ServeMux) {
 		}
 		if strings.HasPrefix(id, startupRepairPrefix) {
 			applyStartupRepair(w, id)
+			return
+		}
+		if d2, ok2 := repair2ByID(id); ok2 {
+			applyRepair2(w, id, d2)
 			return
 		}
 		if _, ok := repairByID(id); !ok {
@@ -394,4 +407,33 @@ func applyStartupRepair(w http.ResponseWriter, id string) {
 	logEv("repair-startup-apply", map[string]any{"before": before})
 	appendOpsLog(opEntry{Kind: "startup", Item: name, OK: true, UndoID: undoID})
 	js(w, map[string]any{"ok": true, "before": before, "after": "off", "undo_id": undoID, "applied": true})
+}
+
+// applyRepair2: تنفيذ بند من البنود الجديدة، بنفس بوابات البنود القديمة:
+// موافقة على الشاشة (اتأكدت قبل النداء)، تجربة ناجحة، وقراءة الحالة قبل.
+func applyRepair2(w http.ResponseWriter, id string, def repair2Def) {
+	if ok, why := trialGate(id); !ok {
+		js(w, map[string]any{"ok": false, "why": why})
+		return
+	}
+	st, err := opsRepair2State(id)
+	if err != nil {
+		js(w, map[string]any{"ok": false, "why": "مش قادر أقرا حالة البند: " + firstN(errWhy(err), 120)})
+		return
+	}
+	if st.Applied {
+		js(w, map[string]any{"ok": false, "why": "البند مطبّق بالفعل. التراجع من كارت التراجع."})
+		return
+	}
+	prior, measured, err := opsRepair2Apply(id)
+	if err != nil {
+		logEv("repair2-apply-failed", map[string]any{"id": id})
+		js(w, map[string]any{"ok": false, "why": "مقدرتش أنفّذ البند: " + firstN(errWhy(err), 140)})
+		return
+	}
+	undoID := undoAddRepair(id, prior)
+	logEv("repair2-apply", map[string]any{"id": id})
+	appendOpsLog(opEntry{Kind: "repair", Item: def.Title, OK: true, UndoID: undoID})
+	js(w, map[string]any{"ok": true, "undo_id": undoID, "applied": true, "measured": measured,
+		"before": st.Now, "after": st.Want})
 }

@@ -2124,3 +2124,161 @@ if (bSess) bSess.addEventListener('click', async () => {
 mihrabHeader((document.querySelector('.tab.on') || {}).dataset ? document.querySelector('.tab.on').dataset.tab : 'health');
 shellPoll();
 setInterval(shellPoll, 30000);
+
+// ---- 1.4.3: تحديثات البرامج (winget) — تنفيذ حقيقي مش عرض ----
+let wgBusy = false;
+async function wgLoad() {
+  const box = $('#wgbox');
+  if (box) box.textContent = 'بقرا قايمة winget…';
+  try {
+    const r = await fetch('/api/winget/list').then((x) => x.json());
+    if (!r || !r.ok) { if (box) box.textContent = (r && r.why) || 'مقدرتش أقرا قايمة التحديثات.'; return; }
+    const items = r.items || [];
+    if (box) {
+      box.textContent = '';
+      if (!items.length) { box.textContent = 'مفيش برنامج محتاج تحديث دلوقتي — دي قراءة من winget على الجهاز.'; return; }
+      box.appendChild(el('div', 'note', 'القراءة دي عرض. اللي بيتنفّذ هو زرار «حدّث» جنب كل بند.'));
+      items.forEach((it) => {
+        const row = el('div', 'row');
+        row.style.margin = '4px 0';
+        row.appendChild(el('b', '', it.name));
+        row.appendChild(el('span', 'note', (it.version || '؟') + ' ← ' + (it.available || '؟')));
+        const b = el('button', 'btn sm', 'حدّث');
+        b.addEventListener('click', () => wgUpgrade(it.id, b, row));
+        row.appendChild(b);
+        box.appendChild(row);
+      });
+    }
+  } catch (e) { if (box) box.textContent = 'مقدرتش أقرا قايمة التحديثات: ' + errText(e); }
+}
+async function wgUpgrade(id, btn, row) {
+  if (wgBusy) return;
+  wgBusy = true;
+  btn.disabled = true;
+  btn.textContent = 'بينفّذ…';
+  const note = el('div', 'note', 'بينفّذ الترقية… ممكن تاخد دقايق.');
+  row.appendChild(note);
+  try {
+    const r = await postWithTimeout('/api/winget/upgrade', { id: id }, 20 * 60 * 1000);
+    if (r && r.updated) {
+      note.textContent = 'اتحدّث: ' + (r.before || '؟') + ' ← ' + (r.after || '؟') + '. ' + (r.undo || '');
+      btn.textContent = 'اتحدّث';
+    } else {
+      note.textContent = ((r && r.why) || 'الترقية ما تمّتش') + (r && r.after ? (' — النسخة دلوقتي ' + r.after) : '');
+      btn.textContent = 'حدّث';
+      btn.disabled = false;
+    }
+  } catch (e) {
+    note.textContent = 'مقدرتش أنفّذ الترقية: ' + errText(e);
+    btn.textContent = 'حدّث';
+    btn.disabled = false;
+  } finally { wgBusy = false; }
+}
+const bwglist = $('#bwglist');
+if (bwglist) bwglist.addEventListener('click', wgLoad);
+
+// ---- 1.4.3: نسخة ويندوز من غير فلاشة ----
+let isoPath = '';
+let isoDrive = '';
+let isoPoll = null;
+function isoMsg(id, t) { const b = $(id); if (b) { b.hidden = !t; b.textContent = t || ''; } }
+async function isoOffers() {
+  isoMsg('#isomsg', 'بسأل مايكروسوفت عن اللغات…');
+  try {
+    const r = await fetch('/api/iso/offers').then((x) => x.json());
+    if (!r || !r.ok) {
+      isoMsg('#isomsg', ((r && r.why) || 'مقدرتش أجيب اللغات') + ' — تقدر تنزّل النسخة من صفحة مايكروسوفت الرسمية، وبعدها البرنامج يقرا الملف ويتحقق منه.');
+      return;
+    }
+    const sel = $('#isosel');
+    if (sel) {
+      sel.textContent = '';
+      (r.skus || []).forEach((k) => {
+        const o = document.createElement('option');
+        o.value = k.id;
+        o.textContent = k.language;
+        if (k.language === 'Arabic') o.selected = true;
+        sel.appendChild(o);
+      });
+    }
+    const row = $('#isorow'); if (row) row.hidden = false;
+    isoMsg('#isomsg', 'اختار اللغة واضغط «نزّل النسخة».');
+  } catch (e) { isoMsg('#isomsg', 'مقدرتش أوصل مايكروسوفت: ' + errText(e)); }
+}
+async function isoDownload() {
+  const sel = $('#isosel');
+  const sku = sel ? sel.value : '';
+  if (!sku) { isoMsg('#isomsg', 'اختار اللغة الأول.'); return; }
+  isoMsg('#isomsg', 'بأطلب رابط التنزيل من مايكروسوفت…');
+  try {
+    const r = await post('/api/iso/download', { sku: sku, lang: (sel.options[sel.selectedIndex] || {}).text || '' });
+    if (!r || !r.ok) {
+      isoMsg('#isomsg', ((r && r.why) || 'مقدرتش أبدأ التنزيل') + (r && r.open_page ? ' — افتح الصفحة الرسمية من الزرار فوق.' : ''));
+      return;
+    }
+    isoPath = r.path || '';
+    isoMsg('#isomsg', 'التنزيل بدأ. الملف: ' + isoPath);
+    const p = $('#isoprog'); if (p) p.hidden = false;
+    if (isoPoll) clearInterval(isoPoll);
+    isoPoll = setInterval(isoProgress, 2000);
+  } catch (e) { isoMsg('#isomsg', 'مقدرتش أبدأ التنزيل: ' + errText(e)); }
+}
+async function isoProgress() {
+  const p = $('#isoprog');
+  try {
+    const r = await fetch('/api/iso/progress').then((x) => x.json());
+    const st = (r && r.state) || {};
+    if (p) {
+      const mb = (b) => (Math.round((b || 0) / 1048576) + ' ميجا');
+      if (st.active) p.textContent = 'بينزّل: ' + mb(st.got) + ' من ' + (st.total ? mb(st.total) : '؟') + '.';
+      else if (st.err) p.textContent = st.err;
+      else if (st.done) p.textContent = 'خلص التنزيل: ' + mb(st.got) + '. البصمة sha256: ' + st.sha256;
+      else p.textContent = 'مفيش تنزيل جاري.';
+    }
+    if (st.done && !st.active) {
+      if (isoPoll) { clearInterval(isoPoll); isoPoll = null; }
+      isoPath = st.path || isoPath;
+      const hr = $('#isohashrow'); if (hr) hr.hidden = false;
+      const res = $('#isores'); if (res) { res.hidden = false; res.textContent = 'البصمة اللي حسبها البرنامج من الملف: ' + st.sha256 + ' — قارنها بالبصمة المنشورة على صفحة مايكروسوفت.'; }
+      const pr = $('#isopreprow'); if (pr) pr.hidden = false;
+    }
+  } catch (e) { /* poll هادي */ }
+}
+async function isoCompare() {
+  const h = $('#isohash');
+  const expect = h ? h.value : '';
+  try {
+    const r = await fetch('/api/iso/verify?expect=' + encodeURIComponent(expect)).then((x) => x.json());
+    const box = $('#isores');
+    if (box) {
+      box.hidden = false;
+      if (!r || !r.ok) { box.textContent = (r && r.why) || 'مقدرتش أقرا الملف.'; return; }
+      box.textContent = (r.match ? '✔ ' : '✘ ') + r.match_note + ' البصمة: ' + r.sha256 + ' (' + Math.round((r.size || 0) / 1048576) + ' ميجا).';
+    }
+  } catch (e) { isoMsg('#isores', 'مقدرتش أقارن: ' + errText(e)); }
+}
+async function isoPrepare() {
+  isoMsg('#isoprepbox', 'بحمّل النسخة كقرص وبفحص توقيع setup.exe…');
+  try {
+    const r = await post('/api/iso/prepare', { path: isoPath, Confirmed: true });
+    if (!r || !r.ok) { isoMsg('#isoprepbox', (r && r.why) || 'مقدرتش أحمّل النسخة.'); return; }
+    const p = r.prepare || {};
+    isoDrive = p.drive || '';
+    isoMsg('#isoprepbox', 'النسخة اتحمّلت كقرص ' + isoDrive + ': · توقيع setup.exe: ' + p.status + ' · الموقّع: ' + p.signer + ' · البناء: ' + p.build);
+    const rr = $('#isorunrow'); if (rr) rr.hidden = false;
+  } catch (e) { isoMsg('#isoprepbox', 'مقدرتش أحمّل النسخة: ' + errText(e)); }
+}
+async function isoRun() {
+  isoMsg('#isorunbox', 'بشغّل setup…');
+  try {
+    const r = await post('/api/iso/run', { drive: isoDrive, Confirmed: true });
+    if (!r || !r.ok) { isoMsg('#isorunbox', (r && r.why) || 'setup ما اشتغلش.'); return; }
+    isoMsg('#isorunbox', 'setup اشتغل. كمّل خطواته على الشاشة — إحنا مش بنعملها بدالك.');
+  } catch (e) { isoMsg('#isorunbox', 'setup ما اشتغلش: ' + errText(e)); }
+}
+const bisolang = $('#bisolang'); if (bisolang) bisolang.addEventListener('click', isoOffers);
+const bisoopen = $('#bisoopen'); if (bisoopen) bisoopen.addEventListener('click', () => window.open('https://www.microsoft.com/en-us/software-download/windows11', '_blank'));
+const bisodl = $('#bisodl'); if (bisodl) bisodl.addEventListener('click', isoDownload);
+const bisocmp = $('#bisocmp'); if (bisocmp) bisocmp.addEventListener('click', isoCompare);
+const bisoprep = $('#bisoprep'); if (bisoprep) bisoprep.addEventListener('click', isoPrepare);
+const bisorun = $('#bisorun'); if (bisorun) bisorun.addEventListener('click', isoRun);

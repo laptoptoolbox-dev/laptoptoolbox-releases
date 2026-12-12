@@ -232,12 +232,19 @@ func TestQA1340RunnableCountsOnlyReadableUnapplied(t *testing.T) {
 	oldStartup := startupRowsForRepair
 	startupRowsForRepair = func() ([]startupRow, error) { return nil, nil }
 	t.Cleanup(func() { startupRowsForRepair = oldStartup })
+	// 1.4.3: البنود الجديدة (hibernate, powerplan, menudelay, taskbaranim) بتقرا
+	// من نفس مسار القراءة، فبنثبّت حالتها هنا عشان الاختبار يفضل حاسم.
+	oldR2 := opsRepair2State
+	opsRepair2State = func(id string) (repair2State, error) {
+		return repair2State{Now: "0", Want: "0"}, nil
+	}
+	t.Cleanup(func() { opsRepair2State = oldR2 })
 	items, runnable := repairList()
 	if runnable != 0 {
 		t.Fatalf("العدّاد قال %d وفي الحقيقة مفيش بند قابل للتنفيذ", runnable)
 	}
-	if len(items) != len(repairCatalog) {
-		t.Fatalf("البنود المعروضة %d مش %d", len(items), len(repairCatalog))
+	if len(items) != len(repairCatalog)+len(repair2Catalog) {
+		t.Fatalf("البنود المعروضة %d مش %d", len(items), len(repairCatalog)+len(repair2Catalog))
 	}
 	var sawErr bool
 	for _, it := range items {

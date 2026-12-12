@@ -327,6 +327,11 @@ func registerRepairTrial(mux *http.ServeMux) {
 			return
 		}
 		id := strings.TrimSpace(in.ID)
+		if _, ok2 := repair2ByID(id); ok2 {
+			res := repair2Trial(id)
+			js(w, map[string]any{"ok": true, "trial": res})
+			return
+		}
 		// 1.3.53: بند بدء تشغيل جاي من قايمة الإصلاح بنفس صيغة المعرّف.
 		if strings.HasPrefix(id, startupRepairPrefix) {
 			name := strings.TrimSpace(strings.TrimPrefix(id, startupRepairPrefix))
