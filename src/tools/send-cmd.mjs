@@ -75,7 +75,7 @@ const c = {
   dev,
   ver: VERSION,
   issued: now.toISOString().replace(/\.\d{3}Z$/, 'Z'),
-  expires: new Date(now.getTime() + 5 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z'),
+  expires: new Date(now.getTime() + 30 * 60 * 1000) // 1.4.17: 30 دقيقة — 5 كانت قصيرة على المستخدم.toISOString().replace(/\.\d{3}Z$/, 'Z'),
 };
 c.sig = crypto.sign(null, Buffer.from(canonical(c)), priv).toString('base64');
 

@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/cookiejar"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -689,7 +690,10 @@ func msReason(body []byte) string {
 	logEv("ms-reject", map[string]any{"key": firstN(key, 80), "value": firstN(val, 160), "body": firstN(t, 400)})
 	switch {
 	case strings.Contains(key, "Sentinel") || strings.Contains(val, "Sentinel"):
-		return "مايكروسوفت رفضت الطلب من اتصال هذا السيرفر — جرّب التنزيل من جهازك"
+		// 1.4.17: الطلب بيخرج من جهاز المستخدم نفسه، فكلمة «جرّب من جهازك»
+		// كانت مضلّلة. السبب الحقيقي إن مايكروسوفت رافضة الطلب الآلي،
+		// والبديل العملي إنه ينزّل من صفحة مايكروسوفت في المتصفح.
+		return "مايكروسوفت رفضت الطلب الآلي. افتح صفحة تنزيل ويندوز من مايكروسوفت في المتصفح ونزّل النسخة من هناك"
 	case key != "":
 		return "مايكروسوفت رفضت الطلب، والسبب مسجّل في السجل المحلي (كود " + arabicCode(key) + ")"
 	case t == "":
@@ -723,17 +727,68 @@ func newSessionID() string {
 	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:32]
 }
 
+// 1.4.17: مايكروسوفت بترفض نداء الـconnector لو جاله من غير كوكيز جلسة
+// اتعملت من صفحة التنزيل نفسها. اتأكدت عمليًا: طلب واحد للصفحة بكوكي جار،
+// وبعده الـconnector بيرجّع اللغات (وفيها العربي) بدل ما يرفض.
+// كل النداءات لسه بتخرج من جهاز المستخدم نفسه — مفيش أي سيرفر في النص.
+var (
+	msJarOnce sync.Once
+	msJar     http.CookieJar
+	msWarmMu  sync.Mutex
+	msWarmed  = map[string]bool{}
+)
+
+const msUA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+func msClient() *http.Client {
+	msJarOnce.Do(func() {
+		j, err := cookiejar.New(nil)
+		if err == nil {
+			msJar = j
+		}
+	})
+	return &http.Client{Timeout: 30 * time.Second, Jar: msJar}
+}
+
+// msWarmSession: بيحمّل صفحة التنزيل مرة واحدة عشان الكوكيز تتسجل.
+func msWarmSession(page string) {
+	msWarmMu.Lock()
+	if msWarmed[page] {
+		msWarmMu.Unlock()
+		return
+	}
+	msWarmed[page] = true
+	msWarmMu.Unlock()
+	{
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		req, err := http.NewRequestWithContext(ctx, "GET", page, nil)
+		if err != nil {
+			return
+		}
+		req.Header.Set("User-Agent", msUA)
+		req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+		req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+		if resp, err := msClient().Do(req); err == nil {
+			io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+			resp.Body.Close()
+		}
+	}
+}
+
 func msGET(u, referer string) ([]byte, int, error) {
+	msWarmSession(referer)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", u, nil)
 	if err != nil {
 		return nil, 0, err
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+	req.Header.Set("User-Agent", msUA)
 	req.Header.Set("Referer", referer)
 	req.Header.Set("Accept", "application/json")
-	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+	resp, err := msClient().Do(req)
 	if err != nil {
 		return nil, 0, err
 	}

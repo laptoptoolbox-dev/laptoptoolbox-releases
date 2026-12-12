@@ -1093,29 +1093,51 @@ function batchCard(it) {
 // 1.4.15: أوامر القناة اللي بتقف على موافقة لازم تبان في الشات نفسه —
 // قبل كده كانت في تاب «السجل» بس، والتاب ده مخفي في وضع الشات، فالمستخدم
 // مكنش شايف زرار الموافقة خالص.
-const chatPendingSeen = new Set();
+const chatPendingCards = new Map(); // id → عنصر الكارت في الشات
+// 1.4.17: الوقت الباقي على الأمر، عشان الكارت ما يموتش في إيد المستخدم.
+function pendLeft(it) {
+  if (!it || !it.expires) return '';
+  const ms = Date.parse(it.expires) - Date.now();
+  if (!isFinite(ms)) return '';
+  if (ms <= 0) return 'انتهى وقته';
+  const m = Math.floor(ms / 60000);
+  return m >= 1 ? ('صالح ' + m + ' دقيقة') : 'أقل من دقيقة';
+}
+
 function chatPendingCard(it) {
-  const key = String(it.id) + '|' + String(it.hash);
-  if (chatPendingSeen.has(key)) return;
-  chatPendingSeen.add(key);
+  if (chatPendingCards.has(it.id)) return;
+  // 1.4.16: الكارت بيختفي أول ما القرار يتاخد، ويفضل مكانه سطر نتيجة واحد.
+  let cardEl = null;
   const row = (ok) => async () => {
+    if (cardEl && cardEl.parentNode) cardEl.parentNode.removeChild(cardEl);
+    chatPendingCards.delete(it.id);
+    let line = '';
+    let bad = false;
     try {
       const r = await fetch('/api/channel/decide', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ID: it.id, Hash: it.hash, Approve: ok }),
       }).then((x) => x.json());
-      chatBubble(r && r.ok
-        ? (ok ? 'اتنفّذ الأمر، والنتيجة راحت لأنيس.' : 'سجّلت الرفض، والأمر ماتنفّذش.')
-        : ('ماتنفّذش: ' + ((r && r.why) || 'سبب غير معروف')), 'bot', r && r.ok ? '' : 'err');
+      if (r && r.ok) {
+        line = ok ? 'تم: ' + (it.title || cmdName(it.cmd)) + ' — النتيجة راحت لأنيس.' : 'تم الرفض: ' + (it.title || cmdName(it.cmd)) + ' ماتنفّذش.';
+      } else {
+        line = 'فشل: ' + ((r && r.why) || 'سبب غير معروف');
+        bad = true;
+      }
     } catch (e) {
-      chatError('مش قادر أوصل للبرنامج — جرّب تاني');
+      line = 'فشل: مش قادر أوصل للبرنامج — جرّب تاني';
+      bad = true;
     }
+    chatBubble(line, 'bot', bad ? 'err' : '');
     loadPending();
   };
-  chatCard('أمر من أنيس بانتظار موافقتك: ' + (it.title || cmdName(it.cmd)), String(it.preview || '').slice(0, 220), [
+  const left = pendLeft(it);
+  cardEl = chatCard('أمر من أنيس بانتظار موافقتك: ' + (it.title || cmdName(it.cmd)),
+    String(it.preview || '').slice(0, 200) + (left ? ' · ' + left : ''), [
     { label: 'موافق، نفّذ', run: row(true) },
     { label: 'رفض', ghost: true, run: row(false) },
   ]);
+  if (cardEl) chatPendingCards.set(it.id, cardEl);
 }
 
 function renderPending(items) {
@@ -1167,8 +1189,26 @@ function renderPending(items) {
     chatPendingCard(it);
   });
 }
+// 1.4.17: الكارت لازم يعكس آخر قائمة من السيرفر. الأمر اللي انتهت صلاحيته
+// أو البرنامج اتقفل وفتح، كارتـه القديم بيتشال بدل ما يفضل يتداس ويترفض.
+function reconcileChatPending(items) {
+  const live = new Set(items.map((x) => x.id));
+  chatPendingCards.forEach((elx, id) => {
+    if (live.has(id)) return;
+    const title = elx && elx.querySelector ? (elx.querySelector('b') || {}).textContent : '';
+    if (elx && elx.parentNode) elx.parentNode.removeChild(elx);
+    chatPendingCards.delete(id);
+    // الكارت الميت مايفضلش قابل للدوس: بيتحول لسطر واحد بيقول إن وقته خلص.
+    chatBubble('انتهى وقت الأمر' + (title ? ' — ' + String(title).replace('أمر من أنيس بانتظار موافقتك: ', '') : '') + '. اطلب أمرًا جديدًا لو لسه محتاجه.', 'bot');
+  });
+}
+
 async function loadPending() {
-  try { renderPending((await fetch('/api/channel/pending').then((r) => r.json())).items || []); } catch (e) {}
+  try {
+    const items = (await fetch('/api/channel/pending').then((r) => r.json())).items || [];
+    renderPending(items);
+    reconcileChatPending(items);
+  } catch (e) {}
 }
 // —— الصلاحية المؤقتة للتنفيذ ——
 const grantState = $('#grantstate'), gBtn4 = $('#bgrant4'), gBtn8 = $('#bgrant8'), gOff = $('#bgrantoff');

@@ -409,6 +409,7 @@ func chanPendingList() []map[string]any {
 		row := map[string]any{
 			"id": c.ID, "cmd": c.Cmd, "arg": c.Arg, "title": cmdTitle(c.Cmd),
 			"hash":    pendHash[id],
+			"expires": c.Expires,
 			"preview": pendingPreview(c),
 			"content": pendingContent(c),
 		}
@@ -1810,7 +1811,14 @@ func registerChannel(mux *http.ServeMux) {
 		json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&in)
 		purgeExpiredPending(time.Now())
 		want := pendingHashOf(in.ID)
-		if want == "" || !constEq(strings.ToLower(strings.TrimSpace(in.Hash)), want) {
+		if want == "" {
+			// 1.4.17: الأمر مش موجود — انتهت صلاحيته أو البرنامج اتقفل وفتح
+			// واتمسحت الأوامر المعلّقة. الرسالة القديمة كانت بتقول «بصمة غير
+			// مطابقة» وده بيضلّل: مفيش بصمة تتصحّح أصلًا.
+			js(w, map[string]any{"ok": false, "why": "الأمر ده انتهت صلاحيته أو البرنامج اتقفل وفتح، فاتشال. اطلب أمرًا جديدًا."})
+			return
+		}
+		if !constEq(strings.ToLower(strings.TrimSpace(in.Hash)), want) {
 			js(w, map[string]any{"ok": false, "why": "بصمة الأمر غير مطابقة للمعروض. ارفضه واطلب أمرًا جديدًا."})
 			return
 		}
