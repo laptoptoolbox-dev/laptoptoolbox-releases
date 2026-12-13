@@ -90,6 +90,9 @@ func TestQAEveryNonReadOnlyCommandNeedsClick(t *testing.T) {
 		"channel-state": true,
 		// 1.4.24: قراءة جهاز التسطيب — قراءة بس.
 		"install-advice": true,
+		// 1.4.26: نتيجة آخر نسخة احتياطية — قراءة حالة محفوظة بس (عدد وحجم
+		// وهل اتحققت)، من غير أي مسار. اللي بيكتب هو backup-start، وهو في mutating.
+		"backup-progress": true,
 	}
 	for cmd := range allowedCmds {
 		if readOnly[cmd] {

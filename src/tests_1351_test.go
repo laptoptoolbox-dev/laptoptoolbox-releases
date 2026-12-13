@@ -36,16 +36,20 @@ func TestUpdateTabKeepsInternetParagraph(t *testing.T) {
 }
 
 // الطبقة الدفاعية في planBackup نفسها: حتى لو المكان جه من إعدادات محفوظة أو
-// من مسار مكتوب بالإيد، D: مايتكتبش عليه.
+// من مسار مكتوب بالإيد، القرص اللي في قايمة المنع مايتكتبش عليه.
+// 1.4.26: D: بقى مسموح بقرار صاحب البرنامج، فالاختبار بيحط قرصًا في القايمة بنفسه.
 func TestPlanBackupRefusesForbiddenVolume(t *testing.T) {
+	old := backupForbiddenVolumes
+	backupForbiddenVolumes = []string{"D:"}
+	defer func() { backupForbiddenVolumes = old }()
 	base := t.TempDir()
 	src := base
 	p := planBackup([]string{src}, `D:\Backups`, time.Now())
 	if p.Blocked == "" || !strings.Contains(p.Blocked, "مستثنى") {
-		t.Fatalf("planBackup ما رفضش D: — %q", p.Blocked)
+		t.Fatalf("planBackup ما رفضش القرص المستثنى — %q", p.Blocked)
 	}
 	if p.DstDir != "" {
-		t.Fatalf("planBackup بنى مسار نسخة على D: — %q", p.DstDir)
+		t.Fatalf("planBackup بنى مسار نسخة على قرص ممنوع — %q", p.DstDir)
 	}
 }
 

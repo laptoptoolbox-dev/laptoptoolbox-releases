@@ -665,7 +665,8 @@ function twice(el, question) {
       if (bkrunB) bkrunB.disabled = !bkReady;
       if (!r.ok) { if (bkbox) bkbox.textContent = 'مش جاهز: ' + (r.blocked || 'سبب غير معروف'); return; }
       if (bkbox) bkbox.textContent = 'هيتنسخ ' + r.files + ' ملف (' + r.bytesText + ') من ' + (r.srcs || []).length +
-        ' مجلد إلى ' + r.dst + ' · المطلوب ' + r.needText + ' · الفاضي ' + r.freeText + ' · ' + (r.why || '');
+        ' مجلد إلى ' + r.dst + ' · المطلوب ' + r.needText + ' · الفاضي ' + r.freeText + ' · ' + (r.why || '') +
+        (r.warn ? (' ⚠ ' + r.warn) : '');
     } catch (e) {
       bkReady = false;
       if (bkrunB) bkrunB.disabled = true;
