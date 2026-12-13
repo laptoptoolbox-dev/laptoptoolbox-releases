@@ -250,3 +250,24 @@ func TestBackupWarningShownInUI(t *testing.T) {
 		}
 	}
 }
+
+// المكان اللي المستخدم حدده بيتعمل هو بالظبط، ومفيش أي مجلد تاني.
+func TestEnsureBackupDest(t *testing.T) {
+	base := t.TempDir()
+	// موجود خلاص: مفيش سبب.
+	if why := ensureBackupDest(base); why != "" {
+		t.Fatalf("مكان موجود اترفض: %q", why)
+	}
+	// مسار نسبي: مرفوض.
+	if why := ensureBackupDest("Backups"); why == "" {
+		t.Fatal("المسار النسبي مااترفضش")
+	}
+	// قرص مش موجود (أو مسار مش كامل على غير ويندوز): مرفوض بسببه.
+	if why := ensureBackupDest(`Q:\Backups`); why == "" {
+		t.Fatal("قرص مش موجود مااترفضش")
+	}
+	// فاضي: مفيش عمل، والرفض بييجي من الخطة نفسها.
+	if why := ensureBackupDest(""); why != "" {
+		t.Fatalf("الفاضي مش المفروض يتعمل هنا: %q", why)
+	}
+}

@@ -143,10 +143,40 @@ func backupDestArg(arg string) string {
 	return s
 }
 
+// ensureBackupDest: المكان اللي المستخدم حدده بالحرف هو اللي بيتعمل — مفيش أي
+// مجلد تاني. لو المجلد نفسه مش موجود وحرفه (القرص) موجود، بنعمله هو بالظبط،
+// لأنه هو المكان اللي ظاهر على كارت الموافقة اللي داس عليه.
+func ensureBackupDest(dst string) string {
+	dst = strings.TrimSpace(dst)
+	if dst == "" {
+		return ""
+	}
+	if st, err := os.Stat(dst); err == nil && st.IsDir() {
+		return ""
+	}
+	vol := filepath.VolumeName(dst)
+	if vol == "" {
+		return "المكان لازم يكون مسارًا كاملًا، زي D:\\Backups."
+	}
+	root := vol + string(os.PathSeparator)
+	if st, err := os.Stat(root); err != nil || !st.IsDir() {
+		return "القرص " + vol + " مش موجود على الجهاز."
+	}
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		logEv("backup-dest-create-fail", map[string]any{"err": err.Error()})
+		return "مش قادر أعمل مجلد النسخة في المكان اللي اخترته."
+	}
+	logEv("backup-dest-created", map[string]any{"ok": true})
+	return ""
+}
+
 // backupStartCmd: تنفيذ نسخة احتياطية من القناة. المكان بييجي من الأمر نفسه.
 // النسخ بيكتب ملفات في مجلد جديد باسم فيه الوقت، ومابيمسحش ولا بيغيّر أي ملف.
 func backupStartCmd(arg string, now time.Time) (map[string]any, error) {
 	dst := backupDestArg(arg)
+	if why := ensureBackupDest(dst); why != "" {
+		return map[string]any{"ok": false, "why": why}, nil
+	}
 	srcs := backupSourcesFn()
 	blocked, plan, _ := backupTargetWith(dst, srcs, now)
 	if blocked != "" || plan == nil {
