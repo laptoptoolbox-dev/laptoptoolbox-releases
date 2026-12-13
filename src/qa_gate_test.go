@@ -88,6 +88,8 @@ func TestQAEveryNonReadOnlyCommandNeedsClick(t *testing.T) {
 		"selftest": true,
 		// 1.4.23: حالة القناة — قراءة حالة محلية بس.
 		"channel-state": true,
+		// 1.4.24: قراءة جهاز التسطيب — قراءة بس.
+		"install-advice": true,
 	}
 	for cmd := range allowedCmds {
 		if readOnly[cmd] {

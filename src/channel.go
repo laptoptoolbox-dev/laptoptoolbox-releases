@@ -71,6 +71,7 @@ var allowedCmds = map[string]string{
 	"iso-progress":  "تقدّم تنزيل نسخة ويندوز: النسبة والسرعة والمتبقي (قراءة فقط)",
 	"selftest":      "آخر نتيجة فحص ذاتي على الجهاز (قراءة فقط)",
 	"channel-state": "حالة اتصال القناة من الجهاز نفسه (قراءة فقط)",
+	"install-advice": "قراءة جهازك لتسطيب ويندوز: النسخة، المعالج، TPM، Secure Boot، نوع القرص، المساحة (قراءة فقط)",
 	"speed-apply":   "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
 	"clean-apply":   "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
 	"update":        "تحديث ذاتي: قراءة المانيفست والتحقق منه وتنزيل النسخة الجديدة وتجهيز المساعد",
@@ -98,6 +99,7 @@ var cmdTitles = map[string]string{
 	"iso-progress":  "تقدّم تنزيل ويندوز",
 	"selftest":      "الفحص الذاتي",
 	"channel-state": "حالة القناة",
+	"install-advice": "قراءة جهاز التسطيب",
 	"speed-apply":   "تنفيذ بنود التسريع",
 	"clean-apply":   "تنفيذ بنود التنظيف",
 	"update":        "تحديث البرنامج",
@@ -138,6 +140,7 @@ var readOnly = map[string]bool{
 	"diag": true, "detail": true, "speed-list": true, "clean-list": true, "iso-progress": true,
 	"clean-last": true, "recycle-probe": true, "space-top": true,
 	"facts": true, "repair-list": true, "selftest": true, "channel-state": true,
+	"install-advice": true,
 }
 
 // approvalCmds: أوامر بتغيّر حاجة — كلها بتمر على مسار الموافقة على الشاشة.
@@ -1467,6 +1470,14 @@ func runCommand(c *command) (map[string]any, error) {
 	case "selftest":
 		line, at := getLastSelftest()
 		return map[string]any{"ok": line != "", "line": line, "at": at}, nil
+	case "install-advice":
+		d, why := probeInstall()
+		out := map[string]any{"ok": why == "", "probe": d}
+		if why != "" {
+			out["why"] = why
+		}
+		out["line"] = installAdviceLine(d, why)
+		return out, nil
 	case "channel-state":
 		on, last, lastErr, stale := channelState()
 		return map[string]any{"ok": true, "on": on, "last": last, "lastErr": lastErr, "stale": stale,
@@ -1779,6 +1790,9 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 			}
 		}
 		return "بند الإصلاح اتنفّذ"
+	case "install-advice":
+		d, why := probeInstall()
+		return installAdviceLine(d, why)
 	case "channel-state":
 		return channelStateLine(time.Now())
 	case "selftest":
