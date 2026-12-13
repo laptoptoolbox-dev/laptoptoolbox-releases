@@ -17,6 +17,11 @@ import (
 
 const installPartTimeout = 90 * time.Second
 
+// psUTF8: PowerShell بيرجّع الرد بترميز الكونسول، فأي نص عربي أو نص جاي من
+// ويندوز كان بيوصل مشفّر (1.4.24). بنخليه UTF-8 الأول. لو فشل (مفيش كونسول
+// في التشغيل المخفي) بنكمل عادي — والنص بيتنضّف في السطر بعد كده.
+const psUTF8 = `try{[Console]::OutputEncoding=[System.Text.Encoding]::UTF8}catch{};`
+
 // جزء ١: النظام والذاكرة والمعالج والقرص C
 const psInstallOS = `$ErrorActionPreference='SilentlyContinue'
 $o=Get-CimInstance Win32_OperatingSystem
@@ -32,7 +37,7 @@ try{$t=[int](Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control' -Na
 $sb=$null
 try{$sb=[int](Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\SecureBoot\State' -Name UEFIsecureboot -ErrorAction Stop).UEFIsecureboot}catch{}
 $tpm='';$tpmErr='';$tpmOn=$null;$tpmAct=$null
-try{$t=Get-CimInstance -Namespace root\cimv2\security\microsofttpm -ClassName Win32_Tpm -ErrorAction Stop; $tpm=[string]$t.SpecVersion; $tpmOn=[bool]$t.IsEnabled_InitialValue; $tpmAct=[bool]$t.IsActivated_InitialValue}catch{$tpmErr='TPM مش مقروء: '+$_.Exception.Message}
+try{$t=Get-CimInstance -Namespace root\cimv2\security\microsofttpm -ClassName Win32_Tpm -ErrorAction Stop; $tpm=[string]$t.SpecVersion; $tpmOn=[bool]$t.IsEnabled_InitialValue; $tpmAct=[bool]$t.IsActivated_InitialValue}catch{$tpmErr=[string]$_.Exception.Message}
 [pscustomobject]@{Firmware=$fw;SecureBoot=$sb;Tpm=$tpm;TpmErr=$tpmErr;TpmEnabled=$tpmOn;TpmActivated=$tpmAct}|ConvertTo-Json -Compress`
 
 // جزء ٤: البرامج المثبتة — عدد، ومنهم كام كاتب حجمه. للقراءة بس.
@@ -41,10 +46,12 @@ $keys=@('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOF
 $apps=@(Get-ItemProperty $keys | Where-Object {$_.DisplayName -and -not $_.SystemComponent} | Select-Object DisplayName,@{n='KB';e={[int64]$_.EstimatedSize}})
 [pscustomobject]@{Apps=$apps.Count;Sized=@($apps|Where-Object{$_.KB -gt 0}).Count}|ConvertTo-Json -Compress`
 
-// جزء ٣: الأقراص والفلاشات
+// جزء ٣: الأقراص والفلاشات — النوع (SSD/HDD) ونظام التقسيم بس، من غير اسم القرص
 const psInstallDisks = `$ErrorActionPreference='SilentlyContinue'
-$disks=@();$usb=@();$vols=@()
-try{$disks=@(Get-Disk | Select-Object Number,PartitionStyle,FriendlyName,BusType)}catch{}
+$disks=@();$usb=@();$vols=@();$phys=@();$raw=@()
+try{$phys=@(Get-PhysicalDisk | Select-Object DeviceId,MediaType)}catch{}
+try{$raw=@(Get-Disk | Select-Object Number,PartitionStyle,BusType)}catch{}
+foreach($d in $raw){$mt='';$p=@($phys | Where-Object { [string]$_.DeviceId -eq [string]$d.Number });if($p.Count -gt 0){$mt=[string]$p[0].MediaType};$disks+=[pscustomobject]@{Number=$d.Number;PartitionStyle=[string]$d.PartitionStyle;BusType=[string]$d.BusType;MediaType=$mt}}
 try{$usb=@(Get-CimInstance Win32_DiskDrive -Filter "InterfaceType='USB'" | Select-Object Model,Size)}catch{}
 try{$vols=@(Get-Volume | Where-Object {$_.DriveType -eq 'Removable'} | Select-Object DriveLetter,FileSystemLabel,Size,SizeRemaining)}catch{}
 [pscustomobject]@{Disks=$disks;Usb=$usb;Volumes=$vols}|ConvertTo-Json -Depth 4 -Compress`
@@ -56,7 +63,7 @@ type psPart struct {
 
 // runInstallPart: بينفّذ جزء واحد بمهلته، وبيرجّع الـJSON أو سبب الفشل.
 func runInstallPart(p psPart) (map[string]any, string, bool) {
-	cmd := exec.Command("powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", p.ps)
+	cmd := exec.Command("powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", psUTF8+p.ps)
 	hideWindow(cmd)
 	var errBuf bytes.Buffer
 	cmd.Stderr = &errBuf

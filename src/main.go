@@ -24,12 +24,13 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 )
 
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.24"
+const version = "1.4.25"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -604,10 +605,13 @@ var (
 )
 
 func firstN(s string, n int) string {
-	if len(s) <= n {
+	// 1.4.25: القص بالحرف مش بالبايت. القص بالبايت كان ممكن يقسم حرف عربي
+	// فيطلع نص مشفّر في رسالة للمستخدم.
+	if utf8.RuneCountInString(s) <= n {
 		return s
 	}
-	return s[:n] + "…"
+	r := []rune(s)
+	return string(r[:n]) + "…"
 }
 
 type Temp struct {

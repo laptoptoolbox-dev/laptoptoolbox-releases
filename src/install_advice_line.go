@@ -2,11 +2,36 @@ package main
 
 // 1.4.24: سطر واحد بكل اللي محتاجينه لاتخاذ قرار تسطيب/ترقية ويندوز،
 // مقروء من الجهاز نفسه. أي حقل مش مقروء بيقول «مش مقروء» وسببه — مش صفر.
+//
+// 1.4.25:
+//  1. الأحجام بتتكتب جيجا/ميجا. كانت بتطلع بالصيغة العلمية (4.126466048e+09)
+//     لأن fmt.Sprint على float64 بيطبع الرقم كده.
+//  2. اسم القرص مابيتطبعش أصلًا (بصمة جهاز) — النوع SSD/HDD ونظام التقسيم بس.
+//  3. نص خطأ ويندوز بيتنضّف (UTF-8 صالح بس) وبيتحوّل لعربي بكوده،
+//     فمفيش حروف مشفّرة ولا إنجليزي خام في السطر.
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 )
+
+// advClean: نص جاي من ويندوز — UTF-8 صالح بس، من غير حروف تحكم ولا مسافات مكررة.
+// حرف الاستبدال (U+FFFD) بيتشال كمان: معناه إن بايتات القراءة كانت مش UTF-8،
+// ومفيش داعي المستخدم يشوف مكانها علامات استفهام.
+func advClean(s string) string {
+	s = strings.ToValidUTF8(s, "")
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case r == '\ufffd':
+			return -1
+		case r < 0x20 || r == 0x7f:
+			return ' '
+		}
+		return r
+	}, s)
+	return strings.Join(strings.Fields(s), " ")
+}
 
 func advStr(d map[string]any, k string) string {
 	if d == nil {
@@ -16,16 +41,103 @@ func advStr(d map[string]any, k string) string {
 	if !ok || v == nil {
 		return ""
 	}
-	s := strings.TrimSpace(fmt.Sprint(v))
+	s := advClean(fmt.Sprint(v))
 	if s == "<nil>" || s == "null" {
 		return ""
 	}
 	return s
 }
 
+// advNum: رقم مقروء فعلًا. صفر أو سالب أو مش رقم = مش مقروء — مفيش قيمة بتتخترع.
+func advNum(d map[string]any, k string) (int64, bool) {
+	if d == nil {
+		return 0, false
+	}
+	switch v := d[k].(type) {
+	case float64:
+		if v > 0 {
+			return int64(v), true
+		}
+	case int64:
+		if v > 0 {
+			return v, true
+		}
+	case int:
+		if v > 0 {
+			return int64(v), true
+		}
+	case string:
+		s := strings.TrimSpace(v)
+		if s == "" {
+			return 0, false
+		}
+		var n int64
+		for _, r := range s {
+			if r < '0' || r > '9' {
+				return 0, false
+			}
+			n = n*10 + int64(r-'0')
+		}
+		if n > 0 {
+			return n, true
+		}
+	}
+	return 0, false
+}
+
+// advBool: نعم/لأ لحالة مقروءة، وفاضي لو مش مقروءة.
+func advBool(d map[string]any, k string) string {
+	if d == nil {
+		return ""
+	}
+	switch x := d[k].(type) {
+	case bool:
+		if x {
+			return "نعم"
+		}
+		return "لأ"
+	case float64:
+		if x != 0 {
+			return "نعم"
+		}
+		return "لأ"
+	case string:
+		switch strings.ToLower(strings.TrimSpace(x)) {
+		case "true", "1":
+			return "نعم"
+		case "false", "0":
+			return "لأ"
+		}
+	}
+	return ""
+}
+
+// advBytes: حجم بصيغة مقروءة. الجيجا هنا ١٠٢٤ ميجا — نفس اللي ويندوز بيعرضه.
+func advBytes(n int64) string {
+	switch {
+	case n >= 1<<30:
+		return ftoa(float64(n)/float64(int64(1)<<30), 1) + " جيجا"
+	case n >= 1<<20:
+		return ftoa(float64(n)/float64(int64(1)<<20), 0) + " ميجا"
+	default:
+		return ftoa(float64(n)/1024, 0) + " كيلو"
+	}
+}
+
+// advDiskType: نوع القرص زي ما ويندوز بيقوله. أي حاجة غير SSD/HDD = مش مقروء.
+func advDiskType(s string) string {
+	switch strings.ToUpper(strings.TrimSpace(s)) {
+	case "SSD":
+		return "SSD"
+	case "HDD":
+		return "HDD"
+	}
+	return ""
+}
+
 func installAdviceLine(d map[string]any, why string) string {
 	if why != "" {
-		return "قراءة جهاز التسطيب فشلت: " + firstN(why, 160)
+		return "قراءة جهاز التسطيب فشلت: " + firstN(errWhy(errors.New(why)), 160)
 	}
 	var b []string
 	if v := advStr(d, "Caption"); v != "" {
@@ -40,15 +152,20 @@ func installAdviceLine(d map[string]any, why string) string {
 		}
 		b = append(b, "المعالج: "+v)
 	}
-	if v := advStr(d, "RAM"); v != "" {
-		b = append(b, "الرام: "+v+" بايت")
+	if n, ok := advNum(d, "RAM"); ok {
+		b = append(b, "الرام: "+advBytes(n))
+	} else {
+		b = append(b, "الرام: مش مقروء")
 	}
-	if v := advStr(d, "Free"); v != "" {
-		if t := advStr(d, "Total"); t != "" {
-			b = append(b, "C: فاضي "+v+" من "+t+" بايت")
-		} else {
-			b = append(b, "C: فاضي "+v+" بايت")
-		}
+	free, freeOK := advNum(d, "Free")
+	total, totalOK := advNum(d, "Total")
+	switch {
+	case freeOK && totalOK:
+		b = append(b, "C: فاضي "+advBytes(free)+" من "+advBytes(total))
+	case freeOK:
+		b = append(b, "C: فاضي "+advBytes(free))
+	default:
+		b = append(b, "C: مش مقروء")
 	}
 	if v := advStr(d, "Firmware"); v != "" {
 		b = append(b, "الإقلاع: "+v)
@@ -63,15 +180,15 @@ func installAdviceLine(d map[string]any, why string) string {
 	}
 	if v := advStr(d, "Tpm"); v != "" {
 		s := "TPM: " + v
-		if e := advStr(d, "TpmEnabled"); e != "" {
+		if e := advBool(d, "TpmEnabled"); e != "" {
 			s += "، مفعّل=" + e
 		}
-		if a := advStr(d, "TpmActivated"); a != "" {
+		if a := advBool(d, "TpmActivated"); a != "" {
 			s += "، مُفعَّل بالكامل=" + a
 		}
 		b = append(b, s)
 	} else if e := advStr(d, "TpmErr"); e != "" {
-		b = append(b, "TPM: مش مقروء — "+firstN(e, 80))
+		b = append(b, "TPM: مش مقروء — "+firstN(errWhy(errors.New(e)), 90))
 	} else {
 		b = append(b, "TPM: مش مقروء")
 	}
@@ -85,19 +202,15 @@ func installAdviceLine(d map[string]any, why string) string {
 			if !ok {
 				continue
 			}
-			n := advStr(m, "FriendlyName")
-			bus := advStr(m, "BusType")
-			part := advStr(m, "PartitionStyle")
-			s := n
-			if bus != "" {
-				s += " [" + bus + "]"
+			// 1.4.25: اسم القرص مابيتطبعش — نوعه ونظام تقسيمه بس.
+			t := advDiskType(advStr(m, "MediaType"))
+			if t == "" {
+				t = "النوع مش مقروء"
 			}
-			if part != "" {
-				s += " " + part
+			if p := advStr(m, "PartitionStyle"); p != "" {
+				t += " · " + p
 			}
-			if strings.TrimSpace(s) != "" {
-				ds = append(ds, s)
-			}
+			ds = append(ds, t)
 		}
 		if len(ds) > 0 {
 			b = append(b, "الأقراص: "+strings.Join(ds, " · "))
