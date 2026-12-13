@@ -22,11 +22,15 @@ var pinnedReadOnly = []string{
 	"channel-state",
 	// 1.4.24: قراءة جهاز التسطيب — قراءة بس، مابيغيّرش حاجة.
 	"install-advice",
+	// 1.4.26: نتيجة آخر نسخة احتياطية — قراءة من الحالة المحفوظة، مابيغيّرش حاجة.
+	"backup-progress",
 }
 
 // القايمة المثبّتة بالاسم — بتغيّر حاجة، ولازم تقف على موافقة على الشاشة.
 var pinnedApproval = []string{
 	"restart", "speed-apply", "clean-apply", "update", "repair-apply", "iso-start",
+	// 1.4.26: النسخة الاحتياطية بتكتب ملفات — موافقة على الشاشة إلزامية.
+	"backup-start",
 }
 
 func TestChannelCommandListsArePinned(t *testing.T) {

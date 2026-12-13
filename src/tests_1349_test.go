@@ -177,6 +177,10 @@ func TestBackupDestAPIRejectsForbiddenAndAcceptsChosen(t *testing.T) {
 	old := appCfg
 	t.Cleanup(func() { appCfg = old })
 	appCfg.BackupDst = ""
+	// 1.4.26: D: بقى مسموح بقرار صاحب البرنامج، فالحماية بتتجرّب بقرص في قايمة المنع.
+	oldF := backupForbiddenVolumes
+	backupForbiddenVolumes = []string{"D:"}
+	t.Cleanup(func() { backupForbiddenVolumes = oldF })
 	token = "testtoken"
 	mux := newMux(8099)
 

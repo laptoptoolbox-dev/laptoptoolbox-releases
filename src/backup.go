@@ -26,22 +26,28 @@ import (
 // freeBytesFn نقطة قياس المساحة — بتتبدل في الاختبارات.
 var freeBytesFn = freeBytes
 
+// samePhysicalDiskFn: كشف «نفس القرص الفيزيائي» — بتتبدل في الاختبارات.
+var samePhysicalDiskFn = samePhysicalDisk
+
 // نسخة احتياطية لازم تسيب هامش مساحة فوق حجم البيانات.
 const backupSpaceMargin = 1.05
 
 // BackupPlan معاينة: إيه اللي هيتنسخ، وفين، وهل ينفع أصلًا.
 type BackupPlan struct {
-	Srcs        []string `json:"srcs"`
-	Dst         string   `json:"dst"`    // المجلد اللي هيحتوي النسخة
-	DstDir      string   `json:"dstDir"` // مجلد النسخة نفسه (فيه الوقت)
-	Files       int      `json:"files"`
-	Bytes       int64    `json:"bytes"`
-	NeedBytes   int64    `json:"needBytes"`
-	FreeBytes   int64    `json:"freeBytes"`
-	FreeKnown   bool     `json:"freeKnown"`
-	SameVolume  bool     `json:"sameVolume"`
-	Blocked     string   `json:"blocked"` // سبب المنع بالعربي، فاضي يعني ينفع
-	MissingSrcs []string `json:"missingSrcs"`
+	Srcs       []string `json:"srcs"`
+	Dst        string   `json:"dst"`    // المجلد اللي هيحتوي النسخة
+	DstDir     string   `json:"dstDir"` // مجلد النسخة نفسه (فيه الوقت)
+	Files      int      `json:"files"`
+	Bytes      int64    `json:"bytes"`
+	NeedBytes  int64    `json:"needBytes"`
+	FreeBytes  int64    `json:"freeBytes"`
+	FreeKnown  bool     `json:"freeKnown"`
+	SameVolume bool     `json:"sameVolume"`
+	// 1.4.26: النسخة على نفس القرص الفيزيائي بتاع النظام؟ وده مقروء أصلًا؟
+	SameDisk      bool     `json:"sameDisk"`
+	SameDiskKnown bool     `json:"sameDiskKnown"`
+	Blocked       string   `json:"blocked"` // سبب المنع بالعربي، فاضي يعني ينفع
+	MissingSrcs   []string `json:"missingSrcs"`
 }
 
 // BackupReport نتيجة التنفيذ بعد التحقق.
@@ -184,7 +190,23 @@ func planBackup(srcs []string, dst string, now time.Time) *BackupPlan {
 	if v1, v2 := volumeOf(srcs[0]), volumeOf(dst); v1 != "" && v2 != "" && v1 == v2 {
 		p.SameVolume = true
 	}
+	// 1.4.26: نفس القرص الفيزيائي مش نفس حرف القرص — D: و C: ممكن يكونوا
+	// بارتشنين على نفس الهارد، وده اللي بيتقال للمستخدم صريح.
+	if same, known := sameDiskState(systemLetter(), volumeOf(dst)); known {
+		p.SameDisk, p.SameDiskKnown = same, true
+	}
 	return p
+}
+
+// sameDiskState: هل النسخة على نفس القرص الفيزيائي بتاع النظام؟
+// known=false معناها «مش مقروء» (حرف ناقص، نفس الحرف، أو القياس فشل).
+func sameDiskState(srcLetter, dstLetter string) (bool, bool) {
+	a := strings.ToUpper(strings.TrimSpace(srcLetter))
+	b := strings.ToUpper(strings.TrimSpace(dstLetter))
+	if a == "" || b == "" || a == b {
+		return false, false
+	}
+	return samePhysicalDiskFn(a, b)
 }
 
 func existsDir(p string) bool {

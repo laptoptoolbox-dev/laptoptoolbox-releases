@@ -72,6 +72,8 @@ var allowedCmds = map[string]string{
 	"selftest":      "آخر نتيجة فحص ذاتي على الجهاز (قراءة فقط)",
 	"channel-state": "حالة اتصال القناة من الجهاز نفسه (قراءة فقط)",
 	"install-advice": "قراءة جهازك لتسطيب ويندوز: النسخة، المعالج، TPM، Secure Boot، نوع القرص، المساحة (قراءة فقط)",
+	"backup-start":   "نسخة احتياطية للمجلدات الشخصية في مكان يحدده المستخدم، بتحقق بالبصمة. بتكتب ملفات جديدة ومابتمسحش حاجة. بيقف على موافقة المستخدم على الشاشة",
+	"backup-progress": "نتيجة آخر نسخة احتياطية: عدد الملفات والحجم وهل اتحققت (قراءة فقط، من غير أي مسار)",
 	"speed-apply":   "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
 	"clean-apply":   "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
 	"update":        "تحديث ذاتي: قراءة المانيفست والتحقق منه وتنزيل النسخة الجديدة وتجهيز المساعد",
@@ -100,6 +102,8 @@ var cmdTitles = map[string]string{
 	"selftest":      "الفحص الذاتي",
 	"channel-state": "حالة القناة",
 	"install-advice": "قراءة جهاز التسطيب",
+	"backup-start":   "نسخة احتياطية",
+	"backup-progress": "نتيجة النسخة الاحتياطية",
 	"speed-apply":   "تنفيذ بنود التسريع",
 	"clean-apply":   "تنفيذ بنود التنظيف",
 	"update":        "تحديث البرنامج",
@@ -141,12 +145,16 @@ var readOnly = map[string]bool{
 	"clean-last": true, "recycle-probe": true, "space-top": true,
 	"facts": true, "repair-list": true, "selftest": true, "channel-state": true,
 	"install-advice": true,
+	// 1.4.26: نتيجة آخر نسخة احتياطية — قراءة من الحالة المحفوظة، مابتغيّرش حاجة.
+	"backup-progress": true,
 }
 
 // approvalCmds: أوامر بتغيّر حاجة — كلها بتمر على مسار الموافقة على الشاشة.
 var approvalCmds = map[string]bool{
 	"restart": true, "speed-apply": true, "clean-apply": true, "update": true, "iso-start": true,
 	"repair-apply": true,
+	// 1.4.26: النسخة الاحتياطية بتكتب ملفات — موافقة على الشاشة إلزامية.
+	"backup-start": true,
 }
 
 // cmdNeedsApproval: كل أمر مش في readOnly محتاج موافقة، حتى لو محدش صنّفه.
@@ -303,6 +311,8 @@ func pendingPreview(c *command) string {
 		return "حذف نهائي ومش بيرجع: " + strings.Join(pendingItemNames(c), "، ")
 	case "update":
 		return "تحديث البرنامج: قراءة المانيفست والتحقق من توقيعه، وتنزيل النسخة الجديدة، وتجهيز المساعد."
+	case "backup-start":
+		return "نسخة احتياطية للمجلدات الشخصية (سطح المكتب، المستندات، الصور، الفيديو، الموسيقى، التنزيلات) في مكان تحدده أنت. بتحمي من خطر الترقية."
 	}
 	return c.Cmd
 }
@@ -318,6 +328,8 @@ func pendingContent(c *command) string {
 		return "هتتحذف ملفات البنود دي نهائيًا من القرص: " + strings.Join(pendingItemNames(c), "، ") + ". الحذف نهائي ومش بيرجع للسلة، ومفيش استرجاع من البرنامج."
 	case "update":
 		return "تحديث البرنامج (الأمر: update): تحقق من توقيع المانيفست، تنزيل النسخة، تجهيز المساعد."
+	case "backup-start":
+		return "نسخة احتياطية على: " + backupDestArg(c.Arg) + " (الأمر: backup-start). النسخ بيكتب ملفات في مجلد جديد باسم فيه الوقت، ومابيمسحش ومابيغيّرش أي ملف موجود."
 	}
 	return c.Cmd
 }
@@ -1478,6 +1490,10 @@ func runCommand(c *command) (map[string]any, error) {
 		}
 		out["line"] = installAdviceLine(d, why)
 		return out, nil
+	case "backup-start":
+		return backupStartCmd(c.Arg, time.Now())
+	case "backup-progress":
+		return backupProgressPayload(), nil
 	case "channel-state":
 		on, last, lastErr, stale := channelState()
 		return map[string]any{"ok": true, "on": on, "last": last, "lastErr": lastErr, "stale": stale,
@@ -1793,6 +1809,30 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 	case "install-advice":
 		d, why := probeInstall()
 		return installAdviceLine(d, why)
+	case "backup-start":
+		if why, _ := sum["why"].(string); why != "" {
+			return "النسخة الاحتياطية ماخلصتش: " + why
+		}
+		line := strconv.Itoa(n("files")) + " ملف، " + humanBytes(int64(n("bytes")))
+		if ok, _ := sum["verified"].(bool); ok {
+			return "النسخة الاحتياطية خلصت واتحقت بالبصمة: " + line
+		}
+		return "النسخة الاحتياطية خلصت بس التحقق ماخلصش: " + line
+	case "backup-progress":
+		if running, _ := sum["running"].(bool); running {
+			return "فيه نسخة احتياطية شغالة دلوقتي"
+		}
+		if done, _ := sum["done"].(bool); !done {
+			return "مفيش نسخة احتياطية مسجّلة على الجهاز"
+		}
+		if why, _ := sum["why"].(string); why != "" {
+			return "آخر نسخة احتياطية ماخلصتش: " + why
+		}
+		line := strconv.Itoa(n("files")) + " ملف، " + humanBytes(int64(n("bytes")))
+		if ok, _ := sum["verified"].(bool); ok {
+			return "آخر نسخة احتياطية متحققة بالبصمة: " + line
+		}
+		return "آخر نسخة احتياطية ماخلصتش بنجاح: " + line
 	case "channel-state":
 		return channelStateLine(time.Now())
 	case "selftest":

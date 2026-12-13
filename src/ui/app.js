@@ -378,7 +378,8 @@ async function installBackupStep() {
   if (!pl || pl.ok === false) { say('الخطوة ٣ — مش قادر أجهّز الخطة: ' + ((pl && pl.why) || 'سبب غير معروف')); return; }
   const n = (pl.files || pl.count || 0);
   const size = pl.bytes || 0;
-  say('الخطوة ٣ — النسخة الاحتياطية: ' + n + ' ملف، ' + fmtB(size) + '. الوجهة لازم تكون D:.');
+  say('الخطوة ٣ — النسخة الاحتياطية: ' + n + ' ملف، ' + fmtB(size) + '. الوجهة: ' + (pl.dst || 'لسه مش محددة') + '.');
+  if (pl.warn) chatBubble('الخطوة ٣ — ' + pl.warn, 'bot');
   chatCard('اعمل النسخة الاحتياطية على D:', 'مش هنتقدّم للتسطيب قبل ما النسخة تتحقق بالبصمة.', [{
     label: 'ابدأ النسخ',
     run: async () => {
