@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' wss: ws:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta name="theme-color" content="#0f1420">
+<title>الوصول إلى الحاسوب</title><link rel="stylesheet" href="/remote.css">
+
+</head>
+<body>
+<section id="gate">
+  <h1>الوصول إلى الحاسوب</h1>
+  <p id="gatem">جارٍ التحقق من الجهاز…</p>
+  <p id="gateh" class="hint"></p>
+</section>
+<section id="login" class="hide">
+  <h1>الوصول إلى الحاسوب</h1>
+  <p>اكتب الكود الظاهر على شاشة الحاسوب.</p>
+  <p id="devline" class="hint hide">أنت داخل من: <b id="devname" dir="ltr">—</b></p>
+  <p class="hint">الاتصال مشفّر. وإن حذّرك المتصفح من الشهادة أول مرة فاضغط Advanced ثم Proceed.<br>وإن كنت تدخل من خارج المنزل فيلزم أن يكون الهاتف مسجلًا على Tailscale بالحساب نفسه لصاحب الحاسوب، وأن يكون الجهاز معتمدًا من الحاسوب.</p>
+  <p id="qrrow" class="hint hide">رقم الجهاز من رمز الـQR: <b id="qrnum" dir="ltr">----</b><br>يلزم أن يطابق الرقم الكبير الظاهر على شاشة الحاسوب.</p>
+  <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="00000000">
+  <div id="err"></div>
+  <button id="go">اتصل</button>
+</section>
+
+<section id="remote" class="hide">
+  <div id="bar"><span id="host" class="host"></span><span>باقي <b id="left">--</b></span><span id="state">متصل</span><button id="quit" class="sm">اقفل</button></div>
+  <div id="wrap"><canvas id="cv" width="1280" height="720"></canvas></div>
+  <div id="tools">
+    <button id="rclick">زر يمين</button>
+    <button id="wup">تمرير ↑</button>
+    <button id="wdn">تمرير ↓</button>
+    <button id="kbtn">لوحة المفاتيح</button>
+    <button id="full">ملء الشاشة</button>
+  </div>
+  <div id="kb" class="hide">
+    <textarea id="txt" placeholder="اكتب هنا (عربي أو إنجليزي) ثم «أرسل النص»"></textarea>
+    <div id="keys">
+      <button data-k="Enter">Enter</button>
+      <button data-k="Backspace">مسح</button>
+      <button data-k="Tab">Tab</button>
+      <button data-k="Escape">Esc</button>
+      <button data-k="ArrowLeft">←</button>
+      <button data-k="ArrowUp">↑</button>
+      <button data-k="ArrowDown">↓</button>
+      <button data-k="ArrowRight">→</button>
+      <button id="sendtxt" class="acc">أرسل النص</button>
+    </div>
+  </div>
+  <div id="note">يُسجَّل على الحاسوب: وقت الجلسة، ومدتها، وعدد الأوامر، والجهاز الذي اتصل. وتُغلق الجلسة تلقائيًا عند انتهاء الوقت، وإذا خرج الجهاز من شبكة Tailscale، وإذا مُحي من الأجهزة المعتمدة على الحاسوب.</div>
+</section>
+
+<script src="/remote.js"></script></body></html>

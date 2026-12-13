@@ -1,0 +1,74 @@
+name: Windows registry trials
+
+# بيشغّل سكربتات الريجستري الحقيقية بتاعة البرنامج على ويندوز حقيقي (windows-latest):
+# قراءة، كتابة، قراءة، رجوع، قراءة — والقيم الخمس في اللوج.
+# اللوج بيتنشر في فرع ci-logs عشان يتقرا من غير توكن.
+
+on:
+  push:
+    branches: [ 'qa*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  trials:
+    name: تجارب الريجستري على ويندوز حقيقي
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: src/go.mod
+          cache: true
+
+      - name: Show Go version
+        shell: bash
+        run: go version
+
+      - name: Run the real registry trials
+        shell: bash
+        env:
+          LTB_WIN_TRIALS: '1'
+        run: |
+          set -o pipefail
+          cd src
+          go test -count=1 -run TestWindowsRegistryTrials -v . 2>&1 | tee "$RUNNER_TEMP/trials.txt"
+          echo "GO_TEST_EXIT=$?" >> "$RUNNER_TEMP/trials.txt"
+
+      - name: Run the install readers on real Windows
+        shell: bash
+        env:
+          LTB_WIN_READERS: '1'
+        run: |
+          set -o pipefail
+          cd src
+          go test -count=1 -run TestWindowsInstallReaders -v . 2>&1 | tee "$RUNNER_TEMP/readers.txt"
+          echo "GO_TEST_EXIT=$?" >> "$RUNNER_TEMP/readers.txt"
+
+      - name: Publish the log to the ci-logs branch
+        if: always()
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          if [ ! -f "$RUNNER_TEMP/trials.txt" ]; then
+            echo "مفيش لوج — الخطوة اللي قبله ما انتجتش ملف" > "$RUNNER_TEMP/trials.txt"
+          fi
+          mkdir -p /tmp/pub
+          cp "$RUNNER_TEMP/trials.txt" "/tmp/pub/windows-trials-${GITHUB_SHA}.txt"
+          if [ -f "$RUNNER_TEMP/readers.txt" ]; then
+            cp "$RUNNER_TEMP/readers.txt" "/tmp/pub/windows-readers-${GITHUB_SHA}.txt"
+          fi
+          cd /tmp/pub
+          git init -q -b ci-logs .
+          git config user.email "ci@users.noreply.github.com"
+          git config user.name "ci"
+          git add .
+          git commit -qm "windows trials ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-logs

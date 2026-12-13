@@ -1,0 +1,33 @@
+:root{--bg:#0f1420;--card:#1a2130;--ink:#eef2f8;--mut:#9aa6bb;--acc:#4fd1c5;--warn:#f6c453;--hair:#2a3348}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:Tahoma,"Segoe UI",sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;height:100dvh}
+.hide{display:none!important}
+#login{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;gap:14px;text-align:center}
+#login h1{font-size:22px;margin:0}
+#login p{color:var(--mut);margin:0;font-size:14px;line-height:1.7}
+#code{width:220px;padding:16px;font-size:30px;letter-spacing:10px;text-align:center;direction:ltr;border-radius:14px;border:1px solid var(--hair);background:var(--card);color:var(--ink)}
+button{font:inherit;border:0;border-radius:12px;background:var(--card);color:var(--ink);padding:12px 16px;cursor:pointer}
+button:active{transform:scale(.98)}
+#go{background:var(--acc);color:#06201d;font-weight:bold;width:220px;font-size:17px}
+#err{color:#ff8a8a;font-size:13px;min-height:18px}
+#remote{flex:1;display:flex;flex-direction:column;min-height:0}
+#bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:var(--card);font-size:13px;color:var(--mut)}
+#bar b{color:var(--acc)}
+#wrap{flex:1;position:relative;min-height:0;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
+canvas{max-width:100%;max-height:100%;touch-action:none;display:block}
+#tools{display:flex;gap:6px;padding:8px;background:var(--card);flex-wrap:wrap}
+#tools button{flex:1 1 0;padding:12px 8px;font-size:13px}
+#tools button.on{background:var(--acc);color:#06201d;font-weight:bold}
+#kb{padding:8px;background:var(--card);display:flex;flex-direction:column;gap:6px}
+#txt{width:100%;min-height:44px;max-height:120px;border-radius:10px;border:1px solid var(--hair);background:#111726;color:var(--ink);padding:10px;font:inherit;resize:none}
+#keys{display:flex;gap:6px;flex-wrap:wrap}
+#keys button{padding:10px 12px;font-size:13px;background:#111726;border:1px solid var(--hair)}
+#note{font-size:11px;color:var(--mut);text-align:center;padding:4px 10px}
+
+#bar .sm{padding:6px 12px}
+#bar .host{opacity:.75;font-size:12px;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+button.acc{background:var(--acc);color:#06201d;font-weight:bold}
+
+.hint{font-size:12.5px;color:#8fa3bb;max-width:320px;margin:10px auto 0;line-height:1.7}
