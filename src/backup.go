@@ -13,6 +13,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -147,7 +148,7 @@ func planBackup(srcs []string, dst string, now time.Time) *BackupPlan {
 			return p
 		}
 	}
-	p.DstDir = filepath.Join(dst, "LaptopToolbox-backup-"+now.Format("2006-01-02-1504"))
+	p.DstDir = freeBackupDirName(filepath.Join(dst, "LaptopToolbox-backup-"+now.Format("2006-01-02-1504")))
 	for _, s := range srcs {
 		if !existsDir(s) {
 			continue
@@ -244,10 +245,14 @@ func runBackup(p *BackupPlan, now time.Time) *BackupReport {
 		rep.Reason = p.Blocked
 		return rep
 	}
-	if err := os.MkdirAll(p.DstDir, 0o755); err != nil {
-		rep.Reason = "مش قادر أعمل مجلد النسخة: " + err.Error()
+	// 1.4.27: مجلد جديد فعلًا. نسختين في نفس الدقيقة كانوا بيروحوا لنفس المجلد،
+	// والملفات كانت بتترفض (O_EXCL) وملف البصمات كان بيتكتب فوق القديم.
+	dstDir, derr := newBackupDir(p.DstDir)
+	if derr != nil {
+		rep.Reason = "مش قادر أعمل مجلد النسخة: " + derr.Error()
 		return rep
 	}
+	rep.DstDir = dstDir
 	mf := manifestFile{CreatedAt: now, Sources: p.Srcs}
 	for _, s := range p.Srcs {
 		if !existsDir(s) {
@@ -262,7 +267,7 @@ func runBackup(p *BackupPlan, now time.Time) *BackupReport {
 			if path == s {
 				return nil
 			}
-			if insidePath(path, p.DstDir) {
+			if insidePath(path, dstDir) {
 				if d.IsDir() {
 					return filepath.SkipDir
 				}
@@ -280,7 +285,7 @@ func runBackup(p *BackupPlan, now time.Time) *BackupReport {
 				rep.Skipped = append(rep.Skipped, path+" — مسار غريب")
 				return nil
 			}
-			target := filepath.Join(p.DstDir, base, rel)
+			target := filepath.Join(dstDir, base, rel)
 			if e := os.MkdirAll(filepath.Dir(target), 0o755); e != nil {
 				rep.Failed = append(rep.Failed, path+" — مش قادر أعمل المجلد: "+e.Error())
 				return nil
@@ -311,9 +316,9 @@ func runBackup(p *BackupPlan, now time.Time) *BackupReport {
 	}
 	mf.Files, mf.Bytes, mf.Skipped = rep.Files, rep.Bytes, rep.Skipped
 	sort.Slice(mf.Entries, func(i, j int) bool { return mf.Entries[i].Path < mf.Entries[j].Path })
-	mpath := filepath.Join(p.DstDir, "manifest.json")
+	mpath := filepath.Join(dstDir, "manifest.json")
 	if b, e := json.MarshalIndent(mf, "", "  "); e == nil {
-		if e := os.WriteFile(mpath, b, 0o644); e != nil {
+		if e := writeFileExcl(mpath, b, 0o644); e != nil {
 			rep.Failed = append(rep.Failed, "ملف البصمات: "+e.Error())
 		} else {
 			rep.Manifest = mpath
@@ -336,6 +341,7 @@ func runBackup(p *BackupPlan, now time.Time) *BackupReport {
 }
 
 // copyWithHash بينسخ الملف ويرجّع بصمة المصدر وهو بيتقرا.
+// 1.4.27: O_EXCL يعني مفيش كتابة فوق ملف موجود، والرسالة بتقولها بعربي.
 func copyWithHash(src, dst string) (string, int64, error) {
 	in, err := os.Open(src)
 	if err != nil {
@@ -344,6 +350,9 @@ func copyWithHash(src, dst string) (string, int64, error) {
 	defer in.Close()
 	out, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
 	if err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return "", 0, errors.New("فيه ملف بنفس الاسم في مكان النسخة، فمش بنكتب فوقه")
+		}
 		return "", 0, err
 	}
 	h := sha256.New()
@@ -357,4 +366,50 @@ func copyWithHash(src, dst string) (string, int64, error) {
 		return "", n, cerr
 	}
 	return hex.EncodeToString(h.Sum(nil)), n, nil
+}
+
+// newBackupDir: مجلد نسخة جديد فعلًا. لو الاسم موجود (نسختين في نفس الدقيقة)
+// بياخد اسمًا بعده، ومابيتكتبش فوق مجلد قديم ولا فوق ملفاته.
+func newBackupDir(base string) (string, error) {
+	for i := 0; i < 100; i++ {
+		name := base
+		if i > 0 {
+			name = fmt.Sprintf("%s-%d", base, i+1)
+		}
+		err := os.Mkdir(name, 0o755)
+		if err == nil {
+			return name, nil
+		}
+		if !errors.Is(err, fs.ErrExist) {
+			return "", err
+		}
+	}
+	return "", errors.New("مفيش اسم مجلد فاضي للنسخة")
+}
+
+// freeBackupDirName: نفس اختيار الاسم بس من غير إنشاء — للمعاينة.
+func freeBackupDirName(base string) string {
+	for i := 0; i < 100; i++ {
+		name := base
+		if i > 0 {
+			name = fmt.Sprintf("%s-%d", base, i+1)
+		}
+		if _, err := os.Stat(name); errors.Is(err, fs.ErrNotExist) {
+			return name
+		}
+	}
+	return base
+}
+
+// writeFileExcl: كتابة ملف جديد بس — مابيكتبش فوق ملف موجود.
+func writeFileExcl(path string, b []byte, mode os.FileMode) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
+	if err != nil {
+		return err
+	}
+	if _, err := f.Write(b); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
 }
