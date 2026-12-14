@@ -93,6 +93,8 @@ func TestQAEveryNonReadOnlyCommandNeedsClick(t *testing.T) {
 		// 1.4.26: نتيجة آخر نسخة احتياطية — قراءة حالة محفوظة بس (عدد وحجم
 		// وهل اتحققت)، من غير أي مسار. اللي بيكتب هو backup-start، وهو في mutating.
 		"backup-progress": true,
+		// 1.4.28: حالة تحديث ويندوز — قراءة حالة بس (نسبة/حجم/طور).
+		"lcu-progress": true,
 	}
 	for cmd := range allowedCmds {
 		if readOnly[cmd] {

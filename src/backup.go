@@ -247,7 +247,7 @@ func runBackup(p *BackupPlan, now time.Time) *BackupReport {
 	}
 	// 1.4.27: مجلد جديد فعلًا. نسختين في نفس الدقيقة كانوا بيروحوا لنفس المجلد،
 	// والملفات كانت بتترفض (O_EXCL) وملف البصمات كان بيتكتب فوق القديم.
-	dstDir, derr := newBackupDir(p.DstDir)
+	dstDir, derr := newBackupDirFn(p.DstDir)
 	if derr != nil {
 		rep.Reason = "مش قادر أعمل مجلد النسخة: " + derr.Error()
 		return rep
@@ -386,6 +386,9 @@ func newBackupDir(base string) (string, error) {
 	}
 	return "", errors.New("مفيش اسم مجلد فاضي للنسخة")
 }
+
+// newBackupDirFn: نقطة تبديل للاختبار — عشان يتجرّب سيناريو «مجلد موجود فيه ملف بصمات».
+var newBackupDirFn = newBackupDir
 
 // freeBackupDirName: نفس اختيار الاسم بس من غير إنشاء — للمعاينة.
 func freeBackupDirName(base string) string {
