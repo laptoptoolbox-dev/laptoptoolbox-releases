@@ -241,8 +241,9 @@ func TestLcuResolveFallsBackToPinnedID(t *testing.T) {
 	if !strings.Contains(u, "kb5143583-x64") {
 		t.Fatalf("رابط غلط: %q", u)
 	}
-	if size != 0 {
-		t.Fatalf("الحجم المفروض يبقى مش مقروء (0) لما الصف مش موجود، طلع %d", size)
+	// الحجم المتوقع لازم يفضل معروف في الخطة البديلة كمان (مقارنة الحجم شغالة).
+	if size != 1033700528 {
+		t.Fatalf("الحجم المتوقع في الخطة البديلة غلط: %d", size)
 	}
 	if !strings.Contains(dialogBody, "de28e479-3857-4d92-9d23-b18b19bc5636") {
 		t.Fatalf("مستخدمش المعرّف المؤكد: %q", dialogBody)

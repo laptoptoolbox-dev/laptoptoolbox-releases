@@ -267,8 +267,15 @@ func lcuDownloadDialog(updateID string) (string, error) {
 // بتستخدم كخطة بديلة لما البحث مايرجّعش صف مفهوم من جهاز المستخدم
 // (الصفحة بتختلف حسب اللغة/الموقع/صفحات الحماية). كل الفحوصات بعدها شغالة:
 // نطاق مايكروسوفت، رقم الـKB، x64، الحجم، ملف CAB، وتوقيع مايكروسوفت.
-var lcuPinnedIDs = map[string]string{
-	"5143583": "de28e479-3857-4d92-9d23-b18b19bc5636",
+// lcuPinned: معرّف التحديث + الحجم المتوقع اللي اتقاس من الكتالوج. الحجم لازم
+// يفضل مع المعرّف عشان مقارنة الحجم تشتغل في المسارين، مش في مسار البحث بس.
+type lcuPinned struct {
+	ID   string
+	Size int64
+}
+
+var lcuPinnedIDs = map[string]lcuPinned{
+	"5143583": {ID: "de28e479-3857-4d92-9d23-b18b19bc5636", Size: 1033700528},
 }
 
 // lcuResolve: من رقم الـKB لرابط التنزيل الرسمي + الحجم المتوقع.
@@ -280,9 +287,9 @@ func lcuResolve(kb string) (url string, size int64, err error) {
 	}
 	row, ok := pickCatalogRow(rows, kb)
 	if !ok {
-		if id := lcuPinnedIDs[kb]; id != "" {
-			logEv("lcu-pinned-id", map[string]any{"kb": kb, "rows": len(rows), "bytes": len(page), "getErr": perr != nil})
-			row, ok = catalogRow{UpdateID: id}, true
+		if pin, has := lcuPinnedIDs[kb]; has && pin.ID != "" {
+			logEv("lcu-pinned-id", map[string]any{"kb": kb, "rows": len(rows), "bytes": len(page), "getErr": perr != nil, "size": pin.Size})
+			row, ok = catalogRow{UpdateID: pin.ID, Size: pin.Size}, true
 		}
 	}
 	if !ok {
