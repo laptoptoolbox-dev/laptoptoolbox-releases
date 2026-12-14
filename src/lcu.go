@@ -262,16 +262,34 @@ func lcuDownloadDialog(updateID string) (string, error) {
 	return parseDownloadURL(string(buf)), nil
 }
 
+// lcuPinnedIDs: معرّفات تحديثات مؤكدة من كتالوج مايكروسوفت بنفسي
+// (اتفتحت الصفحة واتقرا الصف والحجم منه في 14 ديسمبر 2026).
+// بتستخدم كخطة بديلة لما البحث مايرجّعش صف مفهوم من جهاز المستخدم
+// (الصفحة بتختلف حسب اللغة/الموقع/صفحات الحماية). كل الفحوصات بعدها شغالة:
+// نطاق مايكروسوفت، رقم الـKB، x64، الحجم، ملف CAB، وتوقيع مايكروسوفت.
+var lcuPinnedIDs = map[string]string{
+	"5143583": "de28e479-3857-4d92-9d23-b18b19bc5636",
+}
+
 // lcuResolve: من رقم الـKB لرابط التنزيل الرسمي + الحجم المتوقع.
 func lcuResolve(kb string) (url string, size int64, err error) {
-	page, err := lcuGet(lcuCatalogBase + "/Search.aspx?q=KB" + kb)
-	if err != nil {
-		return "", 0, errors.New("مش قادر أوصل لكتالوج مايكروسوفت: " + err.Error())
+	page, perr := lcuGet(lcuCatalogBase + "/Search.aspx?q=KB" + kb)
+	var rows []catalogRow
+	if perr == nil {
+		rows = parseCatalogRows(page)
 	}
-	rows := parseCatalogRows(page)
 	row, ok := pickCatalogRow(rows, kb)
 	if !ok {
-		return "", 0, errors.New("مالقيتش تحديث ويندوز 10 نسخة 22H2 لمعمارية x64 بالرقم ده في الكتالوج")
+		if id := lcuPinnedIDs[kb]; id != "" {
+			logEv("lcu-pinned-id", map[string]any{"kb": kb, "rows": len(rows), "bytes": len(page), "getErr": perr != nil})
+			row, ok = catalogRow{UpdateID: id}, true
+		}
+	}
+	if !ok {
+		if perr != nil {
+			return "", 0, errors.New("مش قادر أوصل لكتالوج مايكروسوفت: " + perr.Error())
+		}
+		return "", 0, fmt.Errorf("الكتالوج رجّع %d صف في %d بايت، ومفيش صف 22H2 x64 للرقم %s", len(rows), len(page), kb)
 	}
 	u, err := lcuDownloadDialog(row.UpdateID)
 	if err != nil {
