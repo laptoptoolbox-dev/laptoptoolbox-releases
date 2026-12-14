@@ -6,6 +6,9 @@ package main
 // مايكروسوفت بترجّعه فعلًا مش على شكل مخترع.
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -208,3 +211,59 @@ func TestLcuStartRejectsBadKB(t *testing.T) {
 }
 
 func timeNowForTest() time.Time { return time.Now() }
+
+// خطة بديلة: لو صفحة الكتالوج اللي وصلت للجهاز مفيهاش صف مفهوم، بنستخدم
+// المعرّف المؤكد للـKB — وكل الفحوصات بعدها شغالة زي ما هي.
+func TestLcuResolveFallsBackToPinnedID(t *testing.T) {
+	var dialogBody string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/Search.aspx"):
+			io.WriteString(w, "<html><body><table></table>مفيش نتايج</body></html>")
+		case r.URL.Path == "/DownloadDialog.aspx":
+			b, _ := io.ReadAll(r.Body)
+			dialogBody = string(b)
+			io.WriteString(w, `<script>downloadInformation[0].files[0].url = 'https://catalog.s.download.windowsupdate.com/c/msdownload/update/software/secu/2026/12/windows10.0-kb5143583-x64_abc.msu';</script>`)
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+	oldBase, oldClient := lcuCatalogBase, lcuHTTPClient
+	lcuCatalogBase = srv.URL
+	lcuHTTPClient = func() *http.Client { return srv.Client() }
+	defer func() { lcuCatalogBase, lcuHTTPClient = oldBase, oldClient }()
+
+	u, size, err := lcuResolve("5143583")
+	if err != nil {
+		t.Fatalf("الخطة البديلة فشلت: %v", err)
+	}
+	if !strings.Contains(u, "kb5143583-x64") {
+		t.Fatalf("رابط غلط: %q", u)
+	}
+	// الحجم المتوقع لازم يفضل معروف في الخطة البديلة كمان (مقارنة الحجم شغالة).
+	if size != 1033700528 {
+		t.Fatalf("الحجم المتوقع في الخطة البديلة غلط: %d", size)
+	}
+	if !strings.Contains(dialogBody, "de28e479-3857-4d92-9d23-b18b19bc5636") {
+		t.Fatalf("مستخدمش المعرّف المؤكد: %q", dialogBody)
+	}
+}
+
+// رقم KB مش معروف وصفحة مفيهاش صفوف = رفض بأرقام مقاسة.
+func TestLcuResolveUnknownKBReportsNumbers(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		io.WriteString(w, "<html><body><table></table></body></html>")
+	}))
+	defer srv.Close()
+	oldBase, oldClient := lcuCatalogBase, lcuHTTPClient
+	lcuCatalogBase = srv.URL
+	lcuHTTPClient = func() *http.Client { return srv.Client() }
+	defer func() { lcuCatalogBase, lcuHTTPClient = oldBase, oldClient }()
+
+	if _, _, err := lcuResolve("9999999"); err == nil {
+		t.Fatal("رقم مش معروف عدّى")
+	} else if !strings.Contains(err.Error(), "0 صف") {
+		t.Fatalf("الرسالة مش فيها قياس: %v", err)
+	}
+}
