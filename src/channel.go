@@ -74,6 +74,8 @@ var allowedCmds = map[string]string{
 	"install-advice": "قراءة جهازك لتسطيب ويندوز: النسخة، المعالج، TPM، Secure Boot، نوع القرص، المساحة (قراءة فقط)",
 	"backup-start":   "نسخة احتياطية للمجلدات الشخصية في مكان يحدده المستخدم، بتحقق بالبصمة. بتكتب ملفات جديدة ومابتمسحش حاجة. بيقف على موافقة المستخدم على الشاشة",
 	"backup-progress": "نتيجة آخر نسخة احتياطية: عدد الملفات والحجم وهل اتحققت (قراءة فقط، من غير أي مسار)",
+	"lcu-start":       "تنزيل آخر تحديث تجميعي لويندوز 10 من كتالوج مايكروسوفت، التحقق من توقيعه، وتثبيته. بيقف على موافقة المستخدم على الشاشة، ومابيعملش ريستارت",
+	"lcu-progress":    "حالة تحديث ويندوز: النسبة والحجم والمرحلة (قراءة فقط)",
 	"speed-apply":   "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
 	"clean-apply":   "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
 	"update":        "تحديث ذاتي: قراءة المانيفست والتحقق منه وتنزيل النسخة الجديدة وتجهيز المساعد",
@@ -104,6 +106,8 @@ var cmdTitles = map[string]string{
 	"install-advice": "قراءة جهاز التسطيب",
 	"backup-start":   "نسخة احتياطية",
 	"backup-progress": "نتيجة النسخة الاحتياطية",
+	"lcu-start":       "تحديث ويندوز التجميعي",
+	"lcu-progress":    "حالة تحديث ويندوز",
 	"speed-apply":   "تنفيذ بنود التسريع",
 	"clean-apply":   "تنفيذ بنود التنظيف",
 	"update":        "تحديث البرنامج",
@@ -147,6 +151,8 @@ var readOnly = map[string]bool{
 	"install-advice": true,
 	// 1.4.26: نتيجة آخر نسخة احتياطية — قراءة من الحالة المحفوظة، مابتغيّرش حاجة.
 	"backup-progress": true,
+	// 1.4.28: حالة تحديث ويندوز — قراءة حالة بس.
+	"lcu-progress": true,
 }
 
 // approvalCmds: أوامر بتغيّر حاجة — كلها بتمر على مسار الموافقة على الشاشة.
@@ -155,6 +161,8 @@ var approvalCmds = map[string]bool{
 	"repair-apply": true,
 	// 1.4.26: النسخة الاحتياطية بتكتب ملفات — موافقة على الشاشة إلزامية.
 	"backup-start": true,
+	// 1.4.28: تثبيت تحديث ويندوز بيغيّر النظام — موافقة على الشاشة إلزامية.
+	"lcu-start": true,
 }
 
 // cmdNeedsApproval: كل أمر مش في readOnly محتاج موافقة، حتى لو محدش صنّفه.
@@ -313,6 +321,8 @@ func pendingPreview(c *command) string {
 		return "تحديث البرنامج: قراءة المانيفست والتحقق من توقيعه، وتنزيل النسخة الجديدة، وتجهيز المساعد."
 	case "backup-start":
 		return "نسخة احتياطية للمجلدات الشخصية (سطح المكتب، المستندات، الصور، الفيديو، الموسيقى، التنزيلات) في مكان تحدده أنت. بتحمي من خطر الترقية."
+	case "lcu-start":
+		return "تنزيل آخر تحديث تجميعي لويندوز 10 (KB" + lcuKBArg(c.Arg) + ") من كتالوج مايكروسوفت، والتحقق من توقيعه، وتثبيته. التنزيل حوالي ١ جيجا، والتثبيت ممكن ياخد نص ساعة."
 	}
 	return c.Cmd
 }
@@ -330,6 +340,10 @@ func pendingContent(c *command) string {
 		return "تحديث البرنامج (الأمر: update): تحقق من توقيع المانيفست، تنزيل النسخة، تجهيز المساعد."
 	case "backup-start":
 		return "نسخة احتياطية على: " + backupDestArg(c.Arg) + " (الأمر: backup-start). النسخ بيكتب ملفات في مجلد جديد باسم فيه الوقت، ومابيمسحش ومابيغيّرش أي ملف موجود."
+	case "lcu-start":
+		return "هيتنزّل تحديث مايكروسوفت الرسمي KB" + lcuKBArg(c.Arg) + " (حوالي ١ جيجا)، وهيتحقق من توقيعه (لازم توقيع مايكروسوفت صالح). " +
+			"التثبيت محتاج البرنامج يشتغل بصلاحية مدير: لو مش مرفوع، الأمر هيقولك ودوس «ارفع الصلاحية» وأعد الأمر، والملف اللي اتنزّل هيتستخدم من غير تنزيل تاني. " +
+			"التثبيت مابيعملش ريستارت تلقائي، والريستارت قرارك. وبعد نجاح التثبيت البرنامج بيمسح ملف التحديث اللي نزّله هو — مابيمسحش أي ملف بتاعك."
 	}
 	return c.Cmd
 }
@@ -1494,6 +1508,10 @@ func runCommand(c *command) (map[string]any, error) {
 		return backupStartCmd(c.Arg, time.Now())
 	case "backup-progress":
 		return backupProgressPayload(), nil
+	case "lcu-start":
+		return lcuStartCmd(c, time.Now())
+	case "lcu-progress":
+		return lcuProgressPayload(), nil
 	case "channel-state":
 		on, last, lastErr, stale := channelState()
 		return map[string]any{"ok": true, "on": on, "last": last, "lastErr": lastErr, "stale": stale,
@@ -1833,6 +1851,41 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 			return "آخر نسخة احتياطية متحققة بالبصمة: " + line
 		}
 		return "آخر نسخة احتياطية ماخلصتش بنجاح: " + line
+	case "lcu-start":
+		if why, _ := sum["why"].(string); why != "" {
+			return "تحديث ويندوز ماخلصش: " + why
+		}
+		kbv, _ := sum["kb"].(string)
+		line := "تحديث ويندوز KB" + kbv + " اتنزّل واتحقق من توقيعه"
+		if inst, _ := sum["installed"].(bool); inst {
+			if rb, _ := sum["reboot"].(bool); rb {
+				return line + " واتثبّت — محتاج إعادة تشغيل"
+			}
+			return line + " واتثبّت"
+		}
+		return line + "، بس التثبيت ماخلصش"
+	case "lcu-progress":
+		phase, _ := sum["phase"].(string)
+		whyv, _ := sum["why"].(string)
+		switch phase {
+		case "download":
+			return "تنزيل تحديث ويندوز شغال: " + strconv.Itoa(n("pct")) + "% — " + humanBytes(int64(n("got"))) + " من " + humanBytes(int64(n("total")))
+		case "verify":
+			return "التنزيل خلص، وبيتحقق من توقيع التحديث"
+		case "install":
+			return "التحديث اتحقق من توقيعه، والتثبيت شغال دلوقتي"
+		case "done":
+			if inst, _ := sum["installed"].(bool); inst {
+				if rb, _ := sum["reboot"].(bool); rb {
+					return "التحديث اتثبّت — محتاج إعادة تشغيل"
+				}
+				return "التحديث اتثبّت"
+			}
+			return "التحديث ماخلصش: " + whyv
+		case "failed":
+			return "التحديث فشل: " + whyv
+		}
+		return "مفيش تحديث ويندوز شغال دلوقتي"
 	case "channel-state":
 		return channelStateLine(time.Now())
 	case "selftest":

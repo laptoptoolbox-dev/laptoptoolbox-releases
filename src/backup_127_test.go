@@ -155,3 +155,47 @@ func TestFreeBackupDirNameSkipsExisting(t *testing.T) {
 		t.Fatalf("الاسم الجديد مش واضح: %q", got)
 	}
 }
+
+// ملف بصمات قديم في مكان النسخة: ممنوع يتكتب فوقه، والنسخة ماتتعلّمش «متحققة».
+// (البوابة كسرت الحماية دي والسويت فضلت خضراء — ده التست اللي كان ناقص.)
+func TestRunBackupManifestNeverOverwritten(t *testing.T) {
+	base := t.TempDir()
+	src := filepath.Join(base, "Documents")
+	dst := filepath.Join(base, "Backups")
+	writeFile(t, filepath.Join(src, "a.txt"), "الجديد")
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(dst, "LaptopToolbox-backup-2026-12-14-0200")
+	writeFile(t, filepath.Join(dir, "manifest.json"), "بصمات قديمة")
+
+	old := newBackupDirFn
+	newBackupDirFn = func(string) (string, error) { return dir, nil }
+	defer func() { newBackupDirFn = old }()
+
+	plan := planBackup([]string{src}, dst, time.Now())
+	rep := runBackup(plan, time.Now())
+	if rep.Verified || rep.OK {
+		t.Fatalf("نسخة اتعلّمت متحققة وملف بصمات قديم في مكانها: %+v", rep)
+	}
+	if got := readFile(t, filepath.Join(dir, "manifest.json")); got != "بصمات قديمة" {
+		t.Fatalf("ملف البصمات القديم اتغيّر: %q", got)
+	}
+	if rep.Manifest != "" {
+		t.Fatalf("التقرير ادّعى إن ملف بصمات اتكتب: %q", rep.Manifest)
+	}
+}
+
+// وكتابة ملف جديد بنفس الاسم بترفض من غير ما تلمس المحتوى القديم.
+func TestWriteFileExclRefusesExisting(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "manifest.json")
+	if err := writeFileExcl(p, []byte("الأول"), 0o644); err != nil {
+		t.Fatalf("الكتابة الأولى فشلت: %v", err)
+	}
+	if err := writeFileExcl(p, []byte("التاني"), 0o644); err == nil {
+		t.Fatal("الكتابة التانية عدّت من غير رفض")
+	}
+	if got := readFile(t, p); got != "الأول" {
+		t.Fatalf("المحتوى القديم اتغيّر: %q", got)
+	}
+}

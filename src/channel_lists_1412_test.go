@@ -24,6 +24,8 @@ var pinnedReadOnly = []string{
 	"install-advice",
 	// 1.4.26: نتيجة آخر نسخة احتياطية — قراءة من الحالة المحفوظة، مابيغيّرش حاجة.
 	"backup-progress",
+	// 1.4.28: حالة تحديث ويندوز — قراءة حالة بس.
+	"lcu-progress",
 }
 
 // القايمة المثبّتة بالاسم — بتغيّر حاجة، ولازم تقف على موافقة على الشاشة.
@@ -31,6 +33,8 @@ var pinnedApproval = []string{
 	"restart", "speed-apply", "clean-apply", "update", "repair-apply", "iso-start",
 	// 1.4.26: النسخة الاحتياطية بتكتب ملفات — موافقة على الشاشة إلزامية.
 	"backup-start",
+	// 1.4.28: تثبيت تحديث ويندوز بيغيّر النظام — موافقة على الشاشة إلزامية.
+	"lcu-start",
 }
 
 func TestChannelCommandListsArePinned(t *testing.T) {
