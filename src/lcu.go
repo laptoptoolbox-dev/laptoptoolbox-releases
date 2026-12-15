@@ -14,8 +14,11 @@ package main
 //     من كود dism نفسه.
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -402,6 +405,16 @@ func lcuWorker(c *command, kb string) {
 	}
 	path := lcuFilePath(kb, catalogRow{UpdateID: filepath.Base(url)})
 	got := int64(0)
+	// 1.4.31: فحص مساحة قبل تنزيل ملف بحجم جيجا — وبنقول الرقم المقاس.
+	if size > 0 {
+		if dfree, _, ok := freeBytes(filepath.Dir(path)); ok {
+			need := size + (512 << 20)
+			if dfree < need {
+				fail("المساحة الفاضية مش كفاية لتنزيل التحديث: محتاج " + humanBytes(need) + " وفاضي " + humanBytes(dfree))
+				return
+			}
+		}
+	}
 	// 1.4.28: لو الملف اتنزّل واتحقق قبل كده (مثلًا التثبيت اتوقف عشان الصلاحية)
 	// بنستخدمه من غير تنزيل تاني — بس بعد إعادة التحقق من حجمه وتوقيعه.
 	if st, serr := os.Stat(path); serr == nil && size > 0 && st.Size() == size && msuLooksReal(path) == nil {
@@ -428,13 +441,22 @@ func lcuWorker(c *command, kb string) {
 			return
 		}
 		if !sig {
+			// ملف مش موثوق مايفضلش على القرص.
+			os.Remove(path)
 			fail("توقيع ملف التحديث مش توقيع مايكروسوفت صالح، فمش هيتثبّت")
 			return
 		}
 	}
 	sum["bytes"] = got
+	// 1.4.31: بصمة الملف اللي اتفحص — اللي بيروح لـdism لازم يطابقها.
+	sha, herr := msuSHA256(path)
+	if herr != nil {
+		fail("مش قادر أحسب بصمة ملف التحديث")
+		return
+	}
+	sum["sha256"] = sha
 	lcuSet(func(s *lcuState) { s.Verified = true; s.Phase = "install" })
-	inst, err := installMSU(path)
+	inst, err := installMSU(path, sha)
 	if err != nil {
 		fail(err.Error())
 		return
@@ -454,6 +476,17 @@ func lcuWorker(c *command, kb string) {
 	sum["ok"] = inst.Installed
 	if inst.Why != "" {
 		sum["why"] = inst.Why
+	}
+	// 1.4.31: نص dism وأكواد الخروج والمسار — عشان أي فشل يتشخّص من نصه.
+	if inst.SafePath != "" {
+		sum["safe_path"] = inst.SafePath
+	}
+	sum["dism_probe"] = inst.ProbeCode
+	sum["dism_install"] = inst.InstallCode
+	if inst.DismOut != "" {
+		sum["dism_out"] = lastN(inst.DismOut, 1500)
+		logEv("lcu-dism", map[string]any{"probe": inst.ProbeCode, "install": inst.InstallCode,
+			"out": lastN(inst.DismOut, 1500)})
 	}
 	if inst.Installed {
 		// الملف اللي نزّله البرنامج نفسه بينمسح بعد نجاح التثبيت (مش ملف للمستخدم).
@@ -501,6 +534,11 @@ func lcuProgressPayload() map[string]any {
 	}
 	if !s.Started.IsZero() {
 		out["started"] = s.Started.UTC().Format(time.RFC3339)
+		// 1.4.31: مؤشر انتظار واضح — التحقق والتثبيت بياخدوا وقت من غير نسبة،
+		// فالوقت اللي عدّ هو الدليل إنه شغال مش واقف.
+		if s.Phase == "verify" || s.Phase == "install" {
+			out["elapsed"] = int(time.Since(s.Started).Seconds())
+		}
 	}
 	if !s.Ended.IsZero() {
 		out["took"] = int(s.Ended.Sub(s.Started).Seconds())
@@ -530,4 +568,150 @@ func stripTags(s string) string {
 func unescapeHTML(s string) string {
 	r := strings.NewReplacer("&amp;", "&", "&lt;", "<", "&gt;", ">", "&quot;", "\"", "&#39;", "'", "&nbsp;", " ")
 	return r.Replace(s)
+}
+
+// ===== 1.4.31: مسار التثبيت الآمن + نداء dism من غير أي تنصيص يدوي =====
+//
+// ليه: محاولة 1.4.30 رجّعت كود ٨٧ من dism (ERROR_INVALID_PARAMETER)، يعني
+// dism رفض شكل الأمر نفسه. السبب المشتبه فيه إن الأمر كان بيتبنى جوه PowerShell
+// Start-Process بعلامات تنصيص مكتوبة بإيدنا حوالين مسار الملف، والملف كان في
+// مجلد Temp داخل بروفايل المستخدم — ولو اسم المستخدم فيه مسافة، المسار بيتقسم.
+// التصحيح: (١) الملف بيتنقل لمسار من غير مسافات، (٢) dism بيتنادى ببارامترات
+// منفصلة من غير PowerShell، (٣) فحص قراءة بـdism قبل أي تثبيت — لو الأمر نفسه
+// مرفوض، بنوقف قبل ما نلمس أي حاجة، (٤) نص dism الكامل بيتسجل.
+//
+// 1.4.31 (بعد مراجعة البوابة): اللي بيروح لـdism لازم يبقى هو الملف اللي اتفحص
+// بالبصمة — مفيش إعادة استخدام لأي ملف بنفس الحجم من غير مطابقة بصمة. وكمان:
+// النسخة الوسيطة بتتمسح بعد النجاح وبعد الفشل، وفيه فحص مساحة قبل التنزيل.
+
+// lastN: آخر n حرف من نص طويل (بالأحرف مش البايت، عشان العربي مايتقطّعش).
+func lastN(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return "…" + string(r[len(r)-n:])
+}
+
+// msuSafePath: مكان التثبيت الآمن — ProgramData، من غير مسافات في الطريق.
+func msuSafePath(programData, base string) string {
+	return filepath.Join(programData, "LaptopToolbox", "updates", base)
+}
+
+// dismProbeArgs: أمر قراءة بس — بيثبت إن نداء dism نفسه شغال على الجهاز.
+func dismProbeArgs() []string { return []string{"/online", "/get-packages"} }
+
+// dismInstallArgs: بارامترات منفصلة، مفيش علامات تنصيص ولا سلسلة واحدة ملزوقة.
+func dismInstallArgs(pkg string) []string {
+	return []string{"/online", "/add-package", "/packagepath:" + pkg, "/quiet", "/norestart"}
+}
+
+// dismRunner: بينفّذ dism ويرجّع كود الخروج والنص اللي طلع منه.
+type dismRunner func(args ...string) (int, string)
+
+// hashFunc: بصمة الملف. متغيّرة عشان الاختبارات تشتغل من غير قراية جيجابايت.
+type hashFunc func(path string) (string, error)
+
+// msuSHA256: بصمة SHA-256 للملف، مقروء على أجزاء.
+func msuSHA256(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	h := sha256.New()
+	if _, err := io.Copy(h, f); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
+
+// dismCodeArabic: تفسير عربي لأكواد dism المعروفة. غير كده: الكود لوحده.
+func dismCodeArabic(code int) string {
+	switch code {
+	case 87:
+		return "dism رفض شكل الأمر نفسه (كود 87)"
+	case 740:
+		return "محتاج صلاحية مدير (كود 740)"
+	case 3010, 1641:
+		return "اتمم ومحتاج إعادة تشغيل"
+	}
+	return "كود " + itoa(code)
+}
+
+// msuCopyTo: بينقل الملف لمساره الآمن، وبيرجّع المسار اللي فعلاً هيتثبّت.
+// القاعدة: إعادة الاستخدام مسموحة بس لو بصمة الملف الموجود = بصمة الملف اللي
+// اتفحص. أي اختلاف = نسخ جديد من المصدر، وبعد النسخ بنتأكد من البصمة تاني.
+// لو المصدر نفسه مش مطابق للبصمة المتفق عليها، بنرفض — مفيش تثبيت لملف مش متأكدين منه.
+func msuCopyTo(src, dst, wantSHA string, hash hashFunc) (string, error) {
+	if st, err := os.Stat(dst); err == nil && st.Size() > 0 && wantSHA != "" {
+		if got, herr := hash(dst); herr == nil && strings.EqualFold(got, wantSHA) {
+			return dst, nil
+		}
+	}
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		return "", errors.New("مقدرتش أجهّز مجلد التثبيت في ProgramData")
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		return "", errors.New("مقدرتش أفتح ملف التحديث اللي اتنزّل")
+	}
+	defer in.Close()
+	tmp := dst + ".part"
+	outf, err := os.Create(tmp)
+	if err != nil {
+		return "", errors.New("مقدرتش أكتب نسخة التثبيت في ProgramData")
+	}
+	if _, err := io.Copy(outf, in); err != nil {
+		outf.Close()
+		os.Remove(tmp)
+		return "", errors.New("النقل لمسار التثبيت ماخلصش")
+	}
+	if err := outf.Close(); err != nil {
+		os.Remove(tmp)
+		return "", errors.New("النقل لمسار التثبيت ماخلصش")
+	}
+	got, herr := hash(tmp)
+	if herr != nil {
+		os.Remove(tmp)
+		return "", errors.New("مقدرتش أتحقق من بصمة نسخة التثبيت")
+	}
+	if wantSHA == "" || !strings.EqualFold(got, wantSHA) {
+		os.Remove(tmp)
+		return "", errors.New("نسخة التثبيت مش مطابقة للملف اللي اتفحص، فوقفت")
+	}
+	if err := os.Rename(tmp, dst); err != nil {
+		os.Remove(tmp)
+		return "", errors.New("مقدرتش أثبّت نسخة التثبيت في مكانها")
+	}
+	return dst, nil
+}
+
+// lcuInstallFlow: الفحص، وبعدين مطابقة البصمة، وبعدين التثبيت — والتنظيف في كل
+// الحالات. مفيش تثبيت خالص لو الفحص أو البصمة فشلوا.
+func lcuInstallFlow(pkg, wantSHA string, hash hashFunc, run dismRunner, cleanup func(string)) (installed, reboot bool, why, dismOut string, probeCode, installCode int) {
+	defer func() {
+		if cleanup != nil {
+			cleanup(pkg)
+		}
+	}()
+	probeCode, dismOut = run(dismProbeArgs()...)
+	if probeCode != 0 {
+		return false, false, "نداء dism نفسه مرفوض على الجهاز: " + dismCodeArabic(probeCode) + " — فوقفنا قبل أي تثبيت", dismOut, probeCode, -1
+	}
+	if wantSHA != "" {
+		got, herr := hash(pkg)
+		if herr != nil || !strings.EqualFold(got, wantSHA) {
+			return false, false, "الملف اللي هيتثبّت مش هو اللي اتفحص (البصمة مختلفة) — فوقفنا قبل التثبيت", dismOut, probeCode, -1
+		}
+	}
+	installCode, out2 := run(dismInstallArgs(pkg)...)
+	dismOut += "\n--- install ---\n" + out2
+	switch installCode {
+	case 0:
+		return true, false, "", dismOut, probeCode, installCode
+	case 3010, 1641:
+		return true, true, "", dismOut, probeCode, installCode
+	}
+	return false, false, "ويندوز رفض تثبيت التحديث: " + dismCodeArabic(installCode), dismOut, probeCode, installCode
 }

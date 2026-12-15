@@ -11,15 +11,24 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
+	"unicode/utf16"
 )
 
 // msuInstallResult: نتيجة التثبيت.
+// 1.4.31: بقت بتحمل كمان نص dism الكامل وأكواد الخروج والمسار اللي اشتغلنا عليه،
+// عشان أي فشل يتشخّص من نصه مش من كود لوحده.
 type msuInstallResult struct {
-	Installed bool
-	Reboot    bool
-	Why       string
+	Installed   bool
+	Reboot      bool
+	Why         string
+	DismOut     string
+	ProbeCode   int
+	InstallCode int
+	SafePath    string
 }
 
 func verifyMSUSignature(path string) (bool, error) {
@@ -43,38 +52,59 @@ func verifyMSUSignature(path string) (bool, error) {
 }
 
 // installMSU: تثبيت الملف بـdism — بصلاحية البرنامج نفسها.
-// 1.4.28: البرنامج مش بيرفع صلاحيته لوحده (قاعدة ثابتة ومختبرة). لو مش مرفوع
-// بيرجع بسبب واضح، والمستخدم بيرفع من زرار «ارفع الصلاحية» ويعيد الأمر.
-func installMSU(path string) (msuInstallResult, error) {
+// 1.4.31: الملف بيتنقل لمسار من غير مسافات (ProgramData)، وdism بيتنادى من Go
+// ببارامترات منفصلة من غير PowerShell ومن غير تنصيص يدوي، وفيه فحص قراءة قبل
+// أي تثبيت. اللي بيروح لـdism لازم يبقى هو الملف اللي اتفحص بالبصمة، والتوقيع
+// بيتفحص تاني على النسخة اللي هتتثبّت. النسخة الوسيطة بتتمسح بعد النجاح وبعد الفشل.
+func installMSU(path, wantSHA string) (msuInstallResult, error) {
 	if !isElevated() {
-		return msuInstallResult{Why: "التثبيت محتاج البرنامج يشتغل بصلاحية مدير — دوس «ارفع الصلاحية» في البرنامج وبعدين أبعت الأمر تاني، والملف اللي اتنزّل هيتستخدم من غير تنزيل جديد"}, nil
+		return msuInstallResult{Why: "التثبيت محتاج البرنامج يشتغل بصلاحية مدير — دوس «شغّلني كمسؤول» في البرنامج وبعدين أبعت الأمر تاني، والملف اللي اتنزّل هيتستخدم من غير تنزيل جديد"}, nil
 	}
-	// dism بيرجّع كود الخروج بتاعه في ExitCode؛ 0 = تم، 3010/1641 = تم ومحتاج ريستارت.
-	ps := `$a='/online','/add-package','/packagepath:' + '"` + path + `"','/quiet','/norestart';` +
-		`$p=Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\dism.exe') -ArgumentList $a -Wait -PassThru;` +
-		`[pscustomobject]@{code=$p.ExitCode}|ConvertTo-Json -Compress`
-	cmd := exec.Command("powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", psUTF8+ps)
-	hideWindow(cmd)
-	out, err := cmd.Output()
+	safe, err := msuSafeCopy(path, wantSHA)
 	if err != nil {
-		return msuInstallResult{}, errors.New("التثبيت ما اشتغلش — راجع سجل ويندوز")
+		return msuInstallResult{}, err
 	}
-	var m map[string]any
-	if json.Unmarshal([]byte(strings.TrimSpace(string(out))), &m) != nil {
-		return msuInstallResult{}, errors.New("رد غير مفهوم من ويندوز بعد التثبيت")
+	// التوقيع على النسخة اللي هتتثبّت نفسها — مش على الأصل بس.
+	if ok, verr := verifyMSUSignature(safe); verr != nil || !ok {
+		os.Remove(safe)
+		return msuInstallResult{}, errors.New("توقيع نسخة التثبيت مش توقيع مايكروسوفت صالح، فوقفت")
 	}
-	code := -1
-	if v, ok := m["code"].(float64); ok {
-		code = int(v)
+	inst, reboot, why, out, pcode, icode := lcuInstallFlow(safe, wantSHA, msuSHA256, runDism, func(p string) { os.Remove(p) })
+	res := msuInstallResult{Installed: inst, Reboot: reboot, Why: why, DismOut: out,
+		ProbeCode: pcode, InstallCode: icode, SafePath: safe}
+	return res, nil
+}
+
+// msuSafeCopy: نسخة الملف في ProgramData\LaptopToolbox\updates. إعادة استخدام
+// ملف موجود مسموحة بس لو بصمته = بصمة الملف اللي اتفحص.
+func msuSafeCopy(src, wantSHA string) (string, error) {
+	dst := msuSafePath(os.Getenv("ProgramData"), filepath.Base(src))
+	return msuCopyTo(src, dst, wantSHA, msuSHA256)
+}
+
+// runDism: نداء dism مباشرة — بارامترات منفصلة، مفيش PowerShell ومفيش تنصيص.
+func runDism(args ...string) (int, string) {
+	dism := filepath.Join(os.Getenv("SystemRoot"), "System32", "dism.exe")
+	cmd := exec.Command(dism, args...)
+	hideWindow(cmd)
+	out, err := cmd.CombinedOutput()
+	code := 0
+	if cmd.ProcessState != nil {
+		code = cmd.ProcessState.ExitCode()
+	} else if err != nil {
+		code = -1
 	}
-	switch code {
-	case 0:
-		return msuInstallResult{Installed: true}, nil
-	case 3010, 1641:
-		return msuInstallResult{Installed: true, Reboot: true}, nil
-	case -1:
-		return msuInstallResult{Why: "مش قادر أقرا نتيجة التثبيت من ويندوز"}, nil
-	default:
-		return msuInstallResult{Why: "ويندوز رفض تثبيت التحديث (كود " + itoa(code) + ")"}, nil
+	return code, decodeDismText(out)
+}
+
+// decodeDismText: dism بيكتب UTF-16LE في بعض اللغات؛ بنحوّل لنص مقروء.
+func decodeDismText(b []byte) string {
+	if len(b) >= 2 && b[1] == 0 && b[0] != 0 {
+		u := make([]uint16, 0, len(b)/2)
+		for i := 0; i+1 < len(b); i += 2 {
+			u = append(u, uint16(b[i])|uint16(b[i+1])<<8)
+		}
+		return strings.TrimSpace(string(utf16.Decode(u)))
 	}
+	return strings.TrimSpace(string(b))
 }
