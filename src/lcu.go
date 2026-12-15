@@ -43,6 +43,9 @@ type lcuState struct {
 	Installed bool      `json:"installed"`
 	Reboot    bool      `json:"reboot"`
 	Why       string    `json:"why"`
+	// SpaceNote: تحذير المساحة وقت بدء التنزيل — بيتخزن مع الحالة عشان
+	// lcu-progress تقدر تقوله للمستخدم في أي وقت، مش يتكتب في السجل وبس.
+	SpaceNote string    `json:"spaceNote"`
 	Started   time.Time `json:"started"`
 	Ended     time.Time `json:"ended"`
 }
@@ -437,6 +440,7 @@ func lcuWorker(c *command, kb string) {
 	}
 	if spaceNote != "" {
 		sum["spaceNote"] = spaceNote
+		lcuSet(func(st *lcuState) { st.SpaceNote = spaceNote })
 	}
 	// 1.4.28: لو الملف اتنزّل واتحقق قبل كده (مثلًا التثبيت اتوقف عشان الصلاحية)
 	// بنستخدمه من غير تنزيل تاني — بس بعد إعادة التحقق من حجمه وتوقيعه.
@@ -554,6 +558,9 @@ func lcuProgressPayload() map[string]any {
 	}
 	if s.Why != "" {
 		out["why"] = scrubOut(s.Why)
+	}
+	if s.SpaceNote != "" {
+		out["spaceNote"] = s.SpaceNote
 	}
 	if !s.Started.IsZero() {
 		out["started"] = s.Started.UTC().Format(time.RFC3339)
