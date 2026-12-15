@@ -1,16 +1,19 @@
 package main
 
-// 1.4.31: اختبارات تثبيت تحديث ويندوز بعد فشل كود 87.
-// الفرضية: dism رفض شكل الأمر نفسه لأن المسار كان بيتلزق بتنسيق يدوي جوه PowerShell.
-// الاختبارات دي بتقفل الباب على الرجوع للتنسيق القديم، وبتثبت إن الفحص بيسبق التثبيت.
+// 1.4.31: اختبارات تثبيت تحديث ويندوز بعد فشل كود 87، وبعد مراجعة البوابة.
+// الفرضية الأصلية: dism رفض شكل الأمر لأنه كان بيتلزق بتنسيق يدوي جوه PowerShell.
+// عيوب البوابة اللي الاختبارات دي بتقفلها:
+//   (أ) اللي بيروح لـdism لازم يبقى هو الملف اللي اتفحص (بصمة، مش حجم بس).
+//   (ب) النسخة الوسيطة بتتمسح بعد النجاح وبعد الفشل، وفيه فحص مساحة قبل التنزيل.
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// runFake: رامي dism مزيّف بيسجّل كل نداء ويرجّع ردود متتالية.
+// fakeDism: رامي dism مزيّف بيسجّل كل نداء ويرجّع ردود متتالية.
 type fakeDism struct {
 	calls  [][]string
 	codes  []int
@@ -32,10 +35,23 @@ func (f *fakeDism) run(args ...string) (int, string) {
 	return f.codes[i], out
 }
 
-// ١) الفحص بيسبق التثبيت: فشل الفحص = مفيش تثبيت خالص.
+// fakeHash: بصمة من جدول، عشان الاختبار مايقراش ملفات كبيرة.
+func fakeHash(m map[string]string) hashFunc {
+	return func(p string) (string, error) { return m[filepath.Base(p)], nil }
+}
+
+// recorder: بيسجّل التنظيف.
+type recorder struct{ paths []string }
+
+func (r *recorder) clean(p string) { r.paths = append(r.paths, p) }
+
+const testSHA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+// ١) الفحص بيسبق التثبيت: فشل الفحص = مفيش تثبيت خالص، والتنظيف بيحصل.
 func TestLCUInstallProbesBeforeInstalling(t *testing.T) {
 	f := &fakeDism{codes: []int{87, 0}, outs: []string{"Error: 87", "should not run"}}
-	installed, reboot, why, out, pcode, icode := lcuInstallFlow("C:\\ProgramData\\LaptopToolbox\\updates\\x.msu", f.run)
+	rec := &recorder{}
+	installed, reboot, why, out, pcode, icode := lcuInstallFlow("/x/a.msu", "", fakeHash(nil), f.run, rec.clean)
 	if installed || reboot {
 		t.Fatal("اتثبّت والفحص فشل")
 	}
@@ -50,6 +66,9 @@ func TestLCUInstallProbesBeforeInstalling(t *testing.T) {
 	}
 	if !strings.Contains(out, "Error: 87") {
 		t.Fatalf("نص dism مش محفوظ: %q", out)
+	}
+	if len(rec.paths) != 1 {
+		t.Fatalf("التنظيف ماحصلش بعد فشل الفحص: %v", rec.paths)
 	}
 }
 
@@ -90,10 +109,92 @@ func TestMSUSafePathHasNoSpaces(t *testing.T) {
 	}
 }
 
-// ٤) فشل التثبيت بيحفظ نص dism كامل عشان يتشخّص.
+// ٤) عيب البوابة (أ): ملف بنفس الاسم ونفس الحجم في المسار الآمن مرفوض لو بصمته مختلفة.
+func TestMSUCopyRejectsSameSizeDifferentContent(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "src.msu")
+	dst := filepath.Join(dir, "updates", "kb.msu")
+	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// المصدر الصح، والملف الموجود في المسار بنفس الحجم لكن محتواه مختلف.
+	if err := os.WriteFile(src, []byte("AAAA"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(dst, []byte("BBBB"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h := fakeHash(map[string]string{"src.msu": testSHA, "kb.msu": "bbbb", "kb.msu.part": testSHA})
+	got, err := msuCopyTo(src, dst, testSHA, h)
+	if err != nil {
+		t.Fatalf("النسخ فشل: %v", err)
+	}
+	b, _ := os.ReadFile(got)
+	if string(b) != "AAAA" {
+		t.Fatalf("اللي في المسار الآمن لسه المحتوى القديم: %q", string(b))
+	}
+}
+
+// ٥) لو المصدر نفسه مش مطابق للبصمة المتفق عليها، مفيش نسخ ومفيش تثبيت.
+func TestMSUCopyRefusesWhenSourceDoesNotMatch(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "src.msu")
+	dst := filepath.Join(dir, "updates", "kb.msu")
+	if err := os.WriteFile(src, []byte("AAAA"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	h := fakeHash(map[string]string{"src.msu": "cccc", "kb.msu.part": "cccc"})
+	if _, err := msuCopyTo(src, dst, testSHA, h); err == nil {
+		t.Fatal("قبل ملف مش مطابق للبصمة")
+	}
+	if _, err := os.Stat(dst); err == nil {
+		t.Fatal("كتب ملف في المسار الآمن رغم إن البصمة غلط")
+	}
+}
+
+// ٦) عيب البوابة (أ) في مسار التثبيت: بصمة مختلفة = مفيش نداء تثبيت، والتنظيف بيحصل.
+func TestLCUInstallStopsWhenHashDiffers(t *testing.T) {
+	f := &fakeDism{codes: []int{0, 0}, outs: []string{"probe ok", "install should not run"}}
+	rec := &recorder{}
+	h := fakeHash(map[string]string{"a.msu": "dddd"})
+	installed, _, why, _, pcode, icode := lcuInstallFlow("/x/a.msu", testSHA, h, f.run, rec.clean)
+	if installed {
+		t.Fatal("اتثبّت وملف البصمة مختلفة")
+	}
+	if len(f.calls) != 1 {
+		t.Fatalf("حصل تثبيت رغم اختلاف البصمة: %d نداءات", len(f.calls))
+	}
+	if pcode != 0 || icode != -1 {
+		t.Fatalf("أكواد غلط: probe=%d install=%d", pcode, icode)
+	}
+	if !strings.Contains(why, "البصمة مختلفة") {
+		t.Fatalf("السبب مش بيقول إن البصمة مختلفة: %q", why)
+	}
+	if len(rec.paths) != 1 {
+		t.Fatalf("التنظيف ماحصلش: %v", rec.paths)
+	}
+}
+
+// ٧) عيب البوابة (ب): التنظيف بيحصل بعد النجاح كمان، مش بعد الفشل بس.
+func TestLCUInstallCleansUpAfterSuccess(t *testing.T) {
+	f := &fakeDism{codes: []int{0, 0}}
+	rec := &recorder{}
+	h := fakeHash(map[string]string{"a.msu": testSHA})
+	installed, reboot, why, _, _, icode := lcuInstallFlow("/x/a.msu", testSHA, h, f.run, rec.clean)
+	if !installed || reboot || why != "" || icode != 0 {
+		t.Fatalf("النجاح مش مظبوط: installed=%v reboot=%v why=%q code=%d", installed, reboot, why, icode)
+	}
+	if len(rec.paths) != 1 {
+		t.Fatalf("التنظيف ماحصلش بعد النجاح: %v", rec.paths)
+	}
+}
+
+// ٨) فشل التثبيت بيحفظ نص dism كامل، والتنظيف بيحصل.
 func TestLCUInstallFailureKeepsDismText(t *testing.T) {
 	f := &fakeDism{codes: []int{0, 87}, outs: []string{"probe ok", "Error: 87 the parameter is incorrect"}}
-	installed, _, why, out, pcode, icode := lcuInstallFlow("C:\\ProgramData\\LaptopToolbox\\updates\\x.msu", f.run)
+	rec := &recorder{}
+	h := fakeHash(map[string]string{"a.msu": testSHA})
+	installed, _, why, out, pcode, icode := lcuInstallFlow("/x/a.msu", testSHA, h, f.run, rec.clean)
 	if installed {
 		t.Fatal("اتثبّت والكود 87")
 	}
@@ -103,18 +204,20 @@ func TestLCUInstallFailureKeepsDismText(t *testing.T) {
 	if !strings.Contains(why, "87") {
 		t.Fatalf("السبب مش فيه الكود: %q", why)
 	}
-	if !strings.Contains(out, "the parameter is incorrect") {
+	if !strings.Contains(out, "the parameter is incorrect") || !strings.Contains(out, "probe ok") {
 		t.Fatalf("نص dism مش محفوظ: %q", out)
 	}
-	if !strings.Contains(out, "probe ok") {
-		t.Fatalf("نص الفحص مش محفوظ: %q", out)
+	if len(rec.paths) != 1 {
+		t.Fatalf("التنظيف ماحصلش بعد الفشل: %v", rec.paths)
 	}
 }
 
-// ٥) 3010 = اتمم ومحتاج إعادة تشغيل، مش فشل.
+// ٩) 3010 = اتمم ومحتاج إعادة تشغيل، مش فشل.
 func TestLCUInstallRebootCodeIsSuccess(t *testing.T) {
 	f := &fakeDism{codes: []int{0, 3010}}
-	installed, reboot, why, _, _, icode := lcuInstallFlow("C:\\ProgramData\\LaptopToolbox\\updates\\x.msu", f.run)
+	rec := &recorder{}
+	h := fakeHash(map[string]string{"a.msu": testSHA})
+	installed, reboot, why, _, _, icode := lcuInstallFlow("/x/a.msu", testSHA, h, f.run, rec.clean)
 	if !installed || !reboot {
 		t.Fatalf("3010 لازم يبقى نجاح مع ريستارت: installed=%v reboot=%v", installed, reboot)
 	}
@@ -126,7 +229,8 @@ func TestLCUInstallRebootCodeIsSuccess(t *testing.T) {
 	}
 }
 
-// ٦) حارس المصدر: ممنوع الرجوع لـPowerShell أو للتنصيص اليدوي في التثبيت.
+// ١٠) حارس المصدر: ممنوع الرجوع لـPowerShell أو للتنصيص اليدوي، ولازم التوقيع
+// يتفحص على النسخة اللي هتتثبّت، ولازم فحص المساحة يبقى موجود.
 func TestLCUInstallSourceHasNoManualQuoting(t *testing.T) {
 	b, err := os.ReadFile("lcu_windows.go")
 	if err != nil {
@@ -139,10 +243,30 @@ func TestLCUInstallSourceHasNoManualQuoting(t *testing.T) {
 	if strings.Contains(src, `+ '"' +`) || strings.Contains(src, `'"'`) {
 		t.Fatal("فيه تنصيص يدوي حوالين المسار")
 	}
-	if !strings.Contains(src, "lcuInstallFlow(safe, runDism)") {
-		t.Fatal("installMSU مش بينادي lcuInstallFlow بالمسار الآمن")
+	if !strings.Contains(src, "lcuInstallFlow(safe, wantSHA, msuSHA256, runDism") {
+		t.Fatal("installMSU مش بينادي lcuInstallFlow بالبصمة والمسار الآمن")
 	}
-	if !strings.Contains(src, "msuSafeCopy") {
-		t.Fatal("installMSU مش بينقل الملف لمسار آمن")
+	if !strings.Contains(src, "verifyMSUSignature(safe)") {
+		t.Fatal("التوقيع مش بيتفحص على النسخة اللي هتتثبّت")
+	}
+	l, err := os.ReadFile("lcu.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(l), "المساحة الفاضية مش كفاية لتنزيل التحديث") {
+		t.Fatal("مفيش فحص مساحة قبل التنزيل")
+	}
+}
+
+// ١١) مؤشر انتظار واضح في المراحل اللي مالهاش نسبة.
+func TestLCUProgressShowsElapsed(t *testing.T) {
+	if got := lcuElapsedNote(map[string]any{"elapsed": 45}); !strings.Contains(got, "45") {
+		t.Fatalf("مفيش وقت في السطر: %q", got)
+	}
+	if got := lcuElapsedNote(map[string]any{"elapsed": float64(12)}); !strings.Contains(got, "12") {
+		t.Fatalf("مفيش وقت في السطر (float): %q", got)
+	}
+	if got := lcuElapsedNote(map[string]any{}); got != "" {
+		t.Fatalf("وقت مش مقروء المفروض مايطلعش سطر: %q", got)
 	}
 }

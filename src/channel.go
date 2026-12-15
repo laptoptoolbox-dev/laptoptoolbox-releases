@@ -743,6 +743,22 @@ func channelState() (bool, string, string, bool) {
 
 // channelStateLine (1.4.23): سطر حالة القناة محسوب محليًا من آخر نبضة
 // وآخر خطأ. ده مش رأي السيرفر إن الرسالة وصلت — ده حال الجهاز نفسه.
+// lcuElapsedNote: مؤشر انتظار — الوقت اللي عدّ من بداية التحديث.
+// المراحل اللي مالهاش نسبة (التحقق والتثبيت) بتاخد وقت، والوقت هو الدليل إنها شغالة.
+func lcuElapsedNote(sum map[string]any) string {
+	v := 0
+	switch x := sum["elapsed"].(type) {
+	case int:
+		v = x
+	case float64:
+		v = int(x)
+	}
+	if v <= 0 {
+		return ""
+	}
+	return " — عدّى " + strconv.Itoa(v) + " ثانية"
+}
+
 func channelStateLine(now time.Time) string {
 	on, last, lastErr, _ := channelState()
 	if !on {
@@ -1871,9 +1887,9 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		case "download":
 			return "تنزيل تحديث ويندوز شغال: " + strconv.Itoa(n("pct")) + "% — " + humanBytes(int64(n("got"))) + " من " + humanBytes(int64(n("total")))
 		case "verify":
-			return "التنزيل خلص، وبيتحقق من توقيع التحديث"
+			return "التنزيل خلص، وبيتحقق من توقيع التحديث" + lcuElapsedNote(sum)
 		case "install":
-			return "التحديث اتحقق من توقيعه، والتثبيت شغال دلوقتي"
+			return "التحديث اتحقق من توقيعه، والتثبيت شغال دلوقتي" + lcuElapsedNote(sum)
 		case "done":
 			if inst, _ := sum["installed"].(bool); inst {
 				if rb, _ := sum["reboot"].(bool); rb {

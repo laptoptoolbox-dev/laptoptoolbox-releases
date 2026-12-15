@@ -11,7 +11,6 @@ package main
 import (
 	"encoding/json"
 	"errors"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -55,58 +54,32 @@ func verifyMSUSignature(path string) (bool, error) {
 // installMSU: تثبيت الملف بـdism — بصلاحية البرنامج نفسها.
 // 1.4.31: الملف بيتنقل لمسار من غير مسافات (ProgramData)، وdism بيتنادى من Go
 // ببارامترات منفصلة من غير PowerShell ومن غير تنصيص يدوي، وفيه فحص قراءة قبل
-// أي تثبيت. لو الفحص فشل، مفيش تثبيت خالص.
-func installMSU(path string) (msuInstallResult, error) {
+// أي تثبيت. اللي بيروح لـdism لازم يبقى هو الملف اللي اتفحص بالبصمة، والتوقيع
+// بيتفحص تاني على النسخة اللي هتتثبّت. النسخة الوسيطة بتتمسح بعد النجاح وبعد الفشل.
+func installMSU(path, wantSHA string) (msuInstallResult, error) {
 	if !isElevated() {
 		return msuInstallResult{Why: "التثبيت محتاج البرنامج يشتغل بصلاحية مدير — دوس «شغّلني كمسؤول» في البرنامج وبعدين أبعت الأمر تاني، والملف اللي اتنزّل هيتستخدم من غير تنزيل جديد"}, nil
 	}
-	safe, err := msuSafeCopy(path)
+	safe, err := msuSafeCopy(path, wantSHA)
 	if err != nil {
 		return msuInstallResult{}, err
 	}
-	inst, reboot, why, out, pcode, icode := lcuInstallFlow(safe, runDism)
+	// التوقيع على النسخة اللي هتتثبّت نفسها — مش على الأصل بس.
+	if ok, verr := verifyMSUSignature(safe); verr != nil || !ok {
+		os.Remove(safe)
+		return msuInstallResult{}, errors.New("توقيع نسخة التثبيت مش توقيع مايكروسوفت صالح، فوقفت")
+	}
+	inst, reboot, why, out, pcode, icode := lcuInstallFlow(safe, wantSHA, msuSHA256, runDism, func(p string) { os.Remove(p) })
 	res := msuInstallResult{Installed: inst, Reboot: reboot, Why: why, DismOut: out,
 		ProbeCode: pcode, InstallCode: icode, SafePath: safe}
 	return res, nil
 }
 
-// msuSafeCopy: نسخة للملف في ProgramData\LaptopToolbox\updates — مسار من غير
-// مسافات. لو النسخة موجودة بنفس الحجم بنستخدمها من غير نسخ تاني.
-func msuSafeCopy(src string) (string, error) {
-	base := filepath.Base(src)
-	dst := msuSafePath(os.Getenv("ProgramData"), base)
-	if st, err := os.Stat(dst); err == nil {
-		if s2, err2 := os.Stat(src); err2 == nil && st.Size() == s2.Size() {
-			return dst, nil
-		}
-	}
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return "", errors.New("مقدرتش أجهّز مجلد التثبيت في ProgramData")
-	}
-	in, err := os.Open(src)
-	if err != nil {
-		return "", errors.New("مقدرتش أفتح ملف التحديث اللي اتنزّل")
-	}
-	defer in.Close()
-	tmp := dst + ".part"
-	outf, err := os.Create(tmp)
-	if err != nil {
-		return "", errors.New("مقدرتش أكتب نسخة التثبيت في ProgramData")
-	}
-	if _, err := io.Copy(outf, in); err != nil {
-		outf.Close()
-		os.Remove(tmp)
-		return "", errors.New("النقل لمسار التثبيت ماخلصش")
-	}
-	if err := outf.Close(); err != nil {
-		os.Remove(tmp)
-		return "", errors.New("النقل لمسار التثبيت ماخلصش")
-	}
-	if err := os.Rename(tmp, dst); err != nil {
-		os.Remove(tmp)
-		return "", errors.New("مقدرتش أثبّت نسخة التثبيت في مكانها")
-	}
-	return dst, nil
+// msuSafeCopy: نسخة الملف في ProgramData\LaptopToolbox\updates. إعادة استخدام
+// ملف موجود مسموحة بس لو بصمته = بصمة الملف اللي اتفحص.
+func msuSafeCopy(src, wantSHA string) (string, error) {
+	dst := msuSafePath(os.Getenv("ProgramData"), filepath.Base(src))
+	return msuCopyTo(src, dst, wantSHA, msuSHA256)
 }
 
 // runDism: نداء dism مباشرة — بارامترات منفصلة، مفيش PowerShell ومفيش تنصيص.
