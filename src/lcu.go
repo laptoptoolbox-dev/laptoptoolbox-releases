@@ -455,6 +455,17 @@ func lcuWorker(c *command, kb string) {
 	if inst.Why != "" {
 		sum["why"] = inst.Why
 	}
+	// 1.4.31: نص dism وأكواد الخروج والمسار — عشان أي فشل يتشخّص من نصه.
+	if inst.SafePath != "" {
+		sum["safe_path"] = inst.SafePath
+	}
+	sum["dism_probe"] = inst.ProbeCode
+	sum["dism_install"] = inst.InstallCode
+	if inst.DismOut != "" {
+		sum["dism_out"] = lastN(inst.DismOut, 1500)
+		logEv("lcu-dism", map[string]any{"probe": inst.ProbeCode, "install": inst.InstallCode,
+			"out": lastN(inst.DismOut, 1500)})
+	}
 	if inst.Installed {
 		// الملف اللي نزّله البرنامج نفسه بينمسح بعد نجاح التثبيت (مش ملف للمستخدم).
 		if err := os.Remove(path); err == nil {
@@ -530,4 +541,70 @@ func stripTags(s string) string {
 func unescapeHTML(s string) string {
 	r := strings.NewReplacer("&amp;", "&", "&lt;", "<", "&gt;", ">", "&quot;", "\"", "&#39;", "'", "&nbsp;", " ")
 	return r.Replace(s)
+}
+
+// ===== 1.4.31: مسار التثبيت الآمن + نداء dism من غير أي تنصيص يدوي =====
+//
+// ليه: محاولة 1.4.30 رجّعت كود ٨٧ من dism (ERROR_INVALID_PARAMETER)، يعني
+// dism رفض شكل الأمر نفسه. السبب المشتبه فيه إن الأمر كان بيتبني جوه PowerShell
+// Start-Process بعلامات تنصيص مكتوبة بإيدنا حوالين مسار الملف، والملف كان في
+// مجلد Temp داخل بروفايل المستخدم — ولو اسم المستخدم فيه مسافة، المسار بيتقسم.
+// التصحيح: (١) الملف بيتنقل لمسار من غير مسافات، (٢) dism بيتنادى ببارامترات
+// منفصلة من غير PowerShell، (٣) فحص قراءة بـdism قبل أي تثبيت — لو الأمر نفسه
+// مرفوض، بنوقف قبل ما نلمس أي حاجة، (٤) نص dism الكامل بيتسجل.
+
+// lastN: آخر n حرف من نص طويل (بالأحرف مش البايت، عشان العربي مايتقطّعش).
+func lastN(s string, n int) string {
+	r := []rune(s)
+	if len(r) <= n {
+		return s
+	}
+	return "…" + string(r[len(r)-n:])
+}
+
+// msuSafePath: مكان التثبيت الآمن — ProgramData، من غير مسافات في الطريق.
+func msuSafePath(programData, base string) string {
+	return filepath.Join(programData, "LaptopToolbox", "updates", base)
+}
+
+// dismProbeArgs: أمر قراءة بس — بيثبت إن نداء dism نفسه شغال على الجهاز.
+func dismProbeArgs() []string { return []string{"/online", "/get-packages"} }
+
+// dismInstallArgs: بارامترات منفصلة، مفيش علامات تنصيص ولا سلسلة واحدة ملزوقة.
+func dismInstallArgs(pkg string) []string {
+	return []string{"/online", "/add-package", "/packagepath:" + pkg, "/quiet", "/norestart"}
+}
+
+// dismRunner: بينفّذ dism ويرجّع كود الخروج والنص اللي طلع منه.
+type dismRunner func(args ...string) (int, string)
+
+// dismCodeArabic: تفسير عربي لأكواد dism المعروفة. غير كده: الكود لوحده.
+func dismCodeArabic(code int) string {
+	switch code {
+	case 87:
+		return "dism رفض شكل الأمر نفسه (كود 87)"
+	case 740:
+		return "محتاج صلاحية مدير (كود 740)"
+	case 3010, 1641:
+		return "اتمم ومحتاج إعادة تشغيل"
+	}
+	return "كود " + itoa(code)
+}
+
+// lcuInstallFlow: الفحص الأول، وبعدين التثبيت — وكل خطوة بتسجّل نصها.
+// مفيش تثبيت خالص لو الفحص رجع فشل.
+func lcuInstallFlow(pkg string, run dismRunner) (installed, reboot bool, why, dismOut string, probeCode, installCode int) {
+	probeCode, dismOut = run(dismProbeArgs()...)
+	if probeCode != 0 {
+		return false, false, "نداء dism نفسه مرفوض على الجهاز: " + dismCodeArabic(probeCode) + " — فوقفنا قبل أي تثبيت", dismOut, probeCode, -1
+	}
+	installCode, out2 := run(dismInstallArgs(pkg)...)
+	dismOut += "\n--- install ---\n" + out2
+	switch installCode {
+	case 0:
+		return true, false, "", dismOut, probeCode, installCode
+	case 3010, 1641:
+		return true, true, "", dismOut, probeCode, installCode
+	}
+	return false, false, "ويندوز رفض تثبيت التحديث: " + dismCodeArabic(installCode), dismOut, probeCode, installCode
 }

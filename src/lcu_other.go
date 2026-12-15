@@ -8,9 +8,13 @@ package main
 import "errors"
 
 type msuInstallResult struct {
-	Installed bool
-	Reboot    bool
-	Why       string
+	Installed   bool
+	Reboot      bool
+	Why         string
+	DismOut     string
+	ProbeCode   int
+	InstallCode int
+	SafePath    string
 }
 
 func verifyMSUSignature(path string) (bool, error) {
