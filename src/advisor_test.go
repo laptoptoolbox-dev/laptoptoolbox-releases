@@ -88,8 +88,8 @@ func TestAdvisorWUAndEnv(t *testing.T) {
 	if _, ok := byID(f2, "ps_old"); !ok {
 		t.Fatalf("PowerShell 2.0 لازم يطلع: %v", ids(f2))
 	}
-	if _, ok := byID(f2, "running_admin"); !ok {
-		t.Fatalf("وضع المسؤول لازم يطلع: %v", ids(f2))
+	if _, ok := byID(f2, "running_admin"); ok {
+		t.Fatalf("1.4.32: البرنامج بيفتح مسؤول دايمًا — مفيش اقتراح «شغّلني كمسؤول»: %v", ids(f2))
 	}
 	if _, ok := byID(f2, "wu_pending"); ok {
 		t.Fatal("صفر تحديثات مفيش اقتراح")
@@ -143,11 +143,11 @@ func TestAdvisorRankingAndLearning(t *testing.T) {
 		WUOK: true, WUPending: 0, EnvOK: true, PSVersion: "2.0", Admin: true,
 		GPUOK: true, GPUName: "X", DriverDate: "20200101000000.000000-000"}
 	a := advisorFindings(m2, time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC), nil)
-	b := advisorFindings(m2, time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC), map[string]int{"running_admin": 5})
+	b := advisorFindings(m2, time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC), map[string]int{"ps_old": 5})
 	if len(a) < 2 || len(b) < 2 {
 		t.Fatalf("متوقع اقتراحين على الأقل: %v / %v", ids(a), ids(b))
 	}
-	if b[0].ID != "running_admin" {
+	if b[0].ID != "ps_old" {
 		t.Fatalf("اللي اتقبل قبل كده لازم يتقدّم: %v", ids(b))
 	}
 }

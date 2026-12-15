@@ -405,14 +405,27 @@ func lcuWorker(c *command, kb string) {
 	}
 	path := lcuFilePath(kb, catalogRow{UpdateID: filepath.Base(url)})
 	got := int64(0)
-	// 1.4.31: فحص مساحة قبل تنزيل ملف بحجم جيجا — وبنقول الرقم المقاس.
+	// 1.4.32: الحساب بقى لقمّة الاستهلاك، مش لحجم الملف. الملف بينزل في Temp،
+	// بيتنسخ في ProgramData، وdism بيفك الحزمة في WinSxS — فالتلاتة ممكن
+	// يتواجدوا في نفس اللحظة. 1.4.31 كانت بتحسب حجم الملف + ٥١٢ ميجا بس، وده
+	// كان بيخلّي الفحص يعدّي والتنزيل يخلص وبعدها التثبيت يقع على المساحة.
 	if size > 0 {
-		if dfree, _, ok := freeBytes(filepath.Dir(path)); ok {
-			need := size + (512 << 20)
-			if dfree < need {
-				fail("المساحة الفاضية مش كفاية لتنزيل التحديث: محتاج " + humanBytes(need) + " وفاضي " + humanBytes(dfree))
-				return
+		need := lcuPeakNeed(size)
+		worst, worstDir := int64(-1), ""
+		for _, d := range lcuSpaceDirs(path) {
+			dfree, _, ok := freeBytes(d)
+			if !ok {
+				continue
 			}
+			if worst < 0 || dfree < worst {
+				worst, worstDir = dfree, d
+			}
+		}
+		if worst >= 0 && worst < need {
+			fail("المساحة الفاضية مش كفاية لتحديث ويندوز: محتاج " + humanBytes(need) +
+				" (تنزيل + نسخة + مساحة الفك) وفاضي " + humanBytes(worst))
+			logEv("lcu-space-short", map[string]any{"need": need, "free": worst, "dir": worstDir})
+			return
 		}
 	}
 	// 1.4.28: لو الملف اتنزّل واتحقق قبل كده (مثلًا التثبيت اتوقف عشان الصلاحية)
@@ -596,6 +609,20 @@ func lastN(s string, n int) string {
 // msuSafePath: مكان التثبيت الآمن — ProgramData، من غير مسافات في الطريق.
 func msuSafePath(programData, base string) string {
 	return filepath.Join(programData, "LaptopToolbox", "updates", base)
+}
+
+// lcuPeakNeed: قمّة المساحة اللي التحديث ممكن يستهلكها في نفس اللحظة:
+// الملف المنزّل + نسخته في ProgramData + مساحة فك الحزمة في WinSxS
+// (dism بيفكّها لضعف حجمها تقريبًا)، وزوّدنا جيجا هامش.
+func lcuPeakNeed(size int64) int64 { return 4*size + (1 << 30) }
+
+// lcuSpaceDirs: كل الأماكن اللي التحديث بيكتب فيها على قرص النظام.
+func lcuSpaceDirs(downloadPath string) []string {
+	dirs := []string{filepath.Dir(downloadPath)}
+	if pd := os.Getenv("ProgramData"); pd != "" {
+		dirs = append(dirs, filepath.Join(pd, "LaptopToolbox", "updates"))
+	}
+	return dirs
 }
 
 // dismProbeArgs: أمر قراءة بس — بيثبت إن نداء dism نفسه شغال على الجهاز.

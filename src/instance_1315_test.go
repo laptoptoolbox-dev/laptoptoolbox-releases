@@ -52,14 +52,15 @@ func TestBindUsesRequestedPortExactly(t *testing.T) {
 	}
 }
 
-// ٣) قرار بدء التشغيل: القفل هو الفاصل، مش ملف ممكن يكون قديم.
+// ٣) قرار بدء التشغيل: نسخة واحدة، وبهدوء.
+// 1.4.32: لو فيه نسخة شغالة بترد — أي إصدار وأي صلاحية — الجديدة بتفتح لوحتها
+// وتقفل. مفيش استلام ولا رسالة خطأ. الاستلام بقى للحالة الوحيدة: نسخة ما بتردش
+// وإحنا مرفوعين.
 func TestPlanStartup(t *testing.T) {
 	yes := func() (bool, string, bool) { return true, version, false }
 	no := func() (bool, string, bool) { return false, "", false }
-	// نسخة قديمة مابتقولش رقمها في الرد — وده اللي كان بيخلي الجديدة تخرج في صمت.
 	oldOne := func() (bool, string, bool) { return true, "", false }
-	// نسخة شغالة بنفس الإصدار بس من غير صلاحية مدير، وإحنا مرفوعين.
-	otherPriv := func() (bool, string, bool) { return true, version, false }
+	otherPriv := func() (bool, string, bool) { return true, version, true }
 	elevYes := func() bool { return true }
 	elevNo := func() bool { return false }
 	cases := []struct {
@@ -68,18 +69,14 @@ func TestPlanStartup(t *testing.T) {
 		weElev func() bool
 		want   startAction
 	}{
-		{true, no, elevNo, actServe},  // مفيش نسخة تانية: نخدم
-		{true, yes, elevNo, actServe}, // حتى لو فيه ملف قديم بيرد، القفل معانا يعني إحنا الوحيدة
-		{false, yes, elevNo, actExitFocused},
-		{false, no, elevNo, actExitOtherRunning},
-		{false, oldOne, elevNo, actExitOlderRunning},     // نسخة أقدم شغالة: مالناش حق نسكت
-		// 1.3.19: المرفوعة بتستلم دايمًا بدل ما تقفل بديالوج. قبل كده كانت
-		// actExitPrivMismatch، ولما النسخة القديمة ما تردش كانت actExitOtherRunning —
-		// وده اللي كان بيطلّع ديالوج «نسخة ماسكة اللوحة» لسبكي.
-		{false, otherPriv, elevYes, actTakeOver}, // شغّلناها كمسؤول والشغالة مش مسؤول: نستلم
-		{false, yes, elevYes, actTakeOver},
-		{false, no, elevYes, actTakeOver}, // القديمة مش بترد: برضه نستلم، مش نقفل
-		{false, oldOne, elevYes, actTakeOver},
+		{true, no, elevNo, actServe},  // القفل معانا: نخدم
+		{true, yes, elevNo, actServe}, // القفل معانا يعني مفيش نسخة تانية بتخدم
+		{false, yes, elevNo, actExitFocused},      // نسخة بترد: نفتح لوحتها ونقفل بهدوء
+		{false, oldOne, elevNo, actExitFocused},   // حتى لو مش بتقول رقمها
+		{false, otherPriv, elevNo, actExitFocused},// وحتى لو صلاحيتها مختلفة
+		{false, yes, elevYes, actExitFocused},     // المرفوعة برضه مابتزاحمش
+		{false, no, elevNo, actExitOtherRunning},  // مش بترد: العادية بتقول السبب
+		{false, no, elevYes, actTakeOver},         // مش بترد وإحنا مرفوعين: نستلم
 	}
 	for i, c := range cases {
 		if got := planStartup(c.lock, c.reopen, c.weElev); got != c.want {

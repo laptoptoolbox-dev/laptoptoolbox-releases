@@ -95,6 +95,9 @@ func TestQAEveryNonReadOnlyCommandNeedsClick(t *testing.T) {
 		"backup-progress": true,
 		// 1.4.28: حالة تحديث ويندوز — قراءة حالة بس (نسبة/حجم/طور).
 		"lcu-progress": true,
+		// 1.4.32: فتح اللوحة — بيفتح نافذة متصفح بس، مابيغيّرش أي حاجة على
+		// الجهاز. ده الطريق اللي بيرجّع اللوحة لو اتقفلت والبرنامج لسه شغال.
+		"panel": true,
 	}
 	for cmd := range allowedCmds {
 		if readOnly[cmd] {

@@ -79,6 +79,9 @@ var allowedCmds = map[string]string{
 	"speed-apply":   "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
 	"clean-apply":   "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
 	"update":        "تحديث ذاتي: قراءة المانيفست والتحقق منه وتنزيل النسخة الجديدة وتجهيز المساعد",
+	// 1.4.32: لو اللوحة اتقفلت والبرنامج لسه شغال، أمر واحد يفتحها تاني على
+	// الشاشة. مابيغيّرش حاجة على الجهاز — بيفتح نافذة بس.
+	"panel": "فتح لوحة البرنامج على الشاشة (قراءة فقط، مابتغيّرش حاجة)",
 }
 
 // cmdTitles: الاسم العربي اللي بيظهر للمستخدم في تاب «التحكم من الهاتف».
@@ -111,6 +114,7 @@ var cmdTitles = map[string]string{
 	"speed-apply":   "تنفيذ بنود التسريع",
 	"clean-apply":   "تنفيذ بنود التنظيف",
 	"update":        "تحديث البرنامج",
+	"panel":         "فتح اللوحة",
 }
 
 // cmdTitle: الاسم العربي لأمر. أي أمر من غير اسم معروف بيرجع «أمر»، ومش بيرجع المعرّف الإنجليزي.
@@ -153,6 +157,9 @@ var readOnly = map[string]bool{
 	"backup-progress": true,
 	// 1.4.28: حالة تحديث ويندوز — قراءة حالة بس.
 	"lcu-progress": true,
+	// 1.4.32: فتح اللوحة — مابيغيّرش حاجة على الجهاز، ومحتاجه بالظبط لما
+	// اللوحة تقفل والبرنامج يفضل شغال.
+	"panel": true,
 }
 
 // approvalCmds: أوامر بتغيّر حاجة — كلها بتمر على مسار الموافقة على الشاشة.
@@ -1411,6 +1418,13 @@ func runCommand(c *command) (map[string]any, error) {
 	case "ping":
 		return map[string]any{"version": version, "up": int(time.Since(startedAt).Seconds()),
 			"elevated": elevBool(), "elevKnown": elevKnown(), "pid": os.Getpid()}, nil
+	case "panel":
+		// تكت جديد كل مرة: الرابط القديم بيتحرق بعد أول استخدام.
+		url := fmt.Sprintf("http://127.0.0.1:%d/t/%s", panelPort, newTicket())
+		if !openPanel(url) {
+			return map[string]any{"opened": false, "port": panelPort}, nil
+		}
+		return map[string]any{"opened": true, "port": panelPort}, nil
 	case "scan":
 		select {
 		case scanGate <- struct{}{}:
@@ -1721,6 +1735,11 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		return 0
 	}
 	switch c.Cmd {
+	case "panel":
+		if sum != nil && sum["opened"] == true {
+			return "اللوحة اتفتحت على الشاشة (البورت " + strconv.Itoa(n("port")) + ")"
+		}
+		return "مش قادر أفتح نافذة المتصفح. البرنامج شغال، واللوحة على http://127.0.0.1:" + strconv.Itoa(n("port"))
 	case "ping":
 		s := "القناة تعمل، النسخة " + version
 		if sum != nil {
