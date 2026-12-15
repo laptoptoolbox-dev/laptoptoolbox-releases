@@ -1412,6 +1412,19 @@ func runDiagText() (string, bool) {
 	return t, strings.TrimSpace(rep.Summary) != ""
 }
 
+
+// lcuSpaceNote: تحذير المساحة — بيطلع مع أي رد عن تحديث ويندوز، عشان المستخدم
+// يشوف الرقمين مش بس يتسجلوا. فاضي لو المساحة كافية.
+func lcuSpaceNote(sum map[string]any) string {
+	if sum == nil {
+		return ""
+	}
+	if note, _ := sum["spaceNote"].(string); note != "" {
+		return " — " + note
+	}
+	return ""
+}
+
 // runCommand: تنفيذ الأوامر المسموحة بس، وكل حاجة جوه مجلد البرنامج.
 func runCommand(c *command) (map[string]any, error) {
 	switch c.Cmd {
@@ -1898,17 +1911,17 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 			}
 			return line + " واتثبّت"
 		}
-		return line + "، بس التثبيت ماخلصش"
+		return line + "، بس التثبيت ماخلصش" + lcuSpaceNote(sum)
 	case "lcu-progress":
 		phase, _ := sum["phase"].(string)
 		whyv, _ := sum["why"].(string)
 		switch phase {
 		case "download":
-			return "تنزيل تحديث ويندوز شغال: " + strconv.Itoa(n("pct")) + "% — " + humanBytes(int64(n("got"))) + " من " + humanBytes(int64(n("total")))
+			return "تنزيل تحديث ويندوز شغال: " + strconv.Itoa(n("pct")) + "% — " + humanBytes(int64(n("got"))) + " من " + humanBytes(int64(n("total"))) + lcuSpaceNote(sum)
 		case "verify":
-			return "التنزيل خلص، وبيتحقق من توقيع التحديث" + lcuElapsedNote(sum)
+			return "التنزيل خلص، وبيتحقق من توقيع التحديث" + lcuElapsedNote(sum) + lcuSpaceNote(sum)
 		case "install":
-			return "التحديث اتحقق من توقيعه، والتثبيت شغال دلوقتي" + lcuElapsedNote(sum)
+			return "التحديث اتحقق من توقيعه، والتثبيت شغال دلوقتي" + lcuElapsedNote(sum) + lcuSpaceNote(sum)
 		case "done":
 			if inst, _ := sum["installed"].(bool); inst {
 				if rb, _ := sum["reboot"].(bool); rb {
@@ -1916,9 +1929,9 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 				}
 				return "التحديث اتثبّت"
 			}
-			return "التحديث ماخلصش: " + whyv
+			return "التحديث ماخلصش: " + whyv + lcuSpaceNote(sum)
 		case "failed":
-			return "التحديث فشل: " + whyv
+			return "التحديث فشل: " + whyv + lcuSpaceNote(sum)
 		}
 		return "مفيش تحديث ويندوز شغال دلوقتي"
 	case "channel-state":
