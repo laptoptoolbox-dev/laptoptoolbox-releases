@@ -2297,10 +2297,8 @@ async function wireCleanElevate() {
       if (!r || !r.ok) {
         b.disabled = false; b.textContent = 'افتح جلسة صلاحية مؤقتة';
         clStatus('الجلسة ماقامتش: ' + ((r && r.why) || 'سبب غير مسجّل'), 'bad');
-        // 1.3.28: لو الجلسة الجديدة مانجحتش، الطريق القديم يفضل متاح — مفيش
-        // مستخدم يتقفل عليه باب التنظيف المحتاج مدير.
-        const old = document.getElementById('belevold');
-        if (old) old.hidden = false;
+        // 1.4.32: مفيش «طريقة قديمة» تفتح نسخة مرفوعة تانية — البرنامج مرفوع
+        // من أول لحظة، فالرسالة بتقول السبب وخلاص.
         return;
       }
       clStatus(r.msg || 'الصلاحية شغالة.', 'ok');
@@ -2310,19 +2308,6 @@ async function wireCleanElevate() {
       clStatus('الجلسة ماقامتش: ' + errText(e), 'bad');
     }
   });
-  const oldBtn = document.getElementById('belevold');
-  if (oldBtn) {
-    oldBtn.addEventListener('click', async () => {
-      oldBtn.disabled = true;
-      clStatus('بدأت العملية: رفع الصلاحية بالطريقة القديمة…', 'run');
-      try {
-        const r = await post('/api/elevate');
-        if (r && r.already) { clStatus('البرنامج شغال كمسؤول بالفعل.', 'ok'); return; }
-        if (!r || !r.ok) { oldBtn.disabled = false; clStatus('الرفع فشل: ' + ((r && r.why) || 'سبب غير مسجّل'), 'bad'); return; }
-        clStatus('اترفعت الصلاحية بالطريقة القديمة. البرنامج هيفتح نفسه مسؤول.', 'ok');
-      } catch (e) { oldBtn.disabled = false; clStatus('الرفع فشل: ' + errText(e), 'bad'); }
-    });
-  }
   refreshHelper();
 }
 setTimeout(wireCleanElevate, 900);

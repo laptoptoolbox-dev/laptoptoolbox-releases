@@ -39,6 +39,20 @@ if [ "$N" = "0" ]; then
   exit 1
 fi
 
+# 1.4.32: المانيفست اللي بيتنفّذ فعلًا هو اللي مدمج في الـexe من الـsyso، مش
+# ملف app.manifest النصي. البوابة رفضت بناءً كان الملف النصي فيه
+# requireAdministrator والـsyso لسه asInvoker — فالفحص هنا على الملف الناتج نفسه.
+if ! grep -aq "requireAdministrator" "$OUT"; then
+  echo "خطأ: المانيفست المدمج مش requireAdministrator — البناء مرفوض." >&2
+  rm -f "$OUT"
+  exit 1
+fi
+if grep -aq "asInvoker" "$OUT"; then
+  echo "خطأ: المانيفست المدمج فيه asInvoker — البناء مرفوض." >&2
+  rm -f "$OUT"
+  exit 1
+fi
+
 echo "أداة البناء: $(go version)"
 echo "بيئة البناء: CGO_ENABLED=$CGO_ENABLED GOOS=$GOOS GOARCH=$GOARCH"
 echo "عنوان التحديث المدمج: $URL"

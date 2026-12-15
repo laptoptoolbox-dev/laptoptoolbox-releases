@@ -700,14 +700,12 @@ func registerClean(mux *http.ServeMux) {
 			js(w, map[string]any{"ok": true, "already": true})
 			return
 		}
-		saveCleanPending(it.ID)
-		logEv("clean-elevate-retry", map[string]any{"item": it.ID})
-		if err := elevateSelf(); err != nil {
-			clearCleanPending()
-			js(w, map[string]any{"ok": false, "why": errWhy(err)})
-			return
-		}
-		js(w, map[string]any{"ok": true, "item": it.ID})
+		// 1.4.32: مفيش فتح نسخة مرفوعة تانية. البرنامج نفسه مرفوع من أول لحظة،
+		// فلو البند محتاج مدير بيتنفّذ هنا على طول؛ ولو الصلاحية مش موجودة
+		// (حالة مش المفروض تحصل) بنقول السبب بدل ما نفتح نسخة تقفل بصمت.
+		logEv("clean-elevate-retry-noop", map[string]any{"item": it.ID, "elevated": elevBool()})
+		js(w, map[string]any{"ok": false, "already": false, "noSpawn": true,
+			"why": "البرنامج بيفتح مسؤول من أول ما تشغّله، فمفيش نسخة تانية بتتفتح. اقفل البرنامج وافتحه تاني وجرّب البند."})
 	}))
 	// 1.3.25: إلغاء العملية — بيوقف عند أقرب ملف وبيقول اتمسح كام.
 	mux.HandleFunc("/api/clean/cancel", guard(func(w http.ResponseWriter, r *http.Request) {

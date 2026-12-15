@@ -409,8 +409,9 @@ func lcuWorker(c *command, kb string) {
 	// بيتنسخ في ProgramData، وdism بيفك الحزمة في WinSxS — فالتلاتة ممكن
 	// يتواجدوا في نفس اللحظة. 1.4.31 كانت بتحسب حجم الملف + ٥١٢ ميجا بس، وده
 	// كان بيخلّي الفحص يعدّي والتنزيل يخلص وبعدها التثبيت يقع على المساحة.
+	spaceNote := ""
 	if size > 0 {
-		need := lcuPeakNeed(size)
+		minNeed, peakNeed := lcuMinNeed(size), lcuPeakNeed(size)
 		worst, worstDir := int64(-1), ""
 		for _, d := range lcuSpaceDirs(path) {
 			dfree, _, ok := freeBytes(d)
@@ -421,12 +422,21 @@ func lcuWorker(c *command, kb string) {
 				worst, worstDir = dfree, d
 			}
 		}
-		if worst >= 0 && worst < need {
-			fail("المساحة الفاضية مش كفاية لتحديث ويندوز: محتاج " + humanBytes(need) +
-				" (تنزيل + نسخة + مساحة الفك) وفاضي " + humanBytes(worst))
-			logEv("lcu-space-short", map[string]any{"need": need, "free": worst, "dir": worstDir})
+		if worst >= 0 && worst < minNeed {
+			fail("المساحة الفاضية مش كفاية لتحديث ويندوز: محتاج " + humanBytes(minNeed) +
+				" على الأقل (تنزيل الحزمة + مساحة فكّها) وفاضي " + humanBytes(worst))
+			logEv("lcu-space-short", map[string]any{"need": minNeed, "peak": peakNeed, "free": worst, "dir": worstDir})
 			return
 		}
+		if worst >= 0 && worst < peakNeed {
+			// مساحة ضيقة: بنكمل، بس بنقول الرقمين بدل ما نمنع التحديث.
+			spaceNote = "المساحة الفاضية " + humanBytes(worst) + "، والتحديث ممكن يحتاج لحد " +
+				humanBytes(peakNeed) + " في نفس اللحظة. لو وقف في نص الطريق، ده السبب."
+			logEv("lcu-space-tight", map[string]any{"peak": peakNeed, "free": worst})
+		}
+	}
+	if spaceNote != "" {
+		sum["spaceNote"] = spaceNote
 	}
 	// 1.4.28: لو الملف اتنزّل واتحقق قبل كده (مثلًا التثبيت اتوقف عشان الصلاحية)
 	// بنستخدمه من غير تنزيل تاني — بس بعد إعادة التحقق من حجمه وتوقيعه.
@@ -614,7 +624,12 @@ func msuSafePath(programData, base string) string {
 // lcuPeakNeed: قمّة المساحة اللي التحديث ممكن يستهلكها في نفس اللحظة:
 // الملف المنزّل + نسخته في ProgramData + مساحة فك الحزمة في WinSxS
 // (dism بيفكّها لضعف حجمها تقريبًا)، وزوّدنا جيجا هامش.
-func lcuPeakNeed(size int64) int64 { return 4*size + (1 << 30) }
+// lcuMinNeed: أقل مساحة يقدر التحديث يبدأ بيها: الحزمة المنزّلة + مساحة فكّها.
+func lcuMinNeed(size int64) int64 { return 2*size + (512 << 20) }
+
+// lcuPeakNeed: قمّة الاستهلاك لو كل حاجة موجودة في نفس اللحظة: الحزمة + نسختها
+// في ProgramData + مساحة فكّها. ده تحذير مش رفض.
+func lcuPeakNeed(size int64) int64 { return 3*size + (512 << 20) }
 
 // lcuSpaceDirs: كل الأماكن اللي التحديث بيكتب فيها على قرص النظام.
 func lcuSpaceDirs(downloadPath string) []string {

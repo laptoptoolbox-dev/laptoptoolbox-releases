@@ -986,6 +986,26 @@ func copySelfVerified(cur, dst string) error {
 	return nil
 }
 
+// stagedHelperOK: التحقق الحقيقي قبل تشغيل المساعد — بصمة الملف المحضّر لازم
+// تساوي بصمة النسخة الشغالة بالظبط. copySelfVerified بيتأكد من النسخ وقت
+// الكتابة؛ الدالة دي بتعيد الفحص لحظة التشغيل، فلو أي حاجة غيّرت الملف بعد
+// التحضير (أو حطت ملف تاني مكانه) مفيش تشغيل خالص.
+func stagedHelperOK(staged, cur string) error {
+	want, err := fileSHA256(cur)
+	if err != nil {
+		return errors.New("مش قادر أقرا النسخة الشغالة")
+	}
+	got, err := fileSHA256(staged)
+	if err != nil {
+		return errors.New("مش قادر أقرا نسخة المساعد")
+	}
+	if !strings.EqualFold(got, want) {
+		_ = os.Remove(staged)
+		return errors.New("نسخة المساعد مش مطابقة للنسخة الشغالة، ومش هتشتغل")
+	}
+	return nil
+}
+
 // registerUpdate: الفحص والتثبيت. مفيش تنزيل من غير تحقق، ومفيش تثبيت من غير طلب صريح.
 func registerUpdate(mux *http.ServeMux) {
 	mux.HandleFunc("/api/update/check", guard(func(w http.ResponseWriter, r *http.Request) {
@@ -1107,6 +1127,12 @@ func selfUpdateLocked(now time.Time) (string, error) {
 		updating.Store(false)
 		cleanupUpdateDir()
 		return "", errors.New("لا أستطيع تجهيز المساعد: " + err.Error())
+	}
+	// 1.4.32: إعادة تحقق قبل التشغيل — مش بس وقت النسخ.
+	if err := stagedHelperOK(helper, cur); err != nil {
+		updating.Store(false)
+		cleanupUpdateDir()
+		return "", errors.New("لا أستطيع تشغيل المساعد: " + err.Error())
 	}
 	if _, err := spawnDetached(helper, "--apply-update", cur); err != nil {
 		updating.Store(false)

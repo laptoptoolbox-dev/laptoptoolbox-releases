@@ -73,6 +73,25 @@ func regWriteRun(exe string) error {
 	return c.Run()
 }
 
+// runDeleteAndVerify: بيشيل قيمة Run القديمة وبعدين بيقراها تاني. مفيش حذف
+// «مفترض»: لو القيمة لسه موجودة بعد الحذف، ده خطأ بيتقال للمستخدم.
+func runDeleteAndVerify() error {
+	c := exec.Command("reg", "delete", `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, "/v", runValueName, "/f")
+	hideWindow(c)
+	out, derr := c.CombinedOutput()
+	if _, still := regReadRun(); !still {
+		// اتشالت (أو ما كانتش موجودة أصلًا) — ده المطلوب.
+		logEv("run-key-gone", map[string]any{"out": firstN(strings.TrimSpace(string(out)), 120)})
+		return nil
+	}
+	why := strings.TrimSpace(string(out))
+	if derr != nil && why == "" {
+		why = derr.Error()
+	}
+	logEv("run-key-still-there", map[string]any{"why": firstN(why, 200)})
+	return errors.New("قيمة التشغيل القديمة في الريجستري لسه موجودة، والتشغيل التلقائي مش هيتظبط صح")
+}
+
 func regReadRun() (string, bool) {
 	c := exec.Command("reg", "query", `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, "/v", runValueName)
 	hideWindow(c)
@@ -97,11 +116,11 @@ const taskName = "LaptopToolbox"
 
 func taskWrite(exe string) error {
 	// لو فيه مفتاح Run قديم من نسخة أقدم، بنشيله — مصدرين لتشغيل واحد بلبلة.
-	_ = func() error {
-		c := exec.Command("reg", "delete", `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, "/v", runValueName, "/f")
-		hideWindow(c)
-		return c.Run()
-	}()
+	// 1.4.32: بنتأكد إنه اتشال فعلًا، مش بنفترض. الحذف بيتقرا تاني، ونتيجته
+	// بتتسجل؛ ولو القيمة لسه موجودة بنرجّع خطأ بدل ما نسيب مصدرين.
+	if err := runDeleteAndVerify(); err != nil {
+		return err
+	}
 	c := exec.Command("schtasks", "/Create", "/F", "/TN", taskName, "/SC", "ONLOGON", "/RL", "HIGHEST", "/TR", `"`+exe+`"`)
 	hideWindow(c)
 	out, err := c.CombinedOutput()
@@ -153,20 +172,17 @@ func registerStartupHandlers(mux *http.ServeMux) {
 		}
 		js(w, map[string]any{"ok": true})
 	}))
+	// 1.4.32: البرنامج بيفتح مسؤول من أول لحظة (requireAdministrator مدمج في
+	// الـexe). مفيش نسخة عادية ترفع نفسها، ومفيش فتح نسخة تانية: أي نسخة تانية
+	// بتلاقي القفل ماسك وبتقفل. النداء القديم هنا كان بيفتح نسخة مرفوعة تقفل
+	// بصمت — عشان كده بقى يرد بسبب واضح ومش بيفتح أي حاجة.
 	mux.HandleFunc("/api/elevate", guard(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {
 			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
 			return
 		}
-		if elevBool() {
-			js(w, map[string]any{"ok": true, "already": true})
-			return
-		}
-		logEv("elevate-request", nil)
-		if err := elevateSelf(); err != nil {
-			js(w, map[string]any{"ok": false, "why": err.Error()})
-			return
-		}
-		js(w, map[string]any{"ok": true})
+		logEv("elevate-request-noop", map[string]any{"elevated": elevBool()})
+		js(w, map[string]any{"ok": false, "already": elevBool(), "noSpawn": true,
+			"why": "البرنامج بيفتح مسؤول من أول ما تشغّله، فمفيش حاجة تترفع. اقفل البرنامج وافتحه تاني لو الصلاحية مش ظاهرة."})
 	}))
 }
