@@ -14,6 +14,7 @@ package main
 //     من كود dism نفسه.
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -207,7 +208,23 @@ func lcuFilePath(kb string, row catalogRow) string {
 }
 
 var (
-	lcuHTTPClient  = func() *http.Client { return &http.Client{Timeout: 30 * time.Minute} }
+	// 1.4.37: مهلة استلام الهيدرز. قبل كده العميل كان بمهلة ٣٠ دقيقة كاملة
+	// ومفيش مهلة للهيدرز ولا للخمول، فلو اتصال مايكروسوفت اتعلّق قبل أول بايت
+	// البرنامج يقعد ساكت نص ساعة وبعدها بس يقول فشل — ده اللي حصل فعلًا.
+	lcuHTTPClient = func() *http.Client {
+		return &http.Client{
+			Timeout: 30 * time.Minute,
+			Transport: &http.Transport{
+				Proxy:                 http.ProxyFromEnvironment,
+				ResponseHeaderTimeout: 30 * time.Second,
+				TLSHandshakeTimeout:   20 * time.Second,
+				IdleConnTimeout:       90 * time.Second,
+			},
+		}
+	}
+	// lcuIdleLimit: لو مفيش بايت جديد للمدة دي، التنزيل بيتحسب واقف وبيفشل
+	// بسبب واضح بدل ما يفضل معلّق.
+	lcuIdleLimit = 60 * time.Second
 	lcuCatalogBase = "https://www.catalog.update.microsoft.com"
 	lcuUA          = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 )
@@ -315,18 +332,48 @@ func lcuResolve(kb string) (url string, size int64, err error) {
 }
 
 // lcuDownload: تنزيل الملف مع تحديث النسبة. بيرجع عدد البايتات المنزّلة.
+// lcuDownload: تنزيل بمحاولة واحدة إضافية لو الاتصال علّق. السبب بيتكتب في
+// حالة التحديث عشان يبان في lcu-progress، مش يتسجل في السجل وبس.
 func lcuDownload(url, path string, total int64) (int64, error) {
+	got, err := lcuDownloadOnce(url, path, total)
+	if err == nil || !lcuStalled(err) {
+		return got, err
+	}
+	lcuSet(func(s *lcuState) { s.Why = "الاتصال بمايكروسوفت متعلّق — هنجرب تاني" })
+	logEv("lcu-retry", map[string]any{"why": firstN(err.Error(), 200)})
+	_ = os.Remove(path)
+	got2, err2 := lcuDownloadOnce(url, path, total)
+	if err2 != nil {
+		return got2, err2
+	}
+	lcuSet(func(s *lcuState) { s.Why = "" })
+	return got2, nil
+}
+
+// lcuStalled: الفشل كان بسبب تعليق الاتصال (مهلة أو خمول) ولا حاجة تانية.
+func lcuStalled(err error) bool {
+	if err == nil {
+		return false
+	}
+	m := err.Error()
+	return strings.Contains(m, "واقف") || strings.Contains(m, "ما ردّتش") || strings.Contains(m, "أوصل")
+}
+
+func lcuDownloadOnce(url, path string, total int64) (int64, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return 0, err
 	}
-	req, err := http.NewRequest("GET", url, nil)
+	// 1.4.37: مهلة خمول — لو مفيش بايت جديد، بنلغي الطلب ونقول السبب.
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		return 0, err
 	}
 	req.Header.Set("User-Agent", lcuUA)
 	resp, err := lcuHTTPClient().Do(req)
 	if err != nil {
-		return 0, err
+		return 0, errors.New(lcuNetReason(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
@@ -344,8 +391,17 @@ func lcuDownload(url, path string, total int64) (int64, error) {
 	buf := make([]byte, 256*1024)
 	var got int64
 	last := time.Now()
+	stalled := false
+	watchdog := time.AfterFunc(lcuIdleLimit, func() {
+		stalled = true
+		cancel()
+	})
+	defer watchdog.Stop()
 	for {
 		n, rerr := resp.Body.Read(buf)
+		if n > 0 {
+			watchdog.Reset(lcuIdleLimit)
+		}
 		if n > 0 {
 			if _, werr := out.Write(buf[:n]); werr != nil {
 				return got, werr
@@ -365,6 +421,10 @@ func lcuDownload(url, path string, total int64) (int64, error) {
 			}
 		}
 		if rerr != nil {
+			if stalled {
+				lcuSet(func(s *lcuState) { s.Got = got })
+				return got, errors.New("التنزيل واقف: مفيش بايت جديد من " + lcuIdleText() + " — الاتصال بمايكروسوفت اتعلّق. جرّب تاني.")
+			}
 			break
 		}
 	}
@@ -373,6 +433,24 @@ func lcuDownload(url, path string, total int64) (int64, error) {
 		return got, fmt.Errorf("الملف ناقص: نزل %d بايت والمتوقع %d", got, total)
 	}
 	return got, nil
+}
+
+// lcuIdleText: مدة الخمول بالنص، مقروءة من الإعداد نفسه.
+func lcuIdleText() string {
+	sec := int(lcuIdleLimit.Seconds())
+	if sec >= 60 {
+		return strconv.Itoa(sec/60) + " دقيقة"
+	}
+	return strconv.Itoa(sec) + " ثانية"
+}
+
+// lcuNetReason: سبب عربي واضح لفشل الشبكة، بدل نص Go الخام.
+func lcuNetReason(err error) string {
+	msg := err.Error()
+	if strings.Contains(msg, "timeout") || strings.Contains(msg, "deadline") {
+		return "مايكروسوفت ما ردّتش في الوقت المتوقع — الاتصال بطيء أو محجوب. جرّب تاني بعد شوية."
+	}
+	return "مش قادر أوصل لسيرفر تحديث مايكروسوفت. اتأكد من الإنترنت وجرّب تاني."
 }
 
 // lcuStartCmd: بدء تنزيل وتثبيت تحديث تجميعي. بيرد على طول، والشغل بيكمل في
