@@ -2,12 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"os/exec"
 	"runtime"
 	"strings"
-	"time"
 )
 
 // اسم القيمة اللي بنكتبها في Run. ثابت عشان نقدر نتأكد إن الكتابة وقعت فعلًا.
@@ -73,6 +73,25 @@ func regWriteRun(exe string) error {
 	return c.Run()
 }
 
+// runDeleteAndVerify: بيشيل قيمة Run القديمة وبعدين بيقراها تاني. مفيش حذف
+// «مفترض»: لو القيمة لسه موجودة بعد الحذف، ده خطأ بيتقال للمستخدم.
+func runDeleteAndVerify() error {
+	c := exec.Command("reg", "delete", `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, "/v", runValueName, "/f")
+	hideWindow(c)
+	out, derr := c.CombinedOutput()
+	if _, still := regReadRun(); !still {
+		// اتشالت (أو ما كانتش موجودة أصلًا) — ده المطلوب.
+		logEv("run-key-gone", map[string]any{"out": firstN(strings.TrimSpace(string(out)), 120)})
+		return nil
+	}
+	why := strings.TrimSpace(string(out))
+	if derr != nil && why == "" {
+		why = derr.Error()
+	}
+	logEv("run-key-still-there", map[string]any{"why": firstN(why, 200)})
+	return errors.New("قيمة التشغيل القديمة في الريجستري لسه موجودة، والتشغيل التلقائي مش هيتظبط صح")
+}
+
 func regReadRun() (string, bool) {
 	c := exec.Command("reg", "query", `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, "/v", runValueName)
 	hideWindow(c)
@@ -89,20 +108,50 @@ func regReadRun() (string, bool) {
 	return "", false
 }
 
-// نقاط استبدال عشان الاختبار يقيس المسار الحقيقي من غير ما يفتح نوافذ.
-var spawnDeElevated = relaunchDeElevated
+// 1.4.32: البرنامج بقى بيفتح مسؤول دايمًا (مانيفست requireAdministrator)، فمفتاح
+// Run مش كفاية: تشغيل من Run بيطلب موافقة UAC في وش المستخدم كل مرة عند بدء
+// ويندوز، وساعات ويندوز بيرفضه. البديل الصح: مهمة مجدولة بأعلى صلاحية بتشتغل
+// عند الدخول من غير سؤال.
+const taskName = "LaptopToolbox"
 
-// exitAfterClose: الخروج الفعلي بعد إغلاق ناجح. نقطة استبدال للاختبار.
-var exitAfterClose = func() {
-	rStop("close-and-update")
-	os.Exit(0)
+func taskWrite(exe string) error {
+	// لو فيه مفتاح Run قديم من نسخة أقدم، بنشيله — مصدرين لتشغيل واحد بلبلة.
+	// 1.4.32: بنتأكد إنه اتشال فعلًا، مش بنفترض. الحذف بيتقرا تاني، ونتيجته
+	// بتتسجل؛ ولو القيمة لسه موجودة بنرجّع خطأ بدل ما نسيب مصدرين.
+	if err := runDeleteAndVerify(); err != nil {
+		return err
+	}
+	c := exec.Command("schtasks", "/Create", "/F", "/TN", taskName, "/SC", "ONLOGON", "/RL", "HIGHEST", "/TR", `"`+exe+`"`)
+	hideWindow(c)
+	out, err := c.CombinedOutput()
+	if err != nil {
+		return errors.New(strings.TrimSpace(string(out)))
+	}
+	return nil
 }
-var closeUpdatePort = func() int { return panelPort }
+
+func taskRead() (string, bool) {
+	c := exec.Command("schtasks", "/Query", "/TN", taskName, "/FO", "LIST", "/V")
+	hideWindow(c)
+	out, err := c.Output()
+	if err != nil {
+		return "", false
+	}
+	for _, line := range strings.Split(string(out), "\n") {
+		l := strings.TrimSpace(line)
+		// الأسماء محلية (Task To Run / المهمة المطلوب تشغيلها)، فبنقبل أي سطر
+		// فيه مسار exe للبرنامج.
+		if i := strings.Index(l, ":"); i > 0 && strings.Contains(l, "LaptopToolbox.exe") {
+			return strings.TrimSpace(strings.Trim(l[i+1:], ` "`)), true
+		}
+	}
+	return "", false
+}
 
 func registerStartupHandlers(mux *http.ServeMux) {
 	mux.HandleFunc("/api/startup/status", guard(func(w http.ResponseWriter, r *http.Request) {
 		exe, _ := os.Executable()
-		got, ok := regReadRun()
+		got, ok := taskRead()
 		js(w, map[string]any{"ok": true, "registered": ok && strings.EqualFold(strings.Trim(strings.TrimSpace(got), `"`), exe), "av": avList()})
 	}))
 	mux.HandleFunc("/api/startup/register", guard(func(w http.ResponseWriter, r *http.Request) {
@@ -115,7 +164,7 @@ func registerStartupHandlers(mux *http.ServeMux) {
 			jerr(w, http.StatusInternalServerError, "مش قادر أعرف مسار البرنامج")
 			return
 		}
-		ok, why := registerStartupAndVerify(exe, regWriteRun, regReadRun)
+		ok, why := registerStartupAndVerify(exe, taskWrite, taskRead)
 		logEv("startup-register", map[string]any{"ok": ok})
 		if !ok {
 			js(w, map[string]any{"ok": false, "why": why, "av": avList()})
@@ -123,67 +172,17 @@ func registerStartupHandlers(mux *http.ServeMux) {
 		}
 		js(w, map[string]any{"ok": true})
 	}))
-	mux.HandleFunc("/api/close-and-update", guard(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "POST" {
-			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
-			return
-		}
-		if !elevBool() {
-			js(w, map[string]any{"ok": false, "why": "النسخة دي مش مرفوعة، فالتحديث بيتم عادي: اضغط «ابحث عن تحديث» وبعدها «حمّل وثبّت»."})
-			return
-		}
-		if busy, why := appBusy(); busy {
-			js(w, map[string]any{"ok": false, "why": "مش هقفل دلوقتي: " + why + ". جرّب بعد ما يخلص."})
-			return
-		}
-		exe, err := os.Executable()
-		if err != nil {
-			jerr(w, http.StatusInternalServerError, "مش قادر أعرف مسار البرنامج")
-			return
-		}
-		prev := os.Getpid()
-		// علامة التسليم: النسخة العادية بتقراها وتستنى القفل بدل ما تطلع
-		// برسالة «البرنامج شغال كمسؤول بالفعل». explorer مابيوصلش أي أعلام.
-		if werr := writeHandoff(prev, time.Now()); werr != nil {
-			logEv("handoff-write-failed", nil)
-		}
-		err = handoffUpdate(handoffOps{
-			spawn:     func() error { return spawnDeElevated(exe) },
-			release:   releaseSingle,
-			closePort: closePanelListener,
-			waitNew: func() bool {
-				return waitForNormalInstance(prev, 30, func() { time.Sleep(500 * time.Millisecond) })
-			},
-			reopen:  reopenPanelListener,
-			acquire: func() { acquireSingle() },
-		})
-		if err != nil {
-			logEv("close-and-update-failed", nil)
-			js(w, map[string]any{"ok": false, "why": err.Error()})
-			return
-		}
-		logEv("close-and-update", nil)
-		js(w, map[string]any{"ok": true})
-		exitFn := exitAfterClose
-		go func() {
-			time.Sleep(300 * time.Millisecond)
-			exitFn()
-		}()
-	}))
+	// 1.4.32: البرنامج بيفتح مسؤول من أول لحظة (requireAdministrator مدمج في
+	// الـexe). مفيش نسخة عادية ترفع نفسها، ومفيش فتح نسخة تانية: أي نسخة تانية
+	// بتلاقي القفل ماسك وبتقفل. النداء القديم هنا كان بيفتح نسخة مرفوعة تقفل
+	// بصمت — عشان كده بقى يرد بسبب واضح ومش بيفتح أي حاجة.
 	mux.HandleFunc("/api/elevate", guard(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {
 			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
 			return
 		}
-		if elevBool() {
-			js(w, map[string]any{"ok": true, "already": true})
-			return
-		}
-		logEv("elevate-request", nil)
-		if err := elevateSelf(); err != nil {
-			js(w, map[string]any{"ok": false, "why": err.Error()})
-			return
-		}
-		js(w, map[string]any{"ok": true})
+		logEv("elevate-request-noop", map[string]any{"elevated": elevBool()})
+		js(w, map[string]any{"ok": false, "already": elevBool(), "noSpawn": true,
+			"why": "البرنامج بيفتح مسؤول من أول ما تشغّله، فمفيش حاجة تترفع. اقفل البرنامج وافتحه تاني لو الصلاحية مش ظاهرة."})
 	}))
 }

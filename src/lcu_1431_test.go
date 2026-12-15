@@ -253,8 +253,12 @@ func TestLCUInstallSourceHasNoManualQuoting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(l), "المساحة الفاضية مش كفاية لتنزيل التحديث") {
+	// 1.4.32: نص الفحص اتغيّر لأنه بقى يحسب قمّة الاستهلاك مش حجم الملف.
+	if !strings.Contains(string(l), "المساحة الفاضية مش كفاية لتحديث ويندوز") {
 		t.Fatal("مفيش فحص مساحة قبل التنزيل")
+	}
+	if !strings.Contains(string(l), "lcuPeakNeed(size)") {
+		t.Fatal("الفحص مش بيحسب قمّة الاستهلاك")
 	}
 }
 

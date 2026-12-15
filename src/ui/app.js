@@ -767,7 +767,6 @@ document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click
   if (id === 'clean') cleanListLoad();
   if (id === 'autoagent') aaLoad();
   if (id === 'install') isoRamNote();
-  if (id === 'update') updateElevHint();
   if (id === 'log') {
     try {
       const arr = await fetch('/api/log').then((r) => r.json());
@@ -1440,8 +1439,7 @@ beat();
   try {
     const w = await fetch('/api/whoami').then((r) => r.json());
     ELEV = !!w.elevated;
-    updateElevHint();
-    loadUndo();
+      loadUndo();
     const b = $('#envbar');
     if (!b) return;
     b.hidden = false;
@@ -2299,10 +2297,8 @@ async function wireCleanElevate() {
       if (!r || !r.ok) {
         b.disabled = false; b.textContent = 'افتح جلسة صلاحية مؤقتة';
         clStatus('الجلسة ماقامتش: ' + ((r && r.why) || 'سبب غير مسجّل'), 'bad');
-        // 1.3.28: لو الجلسة الجديدة مانجحتش، الطريق القديم يفضل متاح — مفيش
-        // مستخدم يتقفل عليه باب التنظيف المحتاج مدير.
-        const old = document.getElementById('belevold');
-        if (old) old.hidden = false;
+        // 1.4.32: مفيش «طريقة قديمة» تفتح نسخة مرفوعة تانية — البرنامج مرفوع
+        // من أول لحظة، فالرسالة بتقول السبب وخلاص.
         return;
       }
       clStatus(r.msg || 'الصلاحية شغالة.', 'ok');
@@ -2312,19 +2308,6 @@ async function wireCleanElevate() {
       clStatus('الجلسة ماقامتش: ' + errText(e), 'bad');
     }
   });
-  const oldBtn = document.getElementById('belevold');
-  if (oldBtn) {
-    oldBtn.addEventListener('click', async () => {
-      oldBtn.disabled = true;
-      clStatus('بدأت العملية: رفع الصلاحية بالطريقة القديمة…', 'run');
-      try {
-        const r = await post('/api/elevate');
-        if (r && r.already) { clStatus('البرنامج شغال كمسؤول بالفعل.', 'ok'); return; }
-        if (!r || !r.ok) { oldBtn.disabled = false; clStatus('الرفع فشل: ' + ((r && r.why) || 'سبب غير مسجّل'), 'bad'); return; }
-        clStatus('اترفعت الصلاحية بالطريقة القديمة. البرنامج هيفتح نفسه مسؤول.', 'ok');
-      } catch (e) { oldBtn.disabled = false; clStatus('الرفع فشل: ' + errText(e), 'bad'); }
-    });
-  }
   refreshHelper();
 }
 setTimeout(wireCleanElevate, 900);
@@ -2441,35 +2424,9 @@ function setUpdInstallReady(ready) {
       : 'اضغط «ابحث عن تحديث» الأول. الزرار التاني بيفضل مقفول لحد ما يظهر تحديث فعلي.';
   }
 }
-// 1.4.7: البرنامج المرفوع مابيعملش تحديث ذاتي عن قصد. بدل نص خطأ، كارت واحد
-// فيه زرار واحد بيقفل النسخة المرفوعة ويفتح نسخة عادية تكمّل التحديث.
-function updateElevHint() {
-  const box = $('#elevupd');
-  if (!box) return;
-  box.hidden = !ELEV;
-}
-const belevupd = $('#belevupd');
-if (belevupd) belevupd.addEventListener('click', async () => {
-  const box = $('#elevupd');
-  const why = $('#updinfo');
-  belevupd.disabled = true;
-  try {
-    const r = await fetch('/api/close-and-update', { method: 'POST' }).then((x) => x.json());
-    const msg = r.ok ? 'النسخة دي هتقفل، وهتفتح نسخة عادية تكمّل التحديث لوحدها.' : (r.why || 'مش قادر أقفل البرنامج دلوقتي.');
-    if (box) box.textContent = msg;
-    if (why) txt('#updinfo', msg);
-    if (r.ok) return;
-  } catch (e) {
-    if (why) txt('#updinfo', netWhy(e));
-  }
-  belevupd.disabled = false;
-});
+// 1.4.32: البرنامج بيفتح مسؤول دايمًا، والتحديث الذاتي بقى شغال من النسخة المرفوعة.
+// مفيش كارت «اقفل وحدّث» ولا أي مسار بيقفل النسخة المرفوعة.
 $('#bupdchk').addEventListener('click', async () => {
-  updateElevHint();
-  if (ELEV) {
-    txt('#updinfo', 'البرنامج شغال كمسؤول، والتحديث الذاتي مقفول في الوضع ده عن قصد. اضغط «اقفل وحدّث» فوق: النسخة دي هتقفل، وهتفتح نسخة عادية تكمّل التحديث لوحدها.');
-    return;
-  }
   txt('#updinfo', 'جارٍ البحث عن تحديث…');
   setUpdInstallReady(false);
   try {
@@ -2719,18 +2676,8 @@ async function checkConfigHealth() {
 }
 checkConfigHealth();
 
-// 1.3.17: رفع الصلاحية وتسجيل بدء التشغيل — بضغطة من المستخدم، ونتيجة صريحة.
-const belev = $('#belev');
-if (belev) belev.addEventListener('click', async () => {
-  const box = $('#elevbox'); box.hidden = false; box.textContent = 'بفتح نسخة بصلاحية مدير…';
-  belev.disabled = true;
-  try {
-    const r = await fetch('/api/elevate', { method: 'POST' }).then((x) => x.json());
-    if (r.ok) { box.textContent = 'اتفتحت نسخة بصلاحية مدير. لو النافذة ما ظهرتش، شوف شريط المهام.'; return; }
-    box.textContent = r.why || 'مش قادر أفتح نسخة بصلاحية مدير.';
-  } catch (e) { box.textContent = 'مش قادر أكلّم البرنامج: ' + errText(e); }
-  belev.disabled = false;
-});
+// 1.4.32: مفيش زرار رفع صلاحية — البرنامج بيفتح مسؤول دايمًا (مانيفست requireAdministrator).
+// فاضل بس تسجيل بدء التشغيل.
 const bstartup = $('#bstartup');
 if (bstartup) bstartup.addEventListener('click', async () => {
   const box = $('#elevbox'); box.hidden = false; box.textContent = 'بسجّل البرنامج مع بدء ويندوز…';
@@ -2740,19 +2687,6 @@ if (bstartup) bstartup.addEventListener('click', async () => {
     box.textContent = r.ok ? 'اتسجّل فعلًا، وقرأت المفتاح بعد الكتابة ولقيته موجود.' : (r.why || 'التسجيل ما ثبتش.');
   } catch (e) { box.textContent = 'مش قادر أكلّم البرنامج: ' + errText(e); }
   bstartup.disabled = false;
-});
-
-// 1.3.18: النسخة المرفوعة بتقفل نفسها وبتفتح نسخة عادية تعمل التحديث.
-const bcloseupd = $('#bcloseupd');
-if (bcloseupd) bcloseupd.addEventListener('click', async () => {
-  const box = $('#elevbox'); box.hidden = false; box.textContent = 'بجهّز نسخة عادية تعمل التحديث…';
-  bcloseupd.disabled = true;
-  try {
-    const r = await fetch('/api/close-and-update', { method: 'POST' }).then((x) => x.json());
-    box.textContent = r.ok ? 'النسخة دي هتقفل، وهتفتح نسخة عادية تعمل التحديث لوحدها.' : (r.why || 'مش قادر أقفل البرنامج دلوقتي.');
-    if (r.ok) return;
-  } catch (e) { box.textContent = 'مش قادر أكلّم البرنامج: ' + errText(e); }
-  bcloseupd.disabled = false;
 });
 
 // ===== 1.3.30: قايمة الملفات — إيه اللي اتمسح وإيه اللي متمسحش =====

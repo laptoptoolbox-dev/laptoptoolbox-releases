@@ -212,22 +212,6 @@ func appBusy() (bool, string) {
 	return false, ""
 }
 
-// mismatchPlan: قاعدة ثابتة — المرفوعة هي اللي تكسب دايمًا. العادية عمرها ما
-// بتطلب خروج من مرفوعة ولا بتحاول تنهيها.
-type mismatchPlan int
-
-const (
-	planTerminateNormal mismatchPlan = iota // إحنا مرفوعين: ننهي العادية وناخد المكان
-	planTellUser                            // إحنا عادية: نقول للمستخدم يستخدم الزرار في اللوحة
-)
-
-func mismatchPlanFor(weElevated bool) mismatchPlan {
-	if weElevated {
-		return planTerminateNormal
-	}
-	return planTellUser
-}
-
 // handoffOps: خطوات تسليم التحديث من النسخة المرفوعة للعادية.
 type handoffOps struct {
 	spawn     func() error
