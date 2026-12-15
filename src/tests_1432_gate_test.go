@@ -1,49 +1,11 @@
 package main
 
 import (
-	"encoding/xml"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
-
-// 1) المانيفست المدمج — من الـsyso نفسه، مش من الملف النصي.
-// البوابة رفضت 1.4.32 الأولى بسبب ده بالظبط: app.manifest اتغيّر والـsyso فضل
-// asInvoker، فكل البرنامج فتح عادي وكل المسارات الإدارية اتعطلت.
-func TestEmbeddedManifestRequiresAdministrator(t *testing.T) {
-	b, err := os.ReadFile("resource_windows_amd64.syso")
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := string(b)
-	if strings.Contains(src, `level="asInvoker"`) {
-		t.Fatal("الـsyso المدمج لسه asInvoker — البرنامج هيفتح عادي")
-	}
-	if !strings.Contains(src, `level="requireAdministrator"`) {
-		t.Fatal("الـsyso المدمج مش requireAdministrator")
-	}
-	start := strings.Index(src, "<?xml")
-	end := strings.Index(src, "</assembly>")
-	if start < 0 || end < 0 {
-		t.Fatal("المانيفست مش موجود في الـsyso")
-	}
-	var asm struct {
-		XMLName xml.Name
-	}
-	if err := xml.Unmarshal([]byte(src[start:end+len("</assembly>")]), &asm); err != nil {
-		t.Fatalf("المانيفست المدمج مش XML سليم: %v", err)
-	}
-	for _, f := range []string{"resource_windows_386.syso", "resource_windows_arm.syso", "resource_windows_arm64.syso"} {
-		bb, err := os.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if strings.Contains(string(bb), `level="asInvoker"`) || !strings.Contains(string(bb), `level="requireAdministrator"`) {
-			t.Fatalf("%s مش requireAdministrator", f)
-		}
-	}
-}
 
 // 2) اختلاف بصمة مساعد التحديث — اختبار حقيقي على ملفين مختلفين، مش على فشل نسخ.
 func TestStagedHelperRejectsDifferentHash(t *testing.T) {

@@ -30,7 +30,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.33"
+const version = "1.4.34"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1808,6 +1808,12 @@ func main() {
 	// عملية تانية بجانب اللوحة — لو خدت القفل هتقفل اللوحة الأصلية.
 	if hasArg(helperFlag) {
 		runHelperSession(time.Now())
+		return
+	}
+	// 1.4.34 (انتقالية): علامة النجاح بدري + رفع الصلاحية مرة واحدة قبل القفل
+	// وقبل أي لوحة. الاتنين قبل cleanupUpdateBinaries عمدًا.
+	writeEarlyStartupMarker()
+	if maybeSelfElevate() {
 		return
 	}
 	// R5: نضّف ملفات المساعد من التشغيل اللي فات — من غير ما نلمس plan.json
