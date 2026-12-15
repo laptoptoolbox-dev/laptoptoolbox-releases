@@ -213,7 +213,10 @@ var (
 	// البرنامج يقعد ساكت نص ساعة وبعدها بس يقول فشل — ده اللي حصل فعلًا.
 	lcuHTTPClient = func() *http.Client {
 		return &http.Client{
-			Timeout: 30 * time.Minute,
+			// 1.4.38: مفيش مهلة كلية. جيجا على نت بطيء ممكن تاخد ساعة، والمهلة
+			// الكلية كانت هتقطع تنزيل شغال عادي. الحماية بقت من مهلة الخمول
+			// (٦٠ ثانية بدون بايت جديد) ومهلة الهيدرز — دول اللي بيمنعوا التعليق.
+			Timeout: 0,
 			Transport: &http.Transport{
 				Proxy:                 http.ProxyFromEnvironment,
 				ResponseHeaderTimeout: 30 * time.Second,

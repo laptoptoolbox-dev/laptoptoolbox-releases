@@ -25,6 +25,10 @@ func TestLCUHTTPTimeoutsConfigured(t *testing.T) {
 	if lcuIdleLimit != 60*time.Second {
 		t.Fatalf("مهلة الخمول %v مش 60 ثانية", lcuIdleLimit)
 	}
+	// 1.4.38: مفيش مهلة كلية — تنزيل جيجا على نت بطيء مش يتقطع.
+	if cl.Timeout != 0 {
+		t.Fatalf("لسه فيه مهلة كلية %v — هتقطع تنزيل بطيء", cl.Timeout)
+	}
 }
 
 // 2) اتصال بيبعت هيدرز وبعدها بيسكت: التنزيل بيفشل بسبب واضح بدل ما يعلّق.
