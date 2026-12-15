@@ -1,10 +1,13 @@
 package main
 
 import (
+	"fmt"
+	"net/http"
 	"os"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // 1) قراءة netstat: البورت المطلوب بس، وحالة LISTENING بس.
@@ -175,4 +178,54 @@ func TestPanelCommandUsesActualPort(t *testing.T) {
 	if p := sum["port"]; p != 8123 {
 		t.Fatalf("الرد بيرجّع بورت %v مش 8123", p)
 	}
+}
+
+// 8) السيناريو كامل على مستوى البورت: البورت المفضّل واخده برنامج تاني →
+// البرنامج بياخد بورت تاني → اللوحة بترد عليه فعلًا.
+func TestPanelServesOnFallbackPort(t *testing.T) {
+	port := freePort(t)
+	holder, _, err := bindLocal(port)
+	if err != nil {
+		t.Fatalf("مش قادر أمسك البورت: %v", err)
+	}
+	defer holder.Close()
+
+	oldHolder := portHolderFn
+	defer func() { portHolderFn = oldHolder }()
+	portHolderFn = func(int) (int, string) { return 4242, "chrome.exe" }
+
+	ln, got, err := bindPanel(port, false)
+	if err != nil {
+		t.Fatalf("البرنامج وقف بدل ما يفتح على بورت تاني: %v", err)
+	}
+	defer ln.Close()
+	if got == port {
+		t.Fatal("خد البورت بتاع برنامج تاني")
+	}
+
+	oldToken := token
+	token = "tkn1436"
+	defer func() { token = oldToken }()
+	mux := newMux(got)
+	go http.Serve(ln, recoverer(secHeaders(mux)))
+
+	cl := &http.Client{Timeout: 3 * time.Second}
+	var lastErr error
+	for i := 0; i < 20; i++ {
+		req, _ := http.NewRequest("GET", "http://127.0.0.1:"+strconv.Itoa(got)+"/", nil)
+		req.AddCookie(&http.Cookie{Name: "lc", Value: token})
+		resp, err := cl.Do(req)
+		if err == nil {
+			code := resp.StatusCode
+			resp.Body.Close()
+			if code == http.StatusOK {
+				return
+			}
+			lastErr = fmt.Errorf("رد %d", code)
+		} else {
+			lastErr = err
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatalf("اللوحة مش بترد على البورت البديل %d: %v", got, lastErr)
 }
