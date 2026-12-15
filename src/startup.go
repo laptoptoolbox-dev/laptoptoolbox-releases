@@ -69,12 +69,13 @@ func reportNotReadyMsg() string {
 		"افتح اللوحة، اضغط «افحص الجهاز»، ولما الفحص يخلص اضغط «احفظ التقرير» تاني.\n"
 }
 
-// portBusyMsg: بدل «فيه حاجة ماسكة البرنامج»، الرسالة بتقول مين ماسك بأي رقم عملية.
-func portBusyMsg(pid int, port int) string {
+// otherCopySilentMsg: نسخة تانية ماسكة القفل ومش بترد. مفيش بورت في الرسالة —
+// البورت بقى ديناميكي، والمشكلة هنا القفل مش البورت.
+func otherCopySilentMsg(pid int) string {
 	who := "نسخة تانية من LaptopToolbox"
 	if pid > 0 {
 		who = "نسخة تانية من LaptopToolbox (رقم العملية " + strconv.Itoa(pid) + ")"
 	}
-	return who + " ماسكة البورت " + strconv.Itoa(port) + " ومش بترد على طلب فتح اللوحة.\n\n" +
+	return who + " شغالة بس مش بترد على طلب فتح اللوحة.\n\n" +
 		"الحل: البرنامج بيطلب من النسخة دي إنها تخرج بنفسها. لو ما خرجتش، اعمل ريستارت للجهاز وشغّل البرنامج تاني."
 }

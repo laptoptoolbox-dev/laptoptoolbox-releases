@@ -44,15 +44,51 @@ func manifestLevel(s string) string {
 	return rest[:j]
 }
 
-// 2) 1.4.34 لازم تبقى asInvoker — ده سبب وجودها. لو رجعت مرفوعة، مسار
-// التحديث من 1.4.31 بيتكسر تاني بخطأ 740.
-func TestTransitionalVersionIsAsInvoker(t *testing.T) {
+// 2) 1.4.35 بترجّع requireAdministrator — وبيتقاس على الملف النصي والمدمج مع
+// بعض. (تست asInvoker بتاع 1.4.34 اتشال عشان مايعديش بالغلط.)
+// 1.4.36 لسه asInvoker عمدًا: هي اللي هتوصل لسبكي من 1.4.31، ولازم تشتغل من
+// عملية غير مرفوعة. النسخة اللي بترجّع requireAdministrator (1.4.37) بتتغير
+// القيمة هنا معاها — التست بيثبت المستوى المقصود للنسخة دي بالذات، وتطابق
+// الملف النصي مع المدمج بيتقاس في TestEmbeddedManifestMatchesTextFile.
+const thisVersionManifestLevel = "asInvoker"
+
+func TestThisVersionManifestLevel(t *testing.T) {
 	man, err := os.ReadFile("app.manifest")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if manifestLevel(string(man)) != "asInvoker" {
-		t.Fatal("1.4.34 لازم تكون asInvoker عشان 1.4.31 يقدر يشغّلها")
+	if got := manifestLevel(string(man)); got != thisVersionManifestLevel {
+		t.Fatalf("النسخة دي لازم %q، عندنا %q", thisVersionManifestLevel, got)
+	}
+	sy, err := os.ReadFile("resource_windows_amd64.syso")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := manifestLevel(string(sy)); got != thisVersionManifestLevel {
+		t.Fatalf("الـsyso المدمج %q مش %q", got, thisVersionManifestLevel)
+	}
+}
+
+// 2-ب) ترتيب الخطوات في main: العلامة قبل محاولة الرفع، والاتنين قبل القفل.
+// الترتيب نفسه هو اللي بيمنع rollback من 1.4.31 — عكسه بيكسر المسار والتستات
+// التانية بتفضل خضراء، فبنقيسه على المصدر بالترتيب.
+func TestMarkerWrittenBeforeElevationAndBeforeLock(t *testing.T) {
+	b, err := os.ReadFile("main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := string(b)
+	iMark := strings.Index(src, "writeEarlyStartupMarker()")
+	iElev := strings.Index(src, "maybeSelfElevate()")
+	iLock := strings.Index(src, "startupLock(os.Args")
+	if iMark < 0 || iElev < 0 || iLock < 0 {
+		t.Fatal("مش لاقي الخطوات التلاتة في main")
+	}
+	if !(iMark < iElev) {
+		t.Fatalf("العلامة لازم تتكتب قبل محاولة الرفع: علامة=%d رفع=%d", iMark, iElev)
+	}
+	if !(iElev < iLock) {
+		t.Fatalf("محاولة الرفع لازم تبقى قبل أخذ القفل: رفع=%d قفل=%d", iElev, iLock)
 	}
 }
 
@@ -120,5 +156,27 @@ func TestEarlyStartupMarkerWritten(t *testing.T) {
 	writeEarlyStartupMarker()
 	if _, err := os.Stat(markerPath(updateDir(), version)); err == nil {
 		t.Fatal("علامة اتكتبت لخطة إصدار مختلف")
+	}
+}
+
+// 6) تجميع أرجومنتات سطر الأوامر: أي أرجومنت فيه مسافة أو تنصيص بيتغلّف صح،
+// وإلا النسخة المرفوعة تقوم بأرجومنتات مقسومة.
+func TestJoinWindowsArgsQuoting(t *testing.T) {
+	cases := []struct {
+		in   []string
+		want string
+	}{
+		{[]string{"--elevated-attempt"}, "--elevated-attempt"},
+		{[]string{"--path", `C:\Program Files\App\x.exe`}, `--path "C:\Program Files\App\x.exe"`},
+		{[]string{""}, `""`},
+		{[]string{`say "hi"`}, `"say \"hi\""`},
+		// مسار فيه مسافة وبينتهي بباك سلاش: الباك سلاش بيتضاعف قبل التنصيص الأخير.
+		{[]string{`C:\Program Files\App\`}, `"C:\Program Files\App\\"`},
+		{[]string{`C:\dir\`}, `C:\dir\`},
+	}
+	for _, c := range cases {
+		if got := joinWindowsArgs(c.in); got != c.want {
+			t.Fatalf("joinWindowsArgs(%v) = %q، المتوقع %q", c.in, got, c.want)
+		}
 	}
 }

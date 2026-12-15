@@ -101,10 +101,13 @@ func TestDiagHasLongerDeadline(t *testing.T) {
 }
 
 // 5) رسالة البورت المشغول بتقول رقم العملية اللي ماسك.
-func TestPortBusyMsgShowsPid(t *testing.T) {
-	m := portBusyMsg(16060, 8099)
-	if !strings.Contains(m, "16060") || !strings.Contains(m, "8099") {
-		t.Fatalf("الرسالة مش بتقول مين ماسك البورت: %q", m)
+func TestOtherCopySilentMsgShowsPid(t *testing.T) {
+	m := otherCopySilentMsg(16060)
+	if !strings.Contains(m, "16060") {
+		t.Fatalf("الرسالة مش بتقول مين ماسك البرنامج: %q", m)
+	}
+	if strings.Contains(m, "8099") {
+		t.Fatal("الرسالة لسه بتذكر بورت ثابت — البورت بقى ديناميكي")
 	}
 	if !strings.Contains(m, "ريستارت") && !strings.Contains(m, "تخرج بنفسها") {
 		t.Fatalf("الرسالة مش بتقول يعمل إيه: %q", m)
