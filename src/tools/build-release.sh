@@ -39,16 +39,18 @@ if [ "$N" = "0" ]; then
   exit 1
 fi
 
-# 1.4.32: المانيفست اللي بيتنفّذ فعلًا هو اللي مدمج في الـexe من الـsyso، مش
-# ملف app.manifest النصي. البوابة رفضت بناءً كان الملف النصي فيه
-# requireAdministrator والـsyso لسه asInvoker — فالفحص هنا على الملف الناتج نفسه.
-if ! grep -aq "requireAdministrator" "$OUT"; then
-  echo "خطأ: المانيفست المدمج مش requireAdministrator — البناء مرفوض." >&2
+# المانيفست اللي بيتنفّذ فعلًا هو اللي مدمج في الـexe من الـsyso، مش ملف
+# app.manifest النصي. البوابة رفضت بناءً كان الملف النصي فيه requireAdministrator
+# والـsyso لسه asInvoker — فالفحص هنا على الملف الناتج نفسه، ومقارن بالملف النصي.
+WANT_LEVEL=$(grep -o 'requestedExecutionLevel level="[a-zA-Z]*"' app.manifest | sed 's/.*level="//; s/"//')
+if [ -z "$WANT_LEVEL" ]; then
+  echo "خطأ: مفيش requestedExecutionLevel في app.manifest — البناء مرفوض." >&2
   rm -f "$OUT"
   exit 1
 fi
-if grep -aq "asInvoker" "$OUT"; then
-  echo "خطأ: المانيفست المدمج فيه asInvoker — البناء مرفوض." >&2
+GOT_LEVEL=$(grep -ao 'requestedExecutionLevel level="[a-zA-Z]*"' "$OUT" | sed 's/.*level="//; s/"//' | head -1)
+if [ "$GOT_LEVEL" != "$WANT_LEVEL" ]; then
+  echo "خطأ: المانيفست المدمج «$GOT_LEVEL» مش زي app.manifest «$WANT_LEVEL» — البناء مرفوض." >&2
   rm -f "$OUT"
   exit 1
 fi

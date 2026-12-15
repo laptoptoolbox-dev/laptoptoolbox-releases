@@ -1444,7 +1444,7 @@ beat();
     if (!b) return;
     b.hidden = false;
     b.textContent = 'البورت ' + w.port + ' · النسخة ' + w.version + ' · ' +
-      (w.elevated ? 'يعمل كمسؤول' : 'مش شغال كمسؤول: بنود التنظيف اللي محتاجة صلاحية مدير هتترفض. اقفل البرنامج، وكليك يمين على LaptopToolbox.exe، واختر «تشغيل كمسؤول».');
+      (w.elevated ? 'يعمل كمسؤول' : 'البرنامج شغال من غير صلاحية مدير، فبنود التنظيف اللي محتاجة مدير هتترفض. اقفل البرنامج وافتحه تاني ووافق على سؤال ويندوز — مفيش داعي لأي تثبيت.');
     // 1.4.12: تفاصيل التشخيص مكانها الأدوات المتقدمة، مش أول الشاشة.
     const advBox = document.querySelector('details.adv');
     if (advBox && b.parentNode) advBox.insertBefore(b, advBox.firstChild ? advBox.firstChild.nextSibling : null);

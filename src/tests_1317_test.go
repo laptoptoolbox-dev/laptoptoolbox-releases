@@ -118,17 +118,9 @@ func TestPortBusyMsgShowsPid(t *testing.T) {
 //  ٢) مفيش أي مسار بيرجّع نسخة عادية ولا بيرفض التحديث بسبب الصلاحية.
 //  ٣) مساعد التحديث بيتكتب في ProgramData، ومش بيتنفّذ قبل ما بصمته تتأكد.
 func TestElevatedUpdateContract(t *testing.T) {
-	man, err := os.ReadFile("app.manifest")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(man), "requireAdministrator") {
-		t.Fatal("المكانيفست مش requireAdministrator — البرنامج هيفتح عادي")
-	}
-	if strings.Contains(string(man), "asInvoker") {
-		t.Fatal("المكانيفست لسه فيه asInvoker")
-	}
-
+	// 1.4.34: النسخة دي انتقالية وبقيت asInvoker عمدًا (عشان 1.4.31 غير المرفوعة
+	// تقدر تشغّلها). تطابق الملف النصي مع المدمج بيتختبر في
+	// TestEmbeddedManifestMatchesTextFile.
 	up, err := os.ReadFile("update.go")
 	if err != nil {
 		t.Fatal(err)
