@@ -46,20 +46,26 @@ func manifestLevel(s string) string {
 
 // 2) 1.4.35 بترجّع requireAdministrator — وبيتقاس على الملف النصي والمدمج مع
 // بعض. (تست asInvoker بتاع 1.4.34 اتشال عشان مايعديش بالغلط.)
-func TestFinalVersionRequiresAdministrator(t *testing.T) {
+// 1.4.36 لسه asInvoker عمدًا: هي اللي هتوصل لسبكي من 1.4.31، ولازم تشتغل من
+// عملية غير مرفوعة. النسخة اللي بترجّع requireAdministrator (1.4.37) بتتغير
+// القيمة هنا معاها — التست بيثبت المستوى المقصود للنسخة دي بالذات، وتطابق
+// الملف النصي مع المدمج بيتقاس في TestEmbeddedManifestMatchesTextFile.
+const thisVersionManifestLevel = "asInvoker"
+
+func TestThisVersionManifestLevel(t *testing.T) {
 	man, err := os.ReadFile("app.manifest")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := manifestLevel(string(man)); got != "requireAdministrator" {
-		t.Fatalf("1.4.35 لازم requireAdministrator، عندنا %q", got)
+	if got := manifestLevel(string(man)); got != thisVersionManifestLevel {
+		t.Fatalf("النسخة دي لازم %q، عندنا %q", thisVersionManifestLevel, got)
 	}
 	sy, err := os.ReadFile("resource_windows_amd64.syso")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := manifestLevel(string(sy)); got != "requireAdministrator" {
-		t.Fatalf("الـsyso المدمج %q مش requireAdministrator", got)
+	if got := manifestLevel(string(sy)); got != thisVersionManifestLevel {
+		t.Fatalf("الـsyso المدمج %q مش %q", got, thisVersionManifestLevel)
 	}
 }
 
@@ -164,6 +170,9 @@ func TestJoinWindowsArgsQuoting(t *testing.T) {
 		{[]string{"--path", `C:\Program Files\App\x.exe`}, `--path "C:\Program Files\App\x.exe"`},
 		{[]string{""}, `""`},
 		{[]string{`say "hi"`}, `"say \"hi\""`},
+		// مسار فيه مسافة وبينتهي بباك سلاش: الباك سلاش بيتضاعف قبل التنصيص الأخير.
+		{[]string{`C:\Program Files\App\`}, `"C:\Program Files\App\\"`},
+		{[]string{`C:\dir\`}, `C:\dir\`},
 	}
 	for _, c := range cases {
 		if got := joinWindowsArgs(c.in); got != c.want {

@@ -398,17 +398,42 @@ func bindLocalFallback(pref int, n int) (net.Listener, int, error) {
 // بدل ما نسيب المستخدم من غير لوحة.
 func bindPanel(pref int, afterTakeover bool) (net.Listener, int, error) {
 	ln, port, err := bindLocal(pref)
-	if err == nil || !afterTakeover {
-		return ln, port, err
-	}
-	if ln, port, err = bindLocalRetry(pref, 3*time.Second); err == nil {
+	if err == nil {
 		return ln, port, nil
 	}
-	if ln, port, err2 := bindLocalFallback(pref, 8); err2 == nil {
+	// 1.4.36: البورت المفضّل مش متاح — بناخد أول بورت فاضي من مدى معروف.
+	// قبل كده كان البرنامج بيقف برسالة «البورت مشغول» لما برنامج تاني ياخد
+	// 8099، وده اللي منع اللوحة إنها تفتح خالص على جهاز فيه 8099 محجوز.
+	if afterTakeover {
+		if ln, port, err = bindLocalRetry(pref, 3*time.Second); err == nil {
+			return ln, port, nil
+		}
+	}
+	// قبل ما ننزاح لبورت تاني: لو اللي ماسكه نسخة من برنامجنا (زي الحالة اللي
+	// حصلت: العملية 13656 ماسكة 8099 ومش بترد على طلب الفتح)، بنقفلها وناخد
+	// البورت. ولو برنامج تاني، البورت بتاعه وبناخد بورت فاضي.
+	if portTakeover(pref, func(pid int) error { return killPIDFn(pid) }, portFree) {
+		if ln, port, err2 := bindLocal(pref); err2 == nil {
+			logEv("port-taken-over", map[string]any{"port": pref})
+			return ln, port, nil
+		}
+	}
+	if ln, port, err2 := bindLocalFallback(pref, 60); err2 == nil {
 		logEv("port-fallback", map[string]any{"pref": pref, "port": port})
 		return ln, port, nil
 	}
 	return nil, 0, err
+}
+
+// portTakeover: نقطة استبدال للاختبار — الاختبار بيمسك بورت بنفسه، وممنوع
+// أي استيلاء يقتل عملية الاختبار.
+var portTakeover = takeOverPortFromOurs
+
+// noFreePortMsg: الحالة النادرة إن المدى كله مشغول. مش بنقول للمستخدم إن
+// «البورت 8099 مشغول» لأن البورت بقى ديناميكي — بنقول الحقيقة.
+func noFreePortMsg(pref int) string {
+	return fmt.Sprintf("مش لاقي بورت فاضي على الجهاز (جرّبت من %d لـ%d).\n\n"+
+		"ده معناه إن فيه برامج كتير واخدة البورتات المحلية. اعمل ريستارت للجهاز وشغّل LaptopToolbox تاني.", pref, pref+60)
 }
 
 // portBusyAfterTakeoverMsg: الرسالة الصادقة لما البورت يرفض بعد الاستيلاء.

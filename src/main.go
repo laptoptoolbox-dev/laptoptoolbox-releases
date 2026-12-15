@@ -30,7 +30,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.35"
+const version = "1.4.36"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1882,7 +1882,7 @@ func main() {
 			if in := readInstance(); in != nil {
 				holder = in.Pid
 			}
-			fatalBox(portBusyMsg(holder, prefPort))
+			fatalBox(otherCopySilentMsg(holder))
 			return
 		}
 	}
@@ -1908,14 +1908,10 @@ func main() {
 			logEv("port-held-by-our-instance", map[string]any{"port": prefPort, "ver": ver})
 			return
 		}
-		if killedOther {
-			logEv("port-busy-after-takeover", map[string]any{"port": prefPort, "err": err.Error()})
-			fatalBox(portBusyAfterTakeoverMsg(prefPort, err))
-			return
-		}
-		logEv("port-busy", map[string]any{"port": prefPort})
-		fatalBox(fmt.Sprintf("البورت %d مشغول من برنامج تاني على الجهاز، فالبرنامج مش قادر يفتح لوحته.\n\n"+
-			"اقفل البرنامج اللي واخد البورت (أو أعد تشغيل الجهاز)، ثم شغّل LaptopToolbox مرة تانية.", prefPort))
+		// 1.4.36: المدى كله مشغول. مش بنقول «البورت مشغول» لأن البورت بقى
+		// ديناميكي — الرسالة دي معناها إن مفيش بورت فاضي أصلًا.
+		logEv("no-free-port", map[string]any{"pref": prefPort, "err": err.Error()})
+		fatalBox(noFreePortMsg(prefPort))
 		return
 	}
 	panelPort = port
