@@ -782,7 +782,9 @@ func runUpdateStage(now time.Time, current string) error {
 	old := curExe + ".old"
 	_ = os.Remove(old)
 	if err := waitRename(curExe, old, stageReleaseWait); err != nil {
-		return fail("لم يُغلق البرنامج في الوقت المتوقع.", "old_running", spawnIfOK(curExe))
+		// 1.4.43: البرنامج القديم لسه ماسك الملف — بنقولها بالعربي وبأمر الإغلاق،
+		// مش «لم يُغلق في الوقت المتوقع» وخلاص.
+		return fail("البرنامج القديم لسه شغال وماسك ملف البرنامج، فمقدرتش أستبدله. "+manualKillHint(0), "old_running", spawnIfOK(curExe))
 	}
 	if err := waitRename(pl.NewExe, curExe, 30*time.Second); err != nil {
 		_ = os.Rename(old, curExe)

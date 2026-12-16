@@ -478,6 +478,18 @@ function twice(el, question) {
   return false;
 }
 
+  // ---------- 1.4.43: خروج كامل ----------
+  const bquit = q('#bquit'), quitbox = q('#quitbox');
+  if (bquit) bquit.addEventListener('click', async () => {
+    if (!twice(bquit, 'البرنامج هيتقفل بالكامل — القناة واللوحة وأي نسخة في الخلفية.')) return;
+    try {
+      await api('/api/quit', {});
+      if (quitbox) quitbox.textContent = 'البرنامج بيتقفل… تقدر تقفل الصفحة دي.';
+    } catch (e) {
+      if (quitbox) quitbox.textContent = errText(e) + ' — أو اقفله من التاسك مانجر: taskkill /F /IM LaptopToolbox.exe';
+    }
+  });
+
   // ---------- 1.4.41: نقطة استعادة وتشخيص رفض التحديث ----------
   const brp = q('#brp'), bwud = q('#bwud'), rpbox = q('#rpbox'), wudtext = q('#wudtext');
   async function rpLoad() {

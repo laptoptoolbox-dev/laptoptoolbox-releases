@@ -75,7 +75,8 @@ func TestPlanStartup(t *testing.T) {
 		{false, oldOne, elevNo, actExitFocused},   // حتى لو مش بتقول رقمها
 		{false, otherPriv, elevNo, actExitFocused},// وحتى لو صلاحيتها مختلفة
 		{false, yes, elevYes, actExitFocused},     // المرفوعة برضه مابتزاحمش
-		{false, no, elevNo, actExitOtherRunning},  // مش بترد: العادية بتقول السبب
+		// 1.4.43: مش بترد -> بتحاول تستلم مهما كانت صلاحيتها.
+		{false, no, elevNo, actTakeOver},
 		{false, no, elevYes, actTakeOver},         // مش بترد وإحنا مرفوعين: نستلم
 	}
 	for i, c := range cases {

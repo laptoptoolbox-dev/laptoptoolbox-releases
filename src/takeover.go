@@ -10,6 +10,7 @@ package main
 import (
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -19,10 +20,21 @@ type takeOverEnv struct {
 	RequestExit func(port int, secret string) error
 	TryLock     func() bool
 	Terminate   func(pid int) error
+	Alive       func(pid int) bool
 	Sleep       func(time.Duration)
 }
 
 const takeOverWait = 5 * time.Second
+
+// manualKillHint: آخر طريق لما البرنامج مش قادر يقفل النسخة القديمة بنفسه.
+func manualKillHint(pid int) string {
+	m := "\n\nأمر الإغلاق اليدوي: افتح Run واكتب:\n"
+	if pid > 0 {
+		m += "taskkill /F /PID " + strconv.Itoa(pid) + "\n"
+	}
+	m += "أو قفل كل نسخ البرنامج مرة واحدة:\ntaskkill /F /IM LaptopToolbox.exe\nوبعدها شغّل البرنامج تاني."
+	return m
+}
 
 // takeOverRunning: (نجح، سبب الفشل).
 func takeOverRunning(env takeOverEnv) (bool, string) {
@@ -56,16 +68,34 @@ func takeOverRunning(env takeOverEnv) (bool, string) {
 		if err := env.Terminate(in.Pid); err != nil {
 			return false, fmt.Sprintf("النسخة القديمة (رقم العملية %d) ما قفلتش لوحدها، ومقدرتش أنهيها: %v", in.Pid, err)
 		}
+		// 1.4.43: التأكد إن العملية قفلت فعلًا قبل ما نلمس أي ملف — مش بس القفل.
+		if env.Alive != nil && !waitGone(env, in.Pid, takeOverWait) {
+			return false, fmt.Sprintf("النسخة القديمة (رقم العملية %d) لسه شغالة بعد محاولة الإنهاء", in.Pid)
+		}
 		if waitLock(takeOverWait) {
 			return true, ""
 		}
-		return false, fmt.Sprintf("أنهيت النسخة القديمة (رقم العملية %d) بس القفل لسه ماسك", in.Pid)
+		return false, fmt.Sprintf("قفلت النسخة القديمة (رقم العملية %d) بس القفل لسه ماسك", in.Pid)
 	}
 	why := ""
 	if exitErr != nil {
 		why = "، وطلب القفل رجع: " + exitErr.Error()
 	}
 	return false, fmt.Sprintf("النسخة القديمة (رقم العملية %d) ما قفلتش في ٥ ثواني%s", in.Pid, why)
+}
+
+// waitGone: بنستنى العملية تختفي من النظام لحد المهلة.
+func waitGone(env takeOverEnv, pid int, d time.Duration) bool {
+	deadline := time.Now().Add(d)
+	for {
+		if !env.Alive(pid) {
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		env.Sleep(200 * time.Millisecond)
+	}
 }
 
 // requestExitRunning: طلب خروج مهذّب للنسخة الشغالة، بنفس سر ملف النسخة.
@@ -96,6 +126,6 @@ func takeOverFailedMsg(why string) string {
 	if strings.TrimSpace(why) != "" {
 		m += "\n\nالسبب: " + why
 	}
-	m += "\n\nآخر حل: اعمل ريستارت للجهاز وشغّل البرنامج كمسؤول."
+	m += manualKillHint(0)
 	return m
 }
