@@ -33,10 +33,10 @@ func planStartup(gotLock bool, reopen func() (bool, string, bool), weElevated fu
 	if ok, _, _ := reopen(); ok {
 		return actExitFocused
 	}
-	if weElevated() {
-		return actTakeOver
-	}
-	return actExitOtherRunning
+	// 1.4.43: النسخة اللي مش بترد مش بتسيب المستخدم واقف. أي نسخة جديدة بتحاول
+	// تستلم: طلب خروج مهذّب، وبعد مهلة إنهاء، وبعدها التأكد إنها قفلت فعلًا.
+	// لو الإنهاء فشل (نسخة مرفوعة والجديدة عادية)، الرسالة بتقول الأمر اليدوي.
+	return actTakeOver
 }
 
 // openPanel: نقطة الاستبدال في الاختبار — الفتح الحقيقي هو openWindow.

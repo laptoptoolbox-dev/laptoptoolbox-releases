@@ -30,7 +30,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.42"
+const version = "1.4.45"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1836,8 +1836,10 @@ func main() {
 		}
 		act := planStartup(gotLock, reopenRunningInstance, elevBool)
 		// المرفوعة ما تسلّمش لو البورت لسه مش بيرد: بنستنى ملف النسخة وبعدها ننهيها.
-		if act == actExitOtherRunning && elevBool() {
-			if in := waitForInstanceFile(10 * time.Second); in != nil {
+		// 1.4.43: أي نسخة جديدة بتحاول تستلم — مفيش شرط صلاحية هنا. الإنهاء
+		// نفسه بيرفض لو مالوش حق، والرسالة بتقول الأمر اليدوي.
+		if act == actExitOtherRunning || act == actTakeOver {
+			if in := waitForInstanceFile(10 * time.Second); in != nil && procGone(in.Pid) == false {
 				if err := terminateOtherInstance(in.Pid); err != nil {
 					logEv("terminate-hung-failed", map[string]any{"pid": in.Pid})
 				} else {
@@ -1863,11 +1865,16 @@ func main() {
 				RequestExit: requestExitRunning,
 				TryLock:     acquireSingle,
 				Terminate:   terminateOtherInstance,
+				Alive:       func(pid int) bool { return !procGone(pid) },
 				Sleep:       time.Sleep,
 			})
 			if !okT {
 				logEv("takeover-failed", map[string]any{"why": whyT})
-				fatalBox(takeOverFailedMsg(whyT))
+				holder := 0
+				if in := readInstance(); in != nil {
+					holder = in.Pid
+				}
+				fatalBox(takeOverFailedMsg(whyT, holder, elevBool()))
 				return
 			}
 			logEv("takeover-ok", nil)
@@ -2180,10 +2187,11 @@ func newMux(port int) *http.ServeMux {
 	mux.HandleFunc("/api/quit", guard(func(w http.ResponseWriter, r *http.Request) {
 		logEv("app-quit-requested", nil)
 		js(w, map[string]any{"ok": true})
+		// 1.4.43: خروج كامل — القناة والمستمع والقفل وملف النسخة، مش os.Exit على
+		// طول. ده اللي كان بيسيب ملف نسخة وقفل ورا البرنامج.
 		go func() {
 			time.Sleep(300 * time.Millisecond)
-			rStop("app-quit")
-			os.Exit(0)
+			exitFull("app-quit")
 		}()
 	}))
 	// 1.4.9: وداع الصفحة. لما التاب يتقفل، البرنامج بيقفل فعلًا بدل ما يفضل

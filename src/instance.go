@@ -134,11 +134,16 @@ func registerQuit(mux *http.ServeMux) {
 			jerr(w, http.StatusForbidden, "الطلب مرفوض: مش من الجهاز نفسه")
 			return
 		}
-		if busy, why := appBusy(); busy {
-			logEv("exit-refused-busy", nil)
+		// 1.4.43: الخروج مبقى بيتعقّد غير وقت التحديث نفسه — ده اللي كان بيسيب
+		// نسخة معلقة في الخلفية وماسكة الملف.
+		if updating.Load() {
+			logEv("exit-refused-updating", nil)
 			w.WriteHeader(http.StatusConflict)
-			js(w, map[string]any{"ok": false, "why": why})
+			js(w, map[string]any{"ok": false, "why": "فيه تحديث جاري"})
 			return
+		}
+		if busy, why := appBusy(); busy {
+			logEv("exit-busy-but-leaving", map[string]any{"why": why})
 		}
 		exe, _ := os.Executable()
 		logEv("exit-accepted", nil)
@@ -304,10 +309,23 @@ func hasTakeoverFlag(args []string) bool {
 	return false
 }
 
+// exitNow: نقطة استبدال لـos.Exit عشان الاختبارات تقدر تقيس الخروج من غير ما تموت.
+var exitNow = os.Exit
+
+// exitFull: الخروج الكامل — القناة والمراقب والمستمع والقفل وملف النسخة،
+// وبعدها العملية نفسها. مفيش نسخة تفضل في الخلفية.
+func exitFull(reason string) {
+	logEv("app-exit", map[string]any{"why": reason})
+	rStop(reason)
+	closePanelListener()
+	releaseSingle()
+	_ = os.Remove(instPath())
+	exitNow(0)
+}
+
 // exitByRequest: الخروج الفعلي لطلب /api/exit. نقطة استبدال للاختبار.
 var exitByRequest = func() {
-	rStop("exit-request")
-	os.Exit(0)
+	exitFull("exit-request")
 }
 
 var panelMu sync.Mutex
