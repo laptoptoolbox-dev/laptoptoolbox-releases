@@ -466,6 +466,11 @@ func lcuStartCmd(c *command, now time.Time) (map[string]any, error) {
 	if lcuRunning() {
 		return map[string]any{"ok": false, "why": "فيه تحديث شغال بالفعل — استنى يخلص"}, nil
 	}
+	// 1.4.41: مفيش تثبيت من غير نقطة استعادة ناجحة في الجلسة دي — الترتيب
+	// بيتمنع في الكود نفسه، مش بالاتفاق بس.
+	if restoreSnapshot().Phase != "done" {
+		return map[string]any{"ok": false, "why": "لازم نقطة استعادة ناجحة الأول — ابعت أمر نقطة الاستعادة واستنى تأكيدها"}, nil
+	}
 	lcuSet(func(s *lcuState) { *s = lcuState{Phase: "download", KB: kb, Started: now} })
 	logEv("lcu-start", map[string]any{"kb": kb})
 	go lcuWorker(c, kb)
