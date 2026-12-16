@@ -77,6 +77,7 @@ var allowedCmds = map[string]string{
 	"lcu-start":       "تنزيل آخر تحديث تجميعي لويندوز 10 من كتالوج مايكروسوفت، التحقق من توقيعه، وتثبيته. بيقف على موافقة المستخدم على الشاشة، ومابيعملش ريستارت",
 	"lcu-progress":    "حالة تحديث ويندوز: النسبة والحجم والمرحلة (قراءة فقط)",
 	// 1.4.41: نقطة استعادة قبل أي تغيير، وتشخيص سبب رفض الحزمة — قراءة بس.
+	"restore-enable":   "تفعيل حماية النظام على قرص النظام، مع قراءة سياسة المجموعة الأول وتأكيد المساحة المخصّصة. بيقف على موافقة المستخدم على الشاشة",
 	"restore-point":    "نقطة استعادة نظام قبل أي تغيير. بتتعمل وتتأكد بالاسم والوقت. بيقف على موافقة المستخدم على الشاشة",
 	"restore-progress": "حالة نقطة الاستعادة: اتعملت ولا لأ، واسمها ووقتها (قراءة فقط)",
 	"update-diag":      "تشخيص رفض تحديث ويندوز: كود ونص آخر محاولة، آخر Servicing Stack مثبت، وآخر أخطاء سجل ويندوز (قراءة فقط)",
@@ -115,6 +116,7 @@ var cmdTitles = map[string]string{
 	"backup-progress": "نتيجة النسخة الاحتياطية",
 	"lcu-start":       "تحديث ويندوز التجميعي",
 	"lcu-progress":    "حالة تحديث ويندوز",
+	"restore-enable":   "تفعيل حماية النظام",
 	"restore-point":    "نقطة استعادة",
 	"restore-progress": "حالة نقطة الاستعادة",
 	"update-diag":      "تشخيص رفض التحديث",
@@ -182,6 +184,8 @@ var approvalCmds = map[string]bool{
 	"lcu-start": true,
 	// 1.4.41: نقطة الاستعادة بتغيّر حالة النظام — موافقة على الشاشة إلزامية.
 	"restore-point": true,
+	// 1.4.44: تفعيل حماية النظام بيغيّر إعداد في ويندوز — موافقة على الشاشة إلزامية.
+	"restore-enable": true,
 }
 
 // cmdNeedsApproval: كل أمر مش في readOnly محتاج موافقة، حتى لو محدش صنّفه.
@@ -344,6 +348,8 @@ func pendingPreview(c *command) string {
 		return "تنزيل آخر تحديث تجميعي لويندوز 10 (KB" + lcuKBArg(c.Arg) + ") من كتالوج مايكروسوفت، والتحقق من توقيعه، وتثبيته. التنزيل حوالي ١ جيجا، والتثبيت ممكن ياخد نص ساعة."
 	case "restore-point":
 		return "نقطة استعادة نظام قبل أي تغيير. البرنامج بيتأكد إنها اتعملت فعلًا وبيرجّع اسمها ووقتها. مابيغيّرش أي إعداد، وممكن تاخد دقيقة."
+	case "restore-enable":
+		return "تفعيل حماية النظام على القرص C، عشان نقدر نعمل نقطة استعادة. ده بيحجز مساحة على القرص للنسخ الظلية، ومابيمسحش أي ملف."
 	}
 	return c.Cmd
 }
@@ -368,6 +374,10 @@ func pendingContent(c *command) string {
 	case "restore-point":
 		return "هتتعمل نقطة استعادة نظام باسم فيه نسخة البرنامج والوقت (الأمر: restore-point)، وبعدها البرنامج بيقرا النقاط من ويندوز ويتأكد إن النقطة دي موجودة فعلًا. " +
 			"لو حماية النظام مقفولة أو ويندوز رفض، البرنامج بيقول السبب بالعربي ومبيعملش أي خطوة تانية. مفيش أي إعداد في ويندوز بيتغيّر."
+	case "restore-enable":
+		return "هيتقري الأول سياسة المجموعة (DisableSR و DisableConfig) — لو الحماية مقفولة بسياسة، البرنامج بيقف ويقول القيم بالحرف من غير ما يلمس حاجة. " +
+			"لو مفيش سياسة: هيتنفّذ Enable-ComputerRestore على القرص C، وبعدها البرنامج بيقرا المساحة المخصّصة من ويندوز نفسه ويتأكد إنها أكبر من صفر. " +
+			"ده إعداد واحد في ويندوز وبيحجز مساحة على القرص؛ مابيمسحش أي ملف ومابيغيّرش أي حاجة تانية."
 	}
 	return c.Cmd
 }
@@ -1572,6 +1582,8 @@ func runCommand(c *command) (map[string]any, error) {
 		return lcuStartCmd(c, time.Now())
 	case "lcu-progress":
 		return lcuProgressPayload(), nil
+	case "restore-enable":
+		return restoreEnableCmd(c, time.Now())
 	case "restore-point":
 		return restorePointCmd(c, time.Now())
 	case "restore-progress":
@@ -1771,6 +1783,35 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		return 0
 	}
 	switch c.Cmd {
+	case "update-diag":
+		// 1.4.44: الأرقام المهمة في سطر الملخص نفسه، عشان التشخيص يوصل في القناة
+		// بدل ما يفضل على الشاشة بس.
+		parts := []string{}
+		if v, ok := sum["failCode"].(int); ok {
+			parts = append(parts, "كود dism "+strconv.Itoa(v))
+		}
+		if t, ok := sum["failText"].(string); ok && t != "" {
+			parts = append(parts, "النص: "+firstN(t, 120))
+		}
+		if t, ok := sum["failAt"].(string); ok && t != "" {
+			parts = append(parts, "الوقت: "+t)
+		}
+		if v, ok := sum["ssu"].(string); ok && v != "" {
+			line := "آخر SSU: " + v
+			if w, ok := sum["ssuWhen"].(string); ok && w != "" {
+				line += " (" + w + ")"
+			}
+			parts = append(parts, line)
+		} else {
+			parts = append(parts, "آخر SSU: مش مقروء")
+		}
+		if p, ok := sum["packages"].(int); ok {
+			parts = append(parts, "حزم: "+strconv.Itoa(p))
+		}
+		if len(parts) == 0 {
+			return "تشخيص رفض التحديث اتنفّذ — التفاصيل على شاشة البرنامج"
+		}
+		return "تشخيص رفض التحديث · " + strings.Join(parts, " · ")
 	case "panel":
 		if sum != nil && sum["opened"] == true {
 			return "اللوحة اتفتحت على الشاشة (البورت " + strconv.Itoa(n("port")) + ")"

@@ -41,6 +41,8 @@ var pinnedApproval = []string{
 	"lcu-start",
 	// 1.4.41: نقطة الاستعادة بتغيّر حالة النظام — موافقة على الشاشة إلزامية.
 	"restore-point",
+	// 1.4.44: تفعيل حماية النظام بيغيّر إعداد في ويندوز — موافقة على الشاشة إلزامية.
+	"restore-enable",
 }
 
 func TestChannelCommandListsArePinned(t *testing.T) {
