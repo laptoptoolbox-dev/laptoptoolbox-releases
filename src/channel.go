@@ -80,6 +80,9 @@ var allowedCmds = map[string]string{
 	"restore-enable":   "تفعيل حماية النظام على قرص النظام: قراءة سياسة المجموعة، Enable-ComputerRestore، وبعده vssadmin resize shadowstorage /maxsize=" + restoreMaxSizeEnv() + "% اللي بيحدد أقصى مساحة الظل بخمسة في المئة من حجم القرص، وتأكيد الأرقام من ويندوز. بيقف على موافقة المستخدم على الشاشة",
 	"restore-point":    "نقطة استعادة نظام قبل أي تغيير. بتتعمل وتتأكد بالاسم والوقت. بيقف على موافقة المستخدم على الشاشة",
 	"restore-progress": "حالة نقطة الاستعادة: اتعملت ولا لأ، واسمها ووقتها (قراءة فقط)",
+	// 1.4.48: إصلاح مكوّنات ويندوز — خطوتين منفصلتين، كل واحدة بكارت موافقة.
+	"dism-repair":          "إصلاح مكوّنات ويندوز: sfc /scannow (محلي) أو dism /online /cleanup-image /restorehealth (بيسحب من Windows Update ومحتاج نت). بيقف على موافقة المستخدم على الشاشة، ومابيعملش ريستارت",
+	"dism-repair-progress": "حالة آخر خطوة إصلاح مكوّنات: المرحلة والكود والوقت (قراءة فقط)",
 	"update-diag":      "تشخيص رفض تحديث ويندوز: كود ونص آخر محاولة، آخر Servicing Stack مثبت، وآخر أخطاء سجل ويندوز (قراءة فقط)",
 	"speed-apply":   "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
 	"clean-apply":   "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
@@ -119,6 +122,8 @@ var cmdTitles = map[string]string{
 	"restore-enable":   "تفعيل حماية النظام",
 	"restore-point":    "نقطة استعادة",
 	"restore-progress": "حالة نقطة الاستعادة",
+	"dism-repair":          "إصلاح مكوّنات ويندوز",
+	"dism-repair-progress": "حالة إصلاح المكوّنات",
 	"update-diag":      "تشخيص رفض التحديث",
 	"speed-apply":   "تنفيذ بنود التسريع",
 	"clean-apply":   "تنفيذ بنود التنظيف",
@@ -168,6 +173,8 @@ var readOnly = map[string]bool{
 	"lcu-progress": true,
 	// 1.4.41: حالة نقطة الاستعادة وتشخيص رفض التحديث — قراءة بس.
 	"restore-progress": true,
+	// 1.4.48: حالة إصلاح المكوّنات — قراءة حالة بس.
+	"dism-repair-progress": true,
 	"update-diag":      true,
 	// 1.4.32: فتح اللوحة — مابيغيّرش حاجة على الجهاز، ومحتاجه بالظبط لما
 	// اللوحة تقفل والبرنامج يفضل شغال.
@@ -186,6 +193,8 @@ var approvalCmds = map[string]bool{
 	"restore-point": true,
 	// 1.4.44: تفعيل حماية النظام بيغيّر إعداد في ويندوز — موافقة على الشاشة إلزامية.
 	"restore-enable": true,
+	// 1.4.48: إصلاح مكوّنات ويندوز بيغيّر ملفات النظام — موافقة على الشاشة إلزامية.
+	"dism-repair": true,
 }
 
 // cmdNeedsApproval: كل أمر مش في readOnly محتاج موافقة، حتى لو محدش صنّفه.
@@ -348,6 +357,11 @@ func pendingPreview(c *command) string {
 		return "تنزيل آخر تحديث تجميعي لويندوز 10 (KB" + lcuKBArg(c.Arg) + ") من كتالوج مايكروسوفت، والتحقق من توقيعه، وتثبيته. التنزيل حوالي ١ جيجا، والتثبيت ممكن ياخد نص ساعة."
 	case "restore-point":
 		return "نقطة استعادة نظام قبل أي تغيير. البرنامج بيتأكد إنها اتعملت فعلًا وبيرجّع اسمها ووقتها. مابيغيّرش أي إعداد، وممكن تاخد دقيقة."
+	case "dism-repair":
+		if step, err := dismRepairArg(c.Arg); err == nil && step == dismStepSFC {
+			return "فحص وإصلاح ملفات نظام ويندوز (sfc /scannow). بياخد ١٠–٢٠ دقيقة، مابيحتاجش نت، ومابيعملش ريستارت. مابيمسحش أي ملف من ملفاتك."
+		}
+		return "إصلاح مخزن مكوّنات ويندوز (dism /online /cleanup-image /restorehealth). بيسحب ملفات الإصلاح من Windows Update، فمحتاج اتصال بالإنترنت، وبياخد ١٥–٤٠ دقيقة. مابيعملش ريستارت، ومابيمسحش أي ملف من ملفاتك."
 	case "restore-enable":
 		return "تفعيل حماية النظام على القرص C عشان نقدر نعمل نقطة استعادة: Enable-ComputerRestore، وبعده vssadmin resize shadowstorage /for=C: /on=C: /maxsize=" + restoreMaxSizeEnv() + "% اللي بيحدد أقصى مساحة الظل ٥٪ من حجم القرص. مابيمسحش أي ملف."
 	}
@@ -374,6 +388,13 @@ func pendingContent(c *command) string {
 	case "restore-point":
 		return "هتتعمل نقطة استعادة نظام باسم فيه نسخة البرنامج والوقت (الأمر: restore-point)، وبعدها البرنامج بيقرا النقاط من ويندوز ويتأكد إن النقطة دي موجودة فعلًا. " +
 			"لو حماية النظام مقفولة أو ويندوز رفض، البرنامج بيقول السبب بالعربي ومبيعملش أي خطوة تانية. مفيش أي إعداد في ويندوز بيتغيّر."
+	case "dism-repair":
+		if step, err := dismRepairArg(c.Arg); err == nil && step == dismStepSFC {
+			return "هيتنفّذ sfc /scannow على ويندوز: بيفحص ملفات النظام ويصلّح التالف منها من النسخة المحلية على القرص. مابيحتاجش إنترنت، ومابيعملش ريستارت. " +
+				"وممكن ياخد ١٠–٢٠ دقيقة، والنتيجة هتوصّل بالكود ونص نتيجته."
+		}
+		return "هيتنفّذ dism /online /cleanup-image /restorehealth: بيصلّح مخزن مكوّنات ويندوز، وبيسحب ملفات الإصلاح من Windows Update — يعني محتاج اتصال بالإنترنت. " +
+			"البرنامج بيتأكد من النت الأول وبيقف قبل ما يبدأ لو مفيش اتصال. المدة المتوقعة ١٥–٤٠ دقيقة، ومفيش ريستارت تلقائي، ومفيش أي ملف من ملفاتك بيتمسح."
 	case "restore-enable":
 		return "هيتقري الأول سياسة المجموعة (DisableSR و DisableConfig) — لو الحماية مقفولة بسياسة، البرنامج بيقف ويقول القيم بالحرف من غير ما يلمس حاجة. " +
 			"لو مفيش سياسة، بيحصل خطوتين: (١) Enable-ComputerRestore على القرص C، (٢) vssadmin resize shadowstorage /for=C: /on=C: /maxsize=" + restoreMaxSizeEnv() + "% اللي بيحدد أقصى مساحة الظل على C بخمسة في المئة من حجم القرص. " +
@@ -1589,6 +1610,10 @@ func runCommand(c *command) (map[string]any, error) {
 		return restorePointCmd(c, time.Now())
 	case "restore-progress":
 		return restoreProgressPayload(), nil
+	case "dism-repair":
+		return dismRepairCmd(c, time.Now())
+	case "dism-repair-progress":
+		return dismProgressPayload(), nil
 	case "update-diag":
 		return wudiagPayload(), nil
 	case "channel-state":
@@ -1802,6 +1827,18 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 			return l
 		}
 		return restoreLine()
+	case "dism-repair":
+		step, _ := sum["step"].(string)
+		line := "خلص: " + dismStepTitle(step) + " (كود " + strconv.Itoa(n("code")) + ")"
+		if out, ok := sum["out"].(string); ok && out != "" {
+			line += " · " + firstN(out, 160)
+		}
+		return line
+	case "dism-repair-progress":
+		if l, ok := sum["line"].(string); ok && l != "" {
+			return l
+		}
+		return dismLine()
 	case "restore-enable":
 		if en, ok := sum["enabled"].(bool); ok && en {
 			return "حماية النظام اتفعّلت على القرص C: مخصص " + strconv.Itoa(n("allocMB")) +
@@ -1816,7 +1853,7 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 			parts = append(parts, "كود dism "+strconv.Itoa(v))
 		}
 		if t, ok := sum["failText"].(string); ok && t != "" {
-			parts = append(parts, "النص: "+firstN(t, 120))
+			parts = append(parts, "النص: "+firstN(t, 1200))
 		}
 		if t, ok := sum["failAt"].(string); ok && t != "" {
 			parts = append(parts, "الوقت: "+t)

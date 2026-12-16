@@ -101,6 +101,9 @@ func TestQAEveryNonReadOnlyCommandNeedsClick(t *testing.T) {
 		// 1.4.41: حالة نقطة الاستعادة وتشخيص رفض التحديث — قراءة بس.
 		// اللي بيعمل النقطة هو restore-point، وهو في mutating وبيقف على ضغطة.
 		"restore-progress": true, "update-diag": true,
+		// 1.4.48: حالة إصلاح مكوّنات ويندوز — قراءة حالة بس. اللي بينفّذ هو
+		// dism-repair، وهو في mutating وبيقف على ضغطة.
+		"dism-repair-progress": true,
 	}
 	for cmd := range allowedCmds {
 		if readOnly[cmd] {

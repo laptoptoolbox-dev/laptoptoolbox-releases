@@ -175,6 +175,16 @@ function armedConfirm(key, question) {
   return false;
 }
 
+// stripCardTitle: بيشيل العنوان من أول نص الكارت لو مكرر، وبيقصّ المسافات والفاصل.
+function stripCardTitle(body, title) {
+  let s = String(body || '');
+  const t = String(title || '').trim();
+  if (t && s.startsWith(t)) {
+    s = s.slice(t.length).replace(/^[\s:،.,\-–—]+/, '');
+  }
+  return s;
+}
+
 function chatCard(title, text, actions) {
   const log = $('#chatlog');
   if (!log) return null;
@@ -271,11 +281,11 @@ async function chatAct(act, btn) {
       if (r.ok === false) { chatBubble('مش قادر أتحقق من التحديث: ' + (r.why || 'سبب غير معروف'), 'bot'); return; }
       const have = r.current || r.version || '';
       if (r.available && (r.newVersion || r.latest)) {
-        chatCard('فيه نسخة أحدث: ' + (r.newVersion || r.latest), 'عندك ' + have + '. التنزيل والتحقق بيتموا هنا، والتثبيت بعد ما تقفل البرنامج.', [{
+        chatCard('فيه نسخة أحدث: ' + (r.newVersion || r.latest), 'عندك ' + have + '. التنزيل والتحقق بيتموا هنا، وبعدها البرنامج بيقفل لحظة ويفتح لوحده على النسخة الجديدة — من غير أي حاجة تعملها إنت.', [{
           label: 'نزّل وجهّز التثبيت',
           run: async () => {
             const res = await post('/api/update/apply');
-            chatBubble(res && res.ok !== false ? 'اتنزّل واتحقق منه، وجهّز التثبيت. اقفل البرنامج وافتحه وهيتركّب.' : ('مش اتنفّذ: ' + ((res && res.why) || 'سبب غير معروف')), 'bot');
+            chatBubble(res && res.ok !== false ? 'اتنزّل واتحقق منه. البرنامج هيقفل دلوقتي لحظة ويفتح لوحده على النسخة الجديدة؛ ولو الجديدة مافتحتش بيرجع للقديمة.' : ('مش اتنفّذ: ' + ((res && res.why) || 'سبب غير معروف')), 'bot');
           },
         }]);
       } else {
@@ -1171,8 +1181,10 @@ function chatPendingCard(it) {
     loadPending();
   };
   const title = 'أمر من أنيس بانتظار موافقتك: ' + (it.title || cmdName(it.cmd));
+  // 1.4.48: النص كان بيتقص عند ٢٠٠ حرف (والنص الجديد ٢٠٧)، وكان بيكرر العنوان
+  // في أوله. بقى ٤٠٠، وبنشيل العنوان من أول النص عشان ميتكررش.
   cardEl = chatCard(title,
-    String(it.preview || '').slice(0, 200), [
+    stripCardTitle(it.preview, it.title || cmdName(it.cmd)).slice(0, 400), [
     { label: 'موافق، نفّذ', run: row(true) },
     { label: 'رفض', ghost: true, run: row(false) },
   ]);

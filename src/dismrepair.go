@@ -1,0 +1,178 @@
+package main
+
+// 1.4.48: إصلاح مكوّنات ويندوز — خطوتين منفصلتين، كل واحدة بكارت موافقة:
+//   ١) sfc /scannow              — محلي، مابيحتاجش نت.
+//   ٢) dism /online /cleanup-image /restorehealth — بيسحب من Windows Update، محتاج نت.
+//
+// القواعد: فحص النت قبل dism (مش بعده بعد ربع ساعة)، مفيش ريستارت تلقائي،
+// والنتيجة بكودها وسببه العربي. مفيش أي حذف ولا تغيير إعدادات هنا.
+
+import (
+	"errors"
+	"strings"
+	"sync"
+	"time"
+)
+
+const (
+	dismStepSFC   = "sfc"
+	dismStepHeal  = "restorehealth"
+	dismNetHost   = "download.windowsupdate.com:443"
+	dismSfcMax    = 40 * time.Minute
+	dismHealMax   = 60 * time.Minute
+)
+
+// dismRepairArg: الخطوة من نص الأمر — step=sfc أو step=restorehealth.
+func dismRepairArg(arg string) (string, error) {
+	s := strings.TrimSpace(strings.ToLower(arg))
+	s = strings.TrimPrefix(s, "step=")
+	s = strings.TrimSpace(s)
+	switch s {
+	case dismStepSFC, dismStepHeal:
+		return s, nil
+	}
+	return "", errors.New("الخطوة لازم تكون sfc أو restorehealth — زي step=sfc")
+}
+
+func dismStepTitle(step string) string {
+	if step == dismStepSFC {
+		return "فحص وإصلاح ملفات النظام (sfc /scannow)"
+	}
+	return "إصلاح مخزن مكوّنات ويندوز (dism /online /cleanup-image /restorehealth)"
+}
+
+// dismStepNeedsNet: الخطوة محتاجة نت؟ الخطوة التانية بس.
+func dismStepNeedsNet(step string) bool { return step == dismStepHeal }
+
+// dismNetGate: سبب عربي للوقوف لو الخطوة محتاجة نت ومفيش نت. فاضي = كمّل.
+// الخطوة المحلية (sfc) مابتعتمدش على النت خالص، فالبوابة بتعديها على طول.
+func dismNetGate(step string) string {
+	if !dismStepNeedsNet(step) {
+		return ""
+	}
+	if why := netProbe(dismNetHost, 6*time.Second); why != "" {
+		return "مفيش اتصال بالإنترنت، و" + dismStepTitle(step) +
+			" بيسحب ملفات الإصلاح من Windows Update. اتصل بالنت وجرّب تاني — مفيش أي حاجة اتغيّرت على الجهاز."
+	}
+	return ""
+}
+
+type dismState struct {
+	Phase   string    `json:"phase"` // idle | running | done | failed
+	Step    string    `json:"step"`
+	Code    int       `json:"code"`
+	Why     string    `json:"why"`
+	Out     string    `json:"out"`
+	Started time.Time `json:"started"`
+	Ended   time.Time `json:"ended"`
+}
+
+var (
+	dismMu  sync.Mutex
+	dismCur = &dismState{Phase: "idle"}
+	// netProbe قابل للاستبدال في الاختبار — نفس نمط opsExit.
+	netProbe = probeNet
+)
+
+func dismSnapshot() dismState {
+	dismMu.Lock()
+	defer dismMu.Unlock()
+	return *dismCur
+}
+
+func dismSet(f func(*dismState)) {
+	dismMu.Lock()
+	defer dismMu.Unlock()
+	f(dismCur)
+}
+
+func dismRunning() bool { return dismSnapshot().Phase == "running" }
+
+// dismLine: سطر عربي لحالة الإصلاح.
+func dismLine() string {
+	s := dismSnapshot()
+	switch s.Phase {
+	case "running":
+		return dismStepTitle(s.Step) + " شغال…"
+	case "done":
+		return "خلص: " + dismStepTitle(s.Step) + " (كود " + itoa64(int64(s.Code)) + ")"
+	case "failed":
+		return "فشل: " + s.Why
+	}
+	return "مفيش إصلاح مكوّنات اتعمل من البرنامج في الجلسة دي"
+}
+
+func dismProgressPayload() map[string]any {
+	s := dismSnapshot()
+	out := map[string]any{"ok": true, "phase": s.Phase, "step": s.Step,
+		"code": s.Code, "running": s.Phase == "running", "line": dismLine()}
+	if s.Why != "" {
+		out["why"] = s.Why
+	}
+	if !s.Started.IsZero() {
+		out["started"] = s.Started.UTC().Format(time.RFC3339)
+	}
+	if !s.Ended.IsZero() {
+		out["took"] = int(s.Ended.Sub(s.Started).Seconds())
+	}
+	return out
+}
+
+// dismRepairCmd: بدء خطوة إصلاح. بترد على طول والنتيجة بتتنشر لوحدها.
+func dismRepairCmd(c *command, now time.Time) (map[string]any, error) {
+	step, err := dismRepairArg(c.Arg)
+	if err != nil {
+		return map[string]any{"ok": false, "why": err.Error()}, nil
+	}
+	if dismRunning() {
+		return map[string]any{"ok": false, "why": "فيه خطوة إصلاح شغالة بالفعل — استنى تخلص"}, nil
+	}
+	if lcuRunning() || restoreRunning() || restoreEnableSnapshot().Phase == "running" {
+		return map[string]any{"ok": false, "why": "فيه مهمة تانية شغالة على الجهاز — الإصلاح بيتعمل لوحده"}, nil
+	}
+	dismSet(func(s *dismState) { *s = dismState{Phase: "running", Step: step, Started: now} })
+	logEv("dism-repair-start", map[string]any{"step": step})
+	go dismRepairWorker(c, step)
+	return map[string]any{"ok": true, "started": true, "step": step}, nil
+}
+
+func dismRepairWorker(c *command, step string) {
+	sum := map[string]any{"step": step}
+	fail := func(why string, code int) {
+		dismSet(func(s *dismState) { s.Phase = "failed"; s.Why = why; s.Code = code; s.Ended = time.Now() })
+		logEv("dism-repair-fail", map[string]any{"step": step, "why": why, "code": code})
+		sum["ok"] = false
+		sum["why"] = why
+		sum["code"] = code
+		if c != nil {
+			publishResult(c, sum, false, why)
+		}
+	}
+	// النت قبل dism، مش بعده: الفشل بياخد ربع ساعة عشان يبان، والفحص بياخد ثانية.
+	if why := dismNetGate(step); why != "" {
+		fail(why, 0)
+		return
+	}
+	code, out, why := runDismStep(step)
+	out = firstN(scrubOut(out), 400)
+	dismSet(func(s *dismState) { s.Out = out })
+	if why != "" {
+		fail(why, code)
+		return
+	}
+	dismSet(func(s *dismState) {
+		s.Phase = "done"
+		s.Code = code
+		s.Out = out
+		s.Ended = time.Now()
+	})
+	sum["ok"] = true
+	sum["code"] = code
+	if out != "" {
+		sum["out"] = out
+	}
+	logEv("dism-repair-done", map[string]any{"step": step, "code": code})
+	if c != nil {
+		publishResult(c, sum, true, "")
+	}
+}
