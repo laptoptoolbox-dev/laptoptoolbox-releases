@@ -13,26 +13,6 @@ import (
 
 // enableScript: قراءة السياسة، التفعيل، وبعدها قراءة المساحة المخصّصة من WMI
 // (أرقام بايت، مش نص مترجم). أي خطأ بيرجع JSON بسبب، مش نص حر.
-const enableScript = `$ErrorActionPreference='Stop'
-$pol=$null
-try { $pol=Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore' -ErrorAction Stop } catch { $pol=$null }
-$sr='غير موجود'; $cfg='غير موجود'
-if($pol -ne $null){
-  if($pol.PSObject.Properties.Name -contains 'DisableSR'){ $sr=[string]$pol.DisableSR }
-  if($pol.PSObject.Properties.Name -contains 'DisableConfig'){ $cfg=[string]$pol.DisableConfig }
-}
-if($sr -eq '1' -or $cfg -eq '1'){
-  [pscustomobject]@{ok=$false; policy=$true; sr=$sr; cfg=$cfg; why='policy'}|ConvertTo-Json -Compress; exit 0
-}
-try { Enable-ComputerRestore -Drive 'C:\' -ErrorAction Stop } catch {
-  [pscustomobject]@{ok=$false; policy=$false; sr=$sr; cfg=$cfg; why=[string]$_.Exception.Message}|ConvertTo-Json -Compress; exit 0
-}
-$alloc=[int64]0; $max=[int64]0; $found=$false
-try {
-  $stores=@(Get-CimInstance -ClassName Win32_ShadowStorage -ErrorAction Stop)
-  foreach($s in $stores){ if([int64]$s.AllocatedSpace -gt $alloc){ $alloc=[int64]$s.AllocatedSpace; $max=[int64]$s.MaxSpace; $found=$true } }
-} catch { }
-[pscustomobject]@{ok=$true; policy=$false; sr=$sr; cfg=$cfg; found=$found; alloc=$alloc; max=$max}|ConvertTo-Json -Compress`
 
 func enableSystemRestore() (restoreEnableResult, error) {
 	res := restoreEnableResult{PolicySR: "غير مقروء", PolicyCf: "غير مقروء"}
@@ -54,6 +34,8 @@ func enableSystemRestore() (restoreEnableResult, error) {
 		Found  bool   `json:"found"`
 		Alloc  int64  `json:"alloc"`
 		Max    int64  `json:"max"`
+		CGuid  string `json:"cguid"`
+		Seen   int    `json:"seen"`
 	}
 	if err := json.Unmarshal([]byte(strings.TrimSpace(r.Out)), &m); err != nil {
 		if r.Err != "" {
@@ -68,6 +50,9 @@ func enableSystemRestore() (restoreEnableResult, error) {
 	}
 	if !m.OK {
 		return res, errors.New("ويندوز رفض تفعيل حماية النظام: " + firstN(scrubOut(m.Why), 200))
+	}
+	if strings.TrimSpace(m.CGuid) == "" {
+		return res, errors.New("مش قادر أحدد قرص النظام C في ويندوز، فمش هأكد تفعيل حماية النظام عليه")
 	}
 	res.AllocMB = m.Alloc / (1024 * 1024)
 	res.MaxMB = m.Max / (1024 * 1024)

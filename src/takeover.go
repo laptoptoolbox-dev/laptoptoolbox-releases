@@ -27,12 +27,13 @@ type takeOverEnv struct {
 const takeOverWait = 5 * time.Second
 
 // manualKillHint: آخر طريق لما البرنامج مش قادر يقفل النسخة القديمة بنفسه.
+// من غير PID بنقول الأمر العام بس — مفيش سطر «اكتب:» وبعده فراغ.
 func manualKillHint(pid int) string {
-	m := "\n\nأمر الإغلاق اليدوي: افتح Run واكتب:\n"
+	m := "\n\nأمر الإغلاق اليدوي:\nافتح Run واكتب:\n"
 	if pid > 0 {
-		m += "taskkill /F /PID " + strconv.Itoa(pid) + "\n"
+		m += "taskkill /F /PID " + strconv.Itoa(pid) + "\nأو قفل كل نسخ البرنامج مرة واحدة:\n"
 	}
-	m += "أو قفل كل نسخ البرنامج مرة واحدة:\ntaskkill /F /IM LaptopToolbox.exe\nوبعدها شغّل البرنامج تاني."
+	m += "taskkill /F /IM LaptopToolbox.exe\nوبعدها شغّل البرنامج تاني."
 	return m
 }
 
@@ -121,11 +122,16 @@ func requestExitRunning(port int, secret string) error {
 }
 
 // takeOverFailedMsg: آخر رسالة قبل ما نقفل — بالعربي وبسبب واضح.
-func takeOverFailedMsg(why string) string {
-	m := "شغّلت البرنامج كمسؤول، بس مقدرتش أستلم اللوحة من النسخة اللي شغالة."
+// جملة «شغّلت كمسؤول» بتظهر بس لما نكون مرفوعين فعلًا، والـPID بيتبعت
+// عشان أمر الإغلاق يبقى محدد مش عام.
+func takeOverFailedMsg(why string, pid int, elevated bool) string {
+	m := "مقدرتش أستلم اللوحة من النسخة اللي شغالة."
+	if elevated {
+		m = "شغّلت البرنامج كمسؤول، بس مقدرتش أستلم اللوحة من النسخة اللي شغالة."
+	}
 	if strings.TrimSpace(why) != "" {
 		m += "\n\nالسبب: " + why
 	}
-	m += manualKillHint(0)
+	m += manualKillHint(pid)
 	return m
 }

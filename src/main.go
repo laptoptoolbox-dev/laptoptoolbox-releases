@@ -30,7 +30,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.44"
+const version = "1.4.45"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1870,7 +1870,11 @@ func main() {
 			})
 			if !okT {
 				logEv("takeover-failed", map[string]any{"why": whyT})
-				fatalBox(takeOverFailedMsg(whyT))
+				holder := 0
+				if in := readInstance(); in != nil {
+					holder = in.Pid
+				}
+				fatalBox(takeOverFailedMsg(whyT, holder, elevBool()))
 				return
 			}
 			logEv("takeover-ok", nil)

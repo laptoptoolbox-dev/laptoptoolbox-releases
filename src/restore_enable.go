@@ -13,6 +13,40 @@ import (
 	"time"
 )
 
+const enableScript = `$ErrorActionPreference='Stop'
+$pol=$null
+try { $pol=Get-ItemProperty -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows NT\SystemRestore' -ErrorAction Stop } catch { $pol=$null }
+$sr='غير موجود'; $cfg='غير موجود'
+if($pol -ne $null){
+  if($pol.PSObject.Properties.Name -contains 'DisableSR'){ $sr=[string]$pol.DisableSR }
+  if($pol.PSObject.Properties.Name -contains 'DisableConfig'){ $cfg=[string]$pol.DisableConfig }
+}
+if($sr -eq '1' -or $cfg -eq '1'){
+  [pscustomobject]@{ok=$false; policy=$true; sr=$sr; cfg=$cfg; why='policy'}|ConvertTo-Json -Compress; exit 0
+}
+try { Enable-ComputerRestore -Drive 'C:\' -ErrorAction Stop } catch {
+  [pscustomobject]@{ok=$false; policy=$false; sr=$sr; cfg=$cfg; why=[string]$_.Exception.Message}|ConvertTo-Json -Compress; exit 0
+}
+$alloc=[int64]0; $max=[int64]0; $found=$false; $cguid=''; $seen=0
+try {
+  $cv=Get-CimInstance -ClassName Win32_Volume -Filter "DriveLetter='C:'" -ErrorAction Stop | Select-Object -First 1
+  if($cv -ne $null){
+    $m=[regex]::Match([string]$cv.DeviceID,'\{[0-9a-fA-F-]{36}\}')
+    if($m.Success){ $cguid=$m.Value }
+  }
+} catch { }
+if($cguid -ne ''){
+  try {
+    foreach($s in @(Get-CimInstance -ClassName Win32_ShadowStorage -ErrorAction Stop)){
+      $seen=$seen+1
+      $vp=[string]$s.Volume
+      if($vp -notlike ('*'+$cguid+'*')){ continue }
+      if([int64]$s.AllocatedSpace -gt $alloc){ $alloc=[int64]$s.AllocatedSpace; $max=[int64]$s.MaxSpace; $found=$true }
+    }
+  } catch { }
+}
+[pscustomobject]@{ok=$true; policy=$false; sr=$sr; cfg=$cfg; found=$found; alloc=$alloc; max=$max; cguid=$cguid; seen=$seen}|ConvertTo-Json -Compress`
+
 type restoreEnableResult struct {
 	Enabled  bool
 	AllocMB  int64

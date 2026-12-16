@@ -76,7 +76,7 @@ func Test1443TakeOverFailsWithManualCommand(t *testing.T) {
 	if !strings.Contains(why, "لسه شغالة") {
 		t.Fatalf("السبب مش واضح: %q", why)
 	}
-	msg := takeOverFailedMsg(why)
+	msg := takeOverFailedMsg(why, 777, true)
 	if !strings.Contains(msg, "taskkill") {
 		t.Fatalf("لازم أمر إغلاق يدوي في الرسالة:\n%s", msg)
 	}
