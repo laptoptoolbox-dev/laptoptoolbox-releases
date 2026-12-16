@@ -87,15 +87,17 @@ type autoSettings struct {
 func autoSettingsPath() string { return filepath.Join(dataDirPath(), autoReportFile) }
 
 // autoState: الحالة وعلامة التلف.
-//   - ملف مش موجود = أول تشغيل: مفعّل وغير مقترن، وبنكتب الملف صريح.
+//   - ملف مش موجود = أول تشغيل: مقفول وغير مقترن، وبنكتب الملف صريح.
 //   - ملف سليم = اختيار المستخدم زي ما هو.
 //   - ملف تالف أو مش مقروء = مقفول، وعلامة تلف للواجهة.
 func autoState() (enabled bool, paired bool, broken bool) {
 	b, err := os.ReadFile(autoSettingsPath())
 	if err != nil {
 		if os.IsNotExist(err) {
-			_ = saveAutoSettings(autoSettings{Enabled: true})
-			return true, false, false
+			// 1.4.39: أول تشغيل = مفيش أي إرسال. التقرير بيتفعّل بموافقة
+			// صريحة من المستخدم بس (زرار «أوافق وأشغّل التقرير التلقائي»).
+			_ = saveAutoSettings(autoSettings{Enabled: false})
+			return false, false, false
 		}
 		return false, false, true
 	}

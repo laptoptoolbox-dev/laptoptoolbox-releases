@@ -399,7 +399,9 @@
       const r = await api('/api/autoreport');
       arOn = !!r.enabled;
       const b = q('#baron');
-      if (b) b.textContent = arOn ? 'إيقاف التقرير التلقائي' : 'تشغيل التقرير التلقائي';
+      if (b) b.textContent = arOn ? 'إيقاف التقرير التلقائي' : 'أوافق وأشغّل التقرير التلقائي';
+      const cons = q('#arconsent');
+      if (cons) cons.hidden = arOn;
       const st = q('#arstate');
       if (st) {
         let line = r.broken
