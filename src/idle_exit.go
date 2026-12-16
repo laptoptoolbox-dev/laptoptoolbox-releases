@@ -14,7 +14,9 @@ import (
 	"time"
 )
 
-const (
+// 1.4.50: متغيّرات مش ثوابت، عشان الاختبار الحقيقي يشغّل البرنامج بثوابت
+// وقت مضغوطة (بناء بـ-tags idleshort) ويقيس الخروج بالفعل.
+var (
 	idleExitAfter = 15 * time.Minute
 	idleNoticeAt  = 14 * time.Minute // إشعار قبل الخروج بدقيقة على الأقل
 	idleTickEvery = 30 * time.Second
@@ -100,9 +102,27 @@ func idleNotifyText(left int) string {
 		"لو عايزه يفضل شغال عشان الأوامر عن بُعد توصلك، افتح اللوحة وفعّل «خليك شغال عشان الأوامر توصلك»."
 }
 
-// activityPath: أي نداء للوحة بيعتبر نشاط، ما عدا النبضة الدورية — اللوحة
-// بتضرب /api/ping كل ٤ ثواني، فلو حسبناها نشاط العدّاد مايوصلش للخروج أبدًا.
-func activityPath(path string) bool { return path != "/api/ping" }
+// periodicPaths: نداءات دورية من اللوحة بتيجي بفعل POST ومش فعل مستخدم.
+// أي نداء دوري جديد لازم يتضاف هنا، والتست بيتأكد إن دي كل النداءات الدورية
+// اللي في الواجهة.
+var periodicPaths = map[string]bool{"/api/ping": true}
+
+// activityRequest: النشاط الحقيقي = فعل من المستخدم (POST/PUT/PATCH/DELETE)
+// على مسار مش نداء دوري. كل قراءة (GET/HEAD) مش نشاط، لأن اللوحة بتقرا
+// كل شوية من غير ما حد يلمسها.
+func activityRequest(method, path string) bool {
+	if periodicPaths[path] {
+		return false
+	}
+	switch method {
+	case "POST", "PUT", "PATCH", "DELETE":
+		return true
+	}
+	return false
+}
+
+// activityPath: توافق للخلف — الفحص بقى بالنوع والمسار.
+func activityPath(path string) bool { return activityRequest("POST", path) }
 
 // idleExitState: الحالة للوحة.
 func idleExitState() map[string]any {
