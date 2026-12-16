@@ -30,7 +30,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.47"
+const version = "1.4.48"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1269,6 +1269,8 @@ func guardInner(h http.HandlerFunc) http.HandlerFunc {
 		}
 		// اسم المضيف لازم يكون محليًا، والـOrigin (لو موجود) لازم يكون نفس المضيف.
 		// ده بيمنع صفحة من برّه إنها تكلّم اللوحة باسم المستخدم (DNS rebinding / CSRF).
+		// 1.4.48: أي نداء ناجح للوحة = نشاط، فالخروج التلقائي مايشتغلش والمستخدم شغال.
+		touchActivity()
 		if !panelHostAllowed(r.Host) {
 			denyPanel(w, r)
 			return
@@ -1441,6 +1443,9 @@ type config struct {
 	// 1.4.21: آخر نسخة اتعمل عليها فحص ذاتي تلقائي — عشان يتعمل مرة بعد كل تحديث.
 	LastSelftestVer string `json:"lastSelftestVer,omitempty"`
 	ChannelOff bool  `json:"channelOff,omitempty"`
+	// 1.4.48: «خليك شغال عشان الأوامر توصلك». الافتراضي مقفول = خروج تلقائي
+	// بعد ١٥ دقيقة من عدم الاستخدام. البرنامج المقفول مش بيستقبل أوامر عن بُعد.
+	KeepRunning bool `json:"keepRunning,omitempty"`
 	ChannelOn  *bool `json:"channelOn,omitempty"`
 	// ExecGrantOn/ExecGrantUntil (1.4.7): صلاحية تنفيذ مؤقتة. مقفولة افتراضيًا،
 	// ووقت الانتهاء مطلق ومحفوظ على القرص، والتحقق منه لحظة التنفيذ.
@@ -1936,6 +1941,9 @@ func main() {
 	channelBootLog()
 	logEv("channel-state", map[string]any{"line": channelStateLine(time.Now())})
 	go startChannel()
+	// 1.4.48: عدّاد عدم الاستخدام + الخروج الكامل التلقائي.
+	touchActivity()
+	go idleExitLoop()
 	// 1.4.22: الفحص بعد تجهيز القناة، عشان مايفشلش على رمز لسه ما اتعملش.
 	go selftestOnBoot()
 	startChannelWatchdog()

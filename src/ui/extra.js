@@ -262,6 +262,12 @@
     } else {
       box.textContent = 'التحكم مفعّل وبانتظار. الكود: ' + (s.used ? '(مستخدم، يتغير بعد الإغلاق)' : (s.code || '…'));
     }
+    const idleBox = q('#ridle');
+    if (idleBox && s.idleexit) {
+      idleBox.textContent = s.idleexit.line || '';
+    }
+    const ka = q('#rkeepalive');
+    if (ka && typeof s.keepalive === 'boolean') ka.checked = s.keepalive;
     const info = q('#rinfo');
     if (info) {
       if (s.enabled && s.port) {
@@ -358,6 +364,14 @@
     delete rfa.dataset.armed;
     rfa.textContent = 'انسَ كل الأجهزة (إعادة اقتران)';
     forgetDev('', true);
+  });
+  const rka = q('#rkeepalive');
+  if (rka) rka.addEventListener('change', async () => {
+    try {
+      const st = await api('/api/r/keepalive', { on: !!rka.checked });
+      drawRemote(st);
+      banner(rka.checked ? 'البرنامج هيفضل شغال عشان الأوامر عن بُعد توصلك.' : 'الخروج التلقائي شغال: البرنامج هيقفل لوحده بعد ١٥ دقيقة من غير استخدام.');
+    } catch (e) { banner(errText(e)); }
   });
   async function pullRemote() {
     try { drawRemote(await api('/api/r/state')); } catch (e) { /* البرنامج قافل */ }

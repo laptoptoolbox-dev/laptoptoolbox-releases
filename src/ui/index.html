@@ -309,6 +309,11 @@
 
   <div class="row"><button id="renable" class="btn">فعّل التحكم</button><button id="rlock" class="btn ghost">أغلق الجلسة الآن</button><button id="rcopy" class="btn ghost">انسخ العنوان</button><button id="rcopycode" class="btn ghost">انسخ الكود</button></div>
   <div id="rinfo" class="note"></div>
+
+  <h2>الخروج التلقائي</h2>
+  <label class="note chk"><input type="checkbox" id="rkeepalive"> خليك شغال عشان الأوامر توصلك</label>
+  <div class="note">من غير المفتاح ده البرنامج بيقفل لوحده بعد ١٥ دقيقة من غير استخدام، وبيبلّغك قبلها بدقيقة. والبرنامج المقفول مش بيستقبل أوامر عن بُعد، فلو محتاج تبعته أوامر وهو مقفول، فعّل المفتاح.</div>
+  <div id="ridle" class="note"></div>
   <div class="row qrbox"><img id="rqr" width="170" height="170" alt="QR للتحكم من الموبايل" hidden><div><div class="note">امسح الكود بكاميرا الهاتف بدلًا من كتابة العنوان.</div><div class="fp" id="rshort">----</div><div class="note">يجب أن يطابق هذا الرقم ما سيظهر على الهاتف؛ وإن اختلف فلا تُكمل.</div></div></div>
   <div class="note">الاتصال مشفّر بـTLS بشهادة داخلية في الوضعين. وفي المرة الأولى فقط يعرض الهاتف تحذير شهادة: اضغط Advanced ثم Proceed، ويجب أن تطابق البصمة أعلاه البصمة الظاهرة على الهاتف.<br>بصمة الشهادة: <b id="rcert">…</b></div>
 

@@ -155,7 +155,7 @@ func lastLCUFailure(logText string) (code int, text, at string, ok bool) {
 		}
 		code = n
 		if v, has := m["out"].(string); has {
-			text = firstN(scrubOut(v), 400)
+			text = firstN(scrubOut(v), 1200)
 		}
 		if v, has := m["t"].(string); has {
 			if t, err := time.Parse(time.RFC3339, v); err == nil {
