@@ -243,6 +243,11 @@ func wudiagPayload() map[string]any {
 		out["failText"] = d.FailText
 		out["failAt"] = d.FailAt
 	}
+	if len(d.CBSTail) > 0 {
+		// 1.4.46: آخر خطأ من سجل CBS بيتبعت في الملخص كمان، لأن سطر القناة
+		// كان بيوصل من غير سبب الرفض الحقيقي.
+		out["cbs"] = d.CBSTail
+	}
 	if d.Why != "" {
 		out["why"] = d.Why
 	}

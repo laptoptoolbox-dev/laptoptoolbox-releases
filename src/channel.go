@@ -77,7 +77,7 @@ var allowedCmds = map[string]string{
 	"lcu-start":       "تنزيل آخر تحديث تجميعي لويندوز 10 من كتالوج مايكروسوفت، التحقق من توقيعه، وتثبيته. بيقف على موافقة المستخدم على الشاشة، ومابيعملش ريستارت",
 	"lcu-progress":    "حالة تحديث ويندوز: النسبة والحجم والمرحلة (قراءة فقط)",
 	// 1.4.41: نقطة استعادة قبل أي تغيير، وتشخيص سبب رفض الحزمة — قراءة بس.
-	"restore-enable":   "تفعيل حماية النظام على قرص النظام، مع قراءة سياسة المجموعة الأول وتأكيد المساحة المخصّصة. بيقف على موافقة المستخدم على الشاشة",
+	"restore-enable":   "تفعيل حماية النظام على قرص النظام: قراءة سياسة المجموعة، Enable-ComputerRestore، وبعده vssadmin resize shadowstorage /maxsize=" + restoreMaxSizeEnv() + "% اللي بيحدد أقصى مساحة الظل بخمسة في المئة من حجم القرص، وتأكيد الأرقام من ويندوز. بيقف على موافقة المستخدم على الشاشة",
 	"restore-point":    "نقطة استعادة نظام قبل أي تغيير. بتتعمل وتتأكد بالاسم والوقت. بيقف على موافقة المستخدم على الشاشة",
 	"restore-progress": "حالة نقطة الاستعادة: اتعملت ولا لأ، واسمها ووقتها (قراءة فقط)",
 	"update-diag":      "تشخيص رفض تحديث ويندوز: كود ونص آخر محاولة، آخر Servicing Stack مثبت، وآخر أخطاء سجل ويندوز (قراءة فقط)",
@@ -349,7 +349,7 @@ func pendingPreview(c *command) string {
 	case "restore-point":
 		return "نقطة استعادة نظام قبل أي تغيير. البرنامج بيتأكد إنها اتعملت فعلًا وبيرجّع اسمها ووقتها. مابيغيّرش أي إعداد، وممكن تاخد دقيقة."
 	case "restore-enable":
-		return "تفعيل حماية النظام على القرص C، عشان نقدر نعمل نقطة استعادة. ده بيحجز مساحة على القرص للنسخ الظلية، ومابيمسحش أي ملف."
+		return "تفعيل حماية النظام على القرص C عشان نقدر نعمل نقطة استعادة: Enable-ComputerRestore، وبعده vssadmin resize shadowstorage /for=C: /on=C: /maxsize=" + restoreMaxSizeEnv() + "% اللي بيحدد أقصى مساحة الظل ٥٪ من حجم القرص. مابيمسحش أي ملف."
 	}
 	return c.Cmd
 }
@@ -376,8 +376,9 @@ func pendingContent(c *command) string {
 			"لو حماية النظام مقفولة أو ويندوز رفض، البرنامج بيقول السبب بالعربي ومبيعملش أي خطوة تانية. مفيش أي إعداد في ويندوز بيتغيّر."
 	case "restore-enable":
 		return "هيتقري الأول سياسة المجموعة (DisableSR و DisableConfig) — لو الحماية مقفولة بسياسة، البرنامج بيقف ويقول القيم بالحرف من غير ما يلمس حاجة. " +
-			"لو مفيش سياسة: هيتنفّذ Enable-ComputerRestore على القرص C، وبعدها البرنامج بيقرا المساحة المخصّصة من ويندوز نفسه ويتأكد إنها أكبر من صفر. " +
-			"ده إعداد واحد في ويندوز وبيحجز مساحة على القرص؛ مابيمسحش أي ملف ومابيغيّرش أي حاجة تانية."
+			"لو مفيش سياسة، بيحصل خطوتين: (١) Enable-ComputerRestore على القرص C، (٢) vssadmin resize shadowstorage /for=C: /on=C: /maxsize=" + restoreMaxSizeEnv() + "% اللي بيحدد أقصى مساحة الظل على C بخمسة في المئة من حجم القرص. " +
+			"وبعدها البرنامج بيقرا الأقصى والمخصص من ويندوز نفسه ويتأكد إن الأقصى أكبر من صفر. " +
+			"مابيمسحش أي ملف، ومابيغيّرش أي إعداد تاني غير الاتنين دول."
 	}
 	return c.Cmd
 }
@@ -1783,6 +1784,30 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		return 0
 	}
 	switch c.Cmd {
+	case "restore-point":
+		// 1.4.46: اسم النقطة ووقتها ورقم تسلسلها كانوا بيفضلوا على الشاشة بس،
+		// والقناة كانت تقول «نُفِّذ الأمر» من غير أي دليل.
+		name, _ := sum["name"].(string)
+		when, _ := sum["when"].(string)
+		if when == "" {
+			return restoreLine()
+		}
+		line := "نقطة الاستعادة اتعملت: " + name + " — " + when
+		if seq := n("seq"); seq > 0 {
+			line += " (تسلسل " + strconv.Itoa(seq) + ")"
+		}
+		return line
+	case "restore-progress":
+		if l, ok := sum["line"].(string); ok && l != "" {
+			return l
+		}
+		return restoreLine()
+	case "restore-enable":
+		if en, ok := sum["enabled"].(bool); ok && en {
+			return "حماية النظام اتفعّلت على القرص C: مخصص " + strconv.Itoa(n("allocMB")) +
+				" ميجابايت، والأقصى " + strconv.Itoa(n("maxMB")) + " ميجابايت"
+		}
+		return restoreEnableLine()
 	case "update-diag":
 		// 1.4.44: الأرقام المهمة في سطر الملخص نفسه، عشان التشخيص يوصل في القناة
 		// بدل ما يفضل على الشاشة بس.
@@ -1807,6 +1832,9 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		}
 		if p, ok := sum["packages"].(int); ok {
 			parts = append(parts, "حزم: "+strconv.Itoa(p))
+		}
+		if cb, ok := sum["cbs"].([]string); ok && len(cb) > 0 {
+			parts = append(parts, "CBS: "+firstN(cb[len(cb)-1], 140))
 		}
 		if len(parts) == 0 {
 			return "تشخيص رفض التحديث اتنفّذ — التفاصيل على شاشة البرنامج"

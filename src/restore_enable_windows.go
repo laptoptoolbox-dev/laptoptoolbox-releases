@@ -7,6 +7,7 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -21,7 +22,7 @@ func enableSystemRestore() (restoreEnableResult, error) {
 	}
 	r := runCmdTimeout("powershell.exe",
 		[]string{"-NoLogo", "-NoProfile", "-NonInteractive", "-Command", psUTF8 + enableScript},
-		nil, 4*time.Minute)
+		[]string{"LTB_RP_MAX=" + restoreMaxSizeEnv()}, 4*time.Minute)
 	if r.TimedOut {
 		return res, errors.New("تفعيل حماية النظام خد وقت أطول من المسموح فوقفت")
 	}
@@ -36,6 +37,7 @@ func enableSystemRestore() (restoreEnableResult, error) {
 		Max    int64  `json:"max"`
 		CGuid  string `json:"cguid"`
 		Seen   int    `json:"seen"`
+		VS     string `json:"vs"`
 	}
 	if err := json.Unmarshal([]byte(strings.TrimSpace(r.Out)), &m); err != nil {
 		if r.Err != "" {
@@ -56,6 +58,16 @@ func enableSystemRestore() (restoreEnableResult, error) {
 	}
 	res.AllocMB = m.Alloc / (1024 * 1024)
 	res.MaxMB = m.Max / (1024 * 1024)
-	res.Enabled = m.Found && m.Alloc > 0
+	res.VSSOut = firstN(scrubOut(m.VS), 200)
+	ok, why := restoreEnabledVerdict(m.Found, m.Alloc, m.Max)
+	res.Enabled = ok
+	if !ok {
+		msg := why + " (مخصص " + strconv.FormatInt(res.AllocMB, 10) + " ميجابايت، الأقصى " +
+			strconv.FormatInt(res.MaxMB, 10) + " ميجابايت)"
+		if res.VSSOut != "" {
+			msg += " · vssadmin: " + res.VSSOut
+		}
+		return res, errors.New(msg)
+	}
 	return res, nil
 }
