@@ -669,6 +669,7 @@ func autoShouldCatchUp(now time.Time) bool {
 var (
 	autoSchedMu   sync.Mutex
 	autoSchedStop chan struct{}
+	autoSchedDone chan struct{}
 	autoSchedGen  int64
 )
 
@@ -692,11 +693,13 @@ func startAutoReport(catchUp bool) {
 		return
 	}
 	stop := make(chan struct{})
+	done := make(chan struct{})
 	autoSchedStop = stop
+	autoSchedDone = done
 	autoSchedGen++
 	gen := autoSchedGen
 	autoSchedMu.Unlock()
-	go autoSchedLoop(gen, stop, catchUp)
+	go autoSchedLoop(gen, stop, done, catchUp)
 }
 
 // stopAutoReport: وقف الجدولة. أي حلقة شغالة بتخرج من غير ما تبعت حاجة.
@@ -708,6 +711,22 @@ func stopAutoReport() {
 		autoSchedGen++
 	}
 	autoSchedMu.Unlock()
+}
+
+// autoSchedExited: هل الحلقة خرجت فعلًا (مش بس العلم اتقفل). للاختبارات.
+func autoSchedExited(d time.Duration) bool {
+	autoSchedMu.Lock()
+	done := autoSchedDone
+	autoSchedMu.Unlock()
+	if done == nil {
+		return true
+	}
+	select {
+	case <-done:
+		return true
+	case <-time.After(d):
+		return false
+	}
 }
 
 func autoSchedAlive(gen int64, stop chan struct{}) bool {
@@ -733,7 +752,8 @@ func autoSchedSleep(d time.Duration, gen int64, stop chan struct{}) bool {
 	return autoSchedAlive(gen, stop)
 }
 
-func autoSchedLoop(gen int64, stop chan struct{}, catchUp bool) {
+func autoSchedLoop(gen int64, stop, done chan struct{}, catchUp bool) {
+	defer close(done)
 	if catchUp && autoShouldCatchUp(time.Now()) {
 		if !autoSchedSleep(2*time.Minute, gen, stop) {
 			return

@@ -71,6 +71,10 @@ func Test1440ConsentStartsScheduleImmediately(t *testing.T) {
 	if autoSchedRunning() {
 		t.Fatal("بعد الإيقاف الجدولة لسه شغالة")
 	}
+	// الإيقاف لازم يوقف الحلقة نفسها، مش العلم بس: مفيش goroutine فاضلة بتصحى بعدين.
+	if !autoSchedExited(2 * time.Second) {
+		t.Fatal("حلقة الجدولة ما وقفتش بعد الإيقاف")
+	}
 
 	// موافقة تانية: جدولة واحدة بس، مش اتنين.
 	if rr := autoPost(t, `{"Enabled":true}`); rr.Code != 200 {
@@ -79,6 +83,19 @@ func Test1440ConsentStartsScheduleImmediately(t *testing.T) {
 	startAutoReport(false) // نداء زيادة عن اللزوم: ميفتحش جدولة تانية
 	if !autoSchedRunning() {
 		t.Fatal("الجدولة ما رجعتش بعد الموافقة التانية")
+	}
+	// موافقة → إيقاف → موافقة: حلقة واحدة شغالة في الآخر.
+	if rr := autoPost(t, `{"Enabled":false}`); rr.Code != 200 {
+		t.Fatalf("الإيقاف التاني فشل: %d %s", rr.Code, rr.Body.String())
+	}
+	if !autoSchedExited(2 * time.Second) {
+		t.Fatal("الحلقة التانية ما وقفتش")
+	}
+	if rr := autoPost(t, `{"Enabled":true}`); rr.Code != 200 {
+		t.Fatalf("الموافقة التالتة فشلت: %d %s", rr.Code, rr.Body.String())
+	}
+	if !autoSchedRunning() {
+		t.Fatal("الجدولة ما رجعتش في الآخر")
 	}
 }
 
