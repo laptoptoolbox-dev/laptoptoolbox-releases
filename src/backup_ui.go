@@ -23,6 +23,13 @@ var (
 	bkRunning      bool
 )
 
+// backupRunning: فيه نسخة احتياطية شغالة دلوقتي؟ (بيستخدمه الخروج التلقائي)
+func backupRunning() bool {
+	bkMu.Lock()
+	defer bkMu.Unlock()
+	return bkRunning
+}
+
 // recordBackupRun: نقطة واحدة بتمسك نتيجة أي تشغيل. الذاكرة والقرص بيتحدّثوا
 // مع بعض، وسجل «المتحققة» بيتغيّر بس لما النسخة تتحقق فعلًا.
 func recordBackupRun(rep *BackupReport, at time.Time) error {

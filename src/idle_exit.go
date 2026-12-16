@@ -42,11 +42,24 @@ func idleSince() time.Duration {
 
 // idleBusyCore: الشغل اللي بيتقري من غير أي قفل بيتعارض مع rMu.
 // (rState بيمسك rMu وبيقرا الحالة، فممنوع ننده remoteBusy من جوّه.)
+// التغطية لازم تكون زي appBusy() وزيادة: تحديث، تنظيف/تسريع (cleanMu)،
+// فحص الجهاز (scanBusy)، نسخة احتياطية (bkRunning)، تحديث ويندوز، نقطة
+// استعادة، تفعيل حماية، إصلاح مكوّنات.
 func idleBusyCore() bool {
+	if updating.Load() || dismRunning() {
+		return true
+	}
 	if lcuRunning() || restoreRunning() || restoreEnableSnapshot().Phase == "running" {
 		return true
 	}
-	return updating.Load() || dismRunning()
+	if !cleanMu.TryLock() {
+		return true
+	}
+	cleanMu.Unlock()
+	if scanBusy() || backupRunning() {
+		return true
+	}
+	return false
 }
 
 // idleBusy: فيه شغل شغال، فالخروج ممنوع. بيتنده من حلقة الخروج بس (مفيش قفل ممسوك).
@@ -77,6 +90,19 @@ func idleExitLine(keep bool, idle time.Duration) string {
 	}
 	return "البرنامج بيقفل لوحده بعد ١٥ دقيقة من غير استخدام. البرنامج المقفول مش بيستقبل أوامر عن بُعد."
 }
+
+// idleNotifyText: نص الإشعار اللي بيظهر على الشاشة قبل الخروج.
+func idleNotifyText(left int) string {
+	if left < 0 {
+		left = 0
+	}
+	return "البرنامج هيقفل خلال " + itoa64(int64(left)) + " ثانية لأن مفيش استخدام.\n\n" +
+		"لو عايزه يفضل شغال عشان الأوامر عن بُعد توصلك، افتح اللوحة وفعّل «خليك شغال عشان الأوامر توصلك»."
+}
+
+// activityPath: أي نداء للوحة بيعتبر نشاط، ما عدا النبضة الدورية — اللوحة
+// بتضرب /api/ping كل ٤ ثواني، فلو حسبناها نشاط العدّاد مايوصلش للخروج أبدًا.
+func activityPath(path string) bool { return path != "/api/ping" }
 
 // idleExitState: الحالة للوحة.
 func idleExitState() map[string]any {
@@ -110,7 +136,10 @@ func idleExitLoop() {
 			return
 		}
 		if idle >= idleNoticeAt && idleNotified.CompareAndSwap(false, true) {
-			logEv("idle-notice", map[string]any{"idleSecs": int(idle.Seconds()), "leftSecs": idleLeft(idle)})
+			left := idleLeft(idle)
+			logEv("idle-notice", map[string]any{"idleSecs": int(idle.Seconds()), "leftSecs": left})
+			// 1.4.49: إشعار حقيقي على الشاشة، مش سطر في السجل بس.
+			notifyIdleExit(left)
 		}
 	}
 }

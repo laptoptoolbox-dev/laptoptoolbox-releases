@@ -30,7 +30,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.48"
+const version = "1.4.49"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1270,7 +1270,11 @@ func guardInner(h http.HandlerFunc) http.HandlerFunc {
 		// اسم المضيف لازم يكون محليًا، والـOrigin (لو موجود) لازم يكون نفس المضيف.
 		// ده بيمنع صفحة من برّه إنها تكلّم اللوحة باسم المستخدم (DNS rebinding / CSRF).
 		// 1.4.48: أي نداء ناجح للوحة = نشاط، فالخروج التلقائي مايشتغلش والمستخدم شغال.
-		touchActivity()
+		// 1.4.49: ما عدا النبضة الدورية /api/ping — هي بتيجي كل ٤ ثواني حتى
+		// واللوحة مفتوحة من غير استخدام، وكانت بتصفّر العدّاد للأبد.
+		if activityPath(r.URL.Path) {
+			touchActivity()
+		}
 		if !panelHostAllowed(r.Host) {
 			denyPanel(w, r)
 			return
