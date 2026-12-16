@@ -130,6 +130,20 @@ func autoReadyToSend() ([]byte, bool, string) {
 	return secret, true, ""
 }
 
+// readAutoSettingsOrStart: قراءة الإعدادات مع افتراضي أول تشغيل. الملف اللي
+// لسه ما اتكتبش (طلب POST قبل أي GET) مش خطأ: بنرجّع الافتراضي — التقرير مقفول.
+// الملف التالف يفضل خطأ زي ما هو.
+func readAutoSettingsOrStart() (autoSettings, error) {
+	st, err := readAutoSettings()
+	if err != nil {
+		if os.IsNotExist(err) {
+			return autoSettings{Enabled: false}, nil
+		}
+		return autoSettings{}, err
+	}
+	return st, nil
+}
+
 func readAutoSettings() (autoSettings, error) {
 	var st autoSettings
 	b, err := os.ReadFile(autoSettingsPath())
@@ -249,6 +263,24 @@ func smb1Text(raw string) string {
 	return "مغلق"
 }
 
+// autoWhyFixed: سبب الفشل اللي بيتبعت في التقرير كلمة عربية من قايمة مقفولة،
+// مش نص ويندوز الخام. نص PowerShell ممكن يشيل اسم أداة أو مسار، وشاشة الموافقة
+// بتوعد إن مفيش أسماء برامج بتتبعت — فالذيل هنا ثابت ومحدود.
+func autoWhyFixed(why string) string {
+	switch {
+	case strings.Contains(why, "استغرق أكثر من"):
+		return "انتهت المهلة"
+	case strings.Contains(why, "ويندوز فقط"):
+		return "يشتغل على ويندوز فقط"
+	case strings.Contains(why, "مش متاح"):
+		return "غير متاح على النسخة دي"
+	case strings.Contains(why, "لم تُرجع أي بيانات"), strings.Contains(why, "رد فاضي"):
+		return "مفيش بيانات راجعة"
+	default:
+		return "الأمر رجع خطأ"
+	}
+}
+
 // buildAutoReport: نص التقرير. دالة نقية عشان تتختبر من غير أي اتصال.
 func buildAutoReport(f autoFacts) string {
 	L := []string{
@@ -274,7 +306,7 @@ func buildAutoReport(f autoFacts) string {
 			L = append(L, "- "+scrubOut(p.Name)+": تمام")
 			continue
 		}
-		L = append(L, "- "+scrubOut(p.Name)+": فشل — "+firstN(scrubOut(p.Why), 140))
+		L = append(L, "- "+scrubOut(p.Name)+": فشل — "+autoWhyFixed(p.Why))
 	}
 	L = append(L, "", "مفيش مسارات ولا أسماء ملفات ولا أسماء برامج ولا بيانات شخصية في التقرير.")
 	return strings.Join(L, "\n")
@@ -350,7 +382,9 @@ func registerAutoReport(mux *http.ServeMux) {
 				jerr(w, http.StatusBadRequest, "طلب غير صالح")
 				return
 			}
-			st, err := readAutoSettings()
+			// 1.4.40: POST قبل أي GET (ملف الإعدادات لسه ما اتكتبش) بيقرا
+			// الافتراضي — التقرير مقفول — بدل ما يرمي خطأ.
+			st, err := readAutoSettingsOrStart()
 			if err != nil {
 				jerr(w, http.StatusInternalServerError, "مش قادر أقرا إعدادات التقرير")
 				return
@@ -365,6 +399,14 @@ func registerAutoReport(mux *http.ServeMux) {
 			if err := saveAutoSettings(st); err != nil {
 				jerr(w, http.StatusInternalServerError, "مش قادر أحفظ إعدادات التقرير")
 				return
+			}
+			// 1.4.40: الموافقة بتبدأ الجدولة في نفس اللحظة، والإيقاف بيوقفها.
+			if in.Enabled != nil {
+				if st.Enabled {
+					startAutoReport(false)
+				} else {
+					stopAutoReport()
+				}
 			}
 			js(w, map[string]any{"ok": true, "enabled": st.Enabled})
 			return
@@ -421,7 +463,7 @@ func registerAutoReport(mux *http.ServeMux) {
 			jerr(w, http.StatusBadRequest, "طلب غير صالح")
 			return
 		}
-		st, err := readAutoSettings()
+		st, err := readAutoSettingsOrStart()
 		if err != nil {
 			jerr(w, http.StatusInternalServerError, "مش قادر أقرا إعدادات التقرير")
 			return
@@ -622,30 +664,118 @@ func autoShouldCatchUp(now time.Time) bool {
 	return now.Sub(t) >= autoCatchUp
 }
 
-// startAutoReport: تقرير واحد في اليوم الساعة ٩. مش عند كل فتح:
-// لو الجهاز كان مقفول وقت الموعد (آخر إرسال أقدم من ٢٠ ساعة) بيتبعت بعد
-// دقيقتين من الفتح، وإلا بيستنى الموعد الجاي. بيقف لوحده لو المستخدم قفله.
-func startAutoReport() {
-	go func() {
-		if _, ok, _ := autoReadyToSend(); !ok {
+// 1.4.40: الجدولة بقت حاجة بتتشغّل وتتوقف. الموافقة بتشغّلها في نفس اللحظة
+// من غير إعادة تشغيل، والإيقاف بيوقفها فورًا. مفيش goroutine بتتولّد مرتين.
+var (
+	autoSchedMu   sync.Mutex
+	autoSchedStop chan struct{}
+	autoSchedDone chan struct{}
+	autoSchedGen  int64
+)
+
+// autoSchedRunning: هل فيه جدولة شغالة دلوقتي.
+func autoSchedRunning() bool {
+	autoSchedMu.Lock()
+	defer autoSchedMu.Unlock()
+	return autoSchedStop != nil
+}
+
+// startAutoReport: تقرير واحد في اليوم الساعة ٩. آمن يتنادى أكتر من مرة:
+// لو الجدولة شغالة مبيعملش حاجة. catchUp=false معناه مفيش إرسال تعويضي —
+// بعد الموافقة مباشرة بنستنى الموعد الجاي، والإرسال الفوري ليه زراره.
+func startAutoReport(catchUp bool) {
+	if _, ok, _ := autoReadyToSend(); !ok {
+		return
+	}
+	autoSchedMu.Lock()
+	if autoSchedStop != nil {
+		autoSchedMu.Unlock()
+		return
+	}
+	stop := make(chan struct{})
+	done := make(chan struct{})
+	autoSchedStop = stop
+	autoSchedDone = done
+	autoSchedGen++
+	gen := autoSchedGen
+	autoSchedMu.Unlock()
+	go autoSchedLoop(gen, stop, done, catchUp)
+}
+
+// stopAutoReport: وقف الجدولة. أي حلقة شغالة بتخرج من غير ما تبعت حاجة.
+func stopAutoReport() {
+	autoSchedMu.Lock()
+	if autoSchedStop != nil {
+		close(autoSchedStop)
+		autoSchedStop = nil
+		autoSchedGen++
+	}
+	autoSchedMu.Unlock()
+}
+
+// autoSchedExited: هل الحلقة خرجت فعلًا (مش بس العلم اتقفل). للاختبارات.
+func autoSchedExited(d time.Duration) bool {
+	autoSchedMu.Lock()
+	done := autoSchedDone
+	autoSchedMu.Unlock()
+	if done == nil {
+		return true
+	}
+	select {
+	case <-done:
+		return true
+	case <-time.After(d):
+		return false
+	}
+}
+
+func autoSchedAlive(gen int64, stop chan struct{}) bool {
+	select {
+	case <-stop:
+		return false
+	default:
+	}
+	autoSchedMu.Lock()
+	defer autoSchedMu.Unlock()
+	return autoSchedGen == gen && autoSchedStop == stop
+}
+
+// autoSchedSleep: نوم قابل للإلغاء. false = الجدولة اتوقفت، الحلقة تقفل.
+func autoSchedSleep(d time.Duration, gen int64, stop chan struct{}) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-stop:
+		return false
+	case <-t.C:
+	}
+	return autoSchedAlive(gen, stop)
+}
+
+func autoSchedLoop(gen int64, stop, done chan struct{}, catchUp bool) {
+	defer close(done)
+	if catchUp && autoShouldCatchUp(time.Now()) {
+		if !autoSchedSleep(2*time.Minute, gen, stop) {
 			return
 		}
-		if autoShouldCatchUp(time.Now()) {
-			time.Sleep(2 * time.Minute)
-			if _, ok, _ := autoReadyToSend(); ok {
-				_, _ = sendAutoReportOnce(time.Now())
-			}
-		}
-		for {
-			d := time.Until(nextAutoRun(time.Now()))
-			if d < time.Minute {
-				d = time.Minute
-			}
-			time.Sleep(d)
-			if _, ok, _ := autoReadyToSend(); !ok {
-				continue
-			}
+		if _, ok, _ := autoReadyToSend(); ok {
 			_, _ = sendAutoReportOnce(time.Now())
 		}
-	}()
+	}
+	for {
+		d := time.Until(nextAutoRun(time.Now()))
+		if d < time.Minute {
+			d = time.Minute
+		}
+		if !autoSchedSleep(d, gen, stop) {
+			return
+		}
+		if !autoSchedAlive(gen, stop) {
+			return
+		}
+		if _, ok, _ := autoReadyToSend(); !ok {
+			continue
+		}
+		_, _ = sendAutoReportOnce(time.Now())
+	}
 }
