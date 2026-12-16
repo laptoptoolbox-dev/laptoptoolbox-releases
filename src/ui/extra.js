@@ -478,6 +478,40 @@ function twice(el, question) {
   return false;
 }
 
+  // ---------- 1.4.41: نقطة استعادة وتشخيص رفض التحديث ----------
+  const brp = q('#brp'), bwud = q('#bwud'), rpbox = q('#rpbox'), wudtext = q('#wudtext');
+  async function rpLoad() {
+    try {
+      const r = await api('/api/restore');
+      if (rpbox) rpbox.textContent = r.line || '';
+      return r;
+    } catch (e) { if (rpbox) rpbox.textContent = errText(e); return null; }
+  }
+  if (brp) brp.addEventListener('click', async () => {
+    if (!twice(brp, 'هنعمل نقطة استعادة نظام قبل أي تغيير. العملية مابتغيّرش أي إعداد، بس ممكن تاخد دقيقة.')) return;
+    try {
+      const r = await api('/api/restore', {});
+      if (rpbox) rpbox.textContent = r.started ? 'نقطة الاستعادة بتتعمل…' : (r.why || '');
+      // بنسأل لحد ما تخلص — مفيش وعود، الحالة من البرنامج نفسه.
+      for (let i = 0; i < 90; i++) {
+        await new Promise((ok) => setTimeout(ok, 2000));
+        const st = await rpLoad();
+        if (!st || !st.running) break;
+      }
+      const fin = await rpLoad();
+      if (fin && fin.phase === 'done') banner('نقطة الاستعادة اتعملت: ' + fin.name);
+      else if (fin && fin.phase === 'failed') banner('نقطة الاستعادة فشلت: ' + (fin.why || ''));
+    } catch (e) { banner(errText(e)); }
+  });
+  if (bwud) bwud.addEventListener('click', async () => {
+    if (wudtext) { wudtext.hidden = false; wudtext.textContent = 'بيقرا…'; }
+    try {
+      const r = await api('/api/wudiag');
+      if (wudtext) wudtext.textContent = r.text || r.why || '';
+    } catch (e) { if (wudtext) wudtext.textContent = errText(e); }
+  });
+  if (rpbox) rpLoad();
+
   const barrepair = q('#barrepair');
   if (barrepair) barrepair.addEventListener('click', async () => {
     if (!twice(barrepair, 'إعادة الاقتران بتولّد كود جديد وموضوع جديد، والكود القديم بيبقى لاغي.')) return;

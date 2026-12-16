@@ -98,6 +98,9 @@ func TestQAEveryNonReadOnlyCommandNeedsClick(t *testing.T) {
 		// 1.4.32: فتح اللوحة — بيفتح نافذة متصفح بس، مابيغيّرش أي حاجة على
 		// الجهاز. ده الطريق اللي بيرجّع اللوحة لو اتقفلت والبرنامج لسه شغال.
 		"panel": true,
+		// 1.4.41: حالة نقطة الاستعادة وتشخيص رفض التحديث — قراءة بس.
+		// اللي بيعمل النقطة هو restore-point، وهو في mutating وبيقف على ضغطة.
+		"restore-progress": true, "update-diag": true,
 	}
 	for cmd := range allowedCmds {
 		if readOnly[cmd] {

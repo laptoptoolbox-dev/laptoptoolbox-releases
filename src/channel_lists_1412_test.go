@@ -28,6 +28,8 @@ var pinnedReadOnly = []string{
 	"lcu-progress",
 	// 1.4.32: فتح اللوحة على الشاشة — مابيغيّرش حاجة على الجهاز.
 	"panel",
+	// 1.4.41: حالة نقطة الاستعادة وتشخيص رفض التحديث — قراءة بس.
+	"restore-progress", "update-diag",
 }
 
 // القايمة المثبّتة بالاسم — بتغيّر حاجة، ولازم تقف على موافقة على الشاشة.
@@ -37,6 +39,8 @@ var pinnedApproval = []string{
 	"backup-start",
 	// 1.4.28: تثبيت تحديث ويندوز بيغيّر النظام — موافقة على الشاشة إلزامية.
 	"lcu-start",
+	// 1.4.41: نقطة الاستعادة بتغيّر حالة النظام — موافقة على الشاشة إلزامية.
+	"restore-point",
 }
 
 func TestChannelCommandListsArePinned(t *testing.T) {
