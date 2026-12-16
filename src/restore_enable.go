@@ -27,6 +27,14 @@ if($sr -eq '1' -or $cfg -eq '1'){
 try { Enable-ComputerRestore -Drive 'C:\' -ErrorAction Stop } catch {
   [pscustomobject]@{ok=$false; policy=$false; sr=$sr; cfg=$cfg; why=[string]$_.Exception.Message}|ConvertTo-Json -Compress; exit 0
 }
+$pct=$env:LTB_RP_MAX
+if($pct -eq $null -or $pct -eq ''){ $pct='5' }
+$vs=''
+try {
+  $ErrorActionPreference='Continue'
+  $vs=[string]((& vssadmin.exe resize shadowstorage /for=C: /on=C: /maxsize=$pct% 2>&1) -join ' ')
+  $ErrorActionPreference='Stop'
+} catch { $vs=[string]$_.Exception.Message }
 $alloc=[int64]0; $max=[int64]0; $found=$false; $cguid=''; $seen=0
 try {
   $cv=Get-CimInstance -ClassName Win32_Volume -Filter "DriveLetter='C:'" -ErrorAction Stop | Select-Object -First 1
@@ -41,11 +49,30 @@ if($cguid -ne ''){
       $seen=$seen+1
       $vp=[string]$s.Volume
       if($vp -notlike ('*'+$cguid+'*')){ continue }
-      if([int64]$s.AllocatedSpace -gt $alloc){ $alloc=[int64]$s.AllocatedSpace; $max=[int64]$s.MaxSpace; $found=$true }
+      if([int64]$s.MaxSpace -gt $max){ $alloc=[int64]$s.AllocatedSpace; $max=[int64]$s.MaxSpace; $found=$true }
     }
   } catch { }
 }
-[pscustomobject]@{ok=$true; policy=$false; sr=$sr; cfg=$cfg; found=$found; alloc=$alloc; max=$max; cguid=$cguid; seen=$seen}|ConvertTo-Json -Compress`
+[pscustomobject]@{ok=$true; policy=$false; sr=$sr; cfg=$cfg; found=$found; alloc=$alloc; max=$max; cguid=$cguid; seen=$seen; vs=$vs}|ConvertTo-Json -Compress`
+
+// 1.4.46: ويندوز مابيعملش مساحة الظل (shadow storage) غير لما أول نقطة استعادة
+// تتعمل، فالمساحة «المستخدمة» بتفضل صفر بعد التفعيل. الدليل الصحيح على إن
+// الحماية اتفعّلت هو أقصى مساحة مخصّصة (MaxSpace) على قرص النظام، مش المستخدمة.
+const restoreMaxSizePct = 5
+
+// restoreMaxSizeEnv: النسبة اللي بتتبعت للسكربت — مصدر واحد للرقم.
+func restoreMaxSizeEnv() string { return strconv.Itoa(restoreMaxSizePct) }
+
+// restoreEnabledVerdict: قرار التفعيل من أرقام ويندوز نفسها، مش من كلمة «نجح».
+func restoreEnabledVerdict(found bool, alloc, max int64) (bool, string) {
+	if !found {
+		return false, "مفيش مساحة ظل مخصّصة للقرص C في ويندوز بعد التفعيل"
+	}
+	if max <= 0 {
+		return false, "أقصى مساحة ظل على القرص C لسه صفر بعد التفعيل"
+	}
+	return true, ""
+}
 
 type restoreEnableResult struct {
 	Enabled  bool
@@ -54,6 +81,7 @@ type restoreEnableResult struct {
 	PolicySR string
 	PolicyCf string
 	Evidence string
+	VSSOut   string
 }
 
 type restoreEnableState struct {
@@ -114,12 +142,18 @@ func restoreEnableWorker(c *command) {
 	restoreEnableSet(func(s *restoreEnableState) {
 		s.PolicySR, s.PolicyCf = res.PolicySR, res.PolicyCf
 	})
+	// 1.4.46: الأرقام بتتحط في الملخص حتى لو فشل، عشان السبب يوصل بالأرقام.
+	sum["allocMB"] = res.AllocMB
+	sum["maxMB"] = res.MaxMB
+	if res.VSSOut != "" {
+		sum["vss"] = res.VSSOut
+	}
 	if err != nil {
 		fail(err.Error())
 		return
 	}
 	if !res.Enabled {
-		fail("ويندوز مافتحش حماية النظام على القرص: المساحة المخصّصة لسه صفر")
+		fail("ويندوز مافتحش حماية النظام على القرص C")
 		return
 	}
 	restoreEnableSet(func(s *restoreEnableState) {

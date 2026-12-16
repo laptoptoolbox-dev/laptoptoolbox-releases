@@ -1783,6 +1783,30 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		return 0
 	}
 	switch c.Cmd {
+	case "restore-point":
+		// 1.4.46: اسم النقطة ووقتها ورقم تسلسلها كانوا بيفضلوا على الشاشة بس،
+		// والقناة كانت تقول «نُفِّذ الأمر» من غير أي دليل.
+		name, _ := sum["name"].(string)
+		when, _ := sum["when"].(string)
+		if when == "" {
+			return restoreLine()
+		}
+		line := "نقطة الاستعادة اتعملت: " + name + " — " + when
+		if seq := n("seq"); seq > 0 {
+			line += " (تسلسل " + strconv.Itoa(seq) + ")"
+		}
+		return line
+	case "restore-progress":
+		if l, ok := sum["line"].(string); ok && l != "" {
+			return l
+		}
+		return restoreLine()
+	case "restore-enable":
+		if en, ok := sum["enabled"].(bool); ok && en {
+			return "حماية النظام اتفعّلت على القرص C: مخصص " + strconv.Itoa(n("allocMB")) +
+				" ميجابايت، والأقصى " + strconv.Itoa(n("maxMB")) + " ميجابايت"
+		}
+		return restoreEnableLine()
 	case "update-diag":
 		// 1.4.44: الأرقام المهمة في سطر الملخص نفسه، عشان التشخيص يوصل في القناة
 		// بدل ما يفضل على الشاشة بس.
@@ -1807,6 +1831,9 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		}
 		if p, ok := sum["packages"].(int); ok {
 			parts = append(parts, "حزم: "+strconv.Itoa(p))
+		}
+		if cb, ok := sum["cbs"].([]string); ok && len(cb) > 0 {
+			parts = append(parts, "CBS: "+firstN(cb[len(cb)-1], 140))
 		}
 		if len(parts) == 0 {
 			return "تشخيص رفض التحديث اتنفّذ — التفاصيل على شاشة البرنامج"
