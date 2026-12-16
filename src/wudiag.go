@@ -120,6 +120,21 @@ func cbsInteresting(text string, max int) []string {
 	return out
 }
 
+// logInt: رقم من قيمة في سطر السجل (رقم JSON أو نص أرقام). مش رقم = false.
+func logInt(v any) (int, bool) {
+	switch n := v.(type) {
+	case float64:
+		return int(n), true
+	case string:
+		x, err := strconv.Atoi(strings.TrimSpace(n))
+		if err != nil {
+			return 0, false
+		}
+		return x, true
+	}
+	return 0, false
+}
+
 // lastLCUFailure: كود ونص آخر محاولة تثبيت من سجل البرنامج (app.log).
 // بيرجع كود dism، وآخر نص منه، ووقت الحدث.
 func lastLCUFailure(logText string) (code int, text, at string, ok bool) {
@@ -132,14 +147,13 @@ func lastLCUFailure(logText string) (code int, text, at string, ok bool) {
 		if json.Unmarshal([]byte(s), &m) != nil {
 			continue
 		}
-		if v, has := m["install"]; has {
-			switch n := v.(type) {
-			case float64:
-				code = int(n)
-			case string:
-				code, _ = strconv.Atoi(n)
-			}
+		// 1.4.42: سطر من غير كود رقمي مش دليل على فشل — بنكمّل لسطر أقدم،
+		// ولو مفيش ولا سطر فيه كود، النتيجة «مش مقروء». مفيش صفر مخترع.
+		n, hasCode := logInt(m["install"])
+		if !hasCode {
+			continue
 		}
+		code = n
 		if v, has := m["out"].(string); has {
 			text = firstN(scrubOut(v), 400)
 		}
