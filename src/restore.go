@@ -82,7 +82,7 @@ func restoreWorker(c *command, desc string, started time.Time) {
 			publishResult(c, sum, false, why)
 		}
 	}
-	res, err := createRestorePoint(desc, started)
+	res, err := createRestorePointFn(desc, started)
 	if err != nil {
 		fail(err.Error())
 		return
@@ -100,7 +100,15 @@ func restoreWorker(c *command, desc string, started time.Time) {
 	sum["ok"] = true
 	sum["seq"] = res.Seq
 	sum["when"] = when
-	logEv("restore-done", map[string]any{"seq": res.Seq})
+	// 1.4.51: الدليل على القرص مع وقت تشغيل الويندوز، عشان قفل البرنامج
+	// وفتحه ميبطّلش الشرط، وإعادة تشغيل الويندوز تبطّله.
+	if err := saveRestoreRecord(res.Seq, when, desc); err != nil {
+		logEv("restore-record-fail", map[string]any{"err": err.Error()})
+		sum["record"] = false
+	} else {
+		sum["record"] = true
+	}
+	logEv("restore-done", map[string]any{"seq": res.Seq, "when": when})
 	if c != nil {
 		publishResult(c, sum, true, "")
 	}

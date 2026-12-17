@@ -7,7 +7,6 @@ package main
 import (
 	"net"
 	"strconv"
-	"strings"
 	"time"
 )
 
@@ -49,22 +48,4 @@ func runDismStep(step string) (int, string, string) {
 		why += ": " + firstN(scrubOut(r.Err), 160)
 	}
 	return r.Code, r.Out, why
-}
-
-// sfcVerdict: قراءة نتيجة sfc من نصه. النص ممكن يكون عربي أو إنجليزي،
-// ولو مش مفهوم بنقول «مش مقروء» مش «تم».
-func sfcVerdict(out string) string {
-	l := strings.ToLower(out)
-	switch {
-	case strings.Contains(l, "did not find any integrity violations"),
-		strings.Contains(out, "لم يعثر على أي انتهاكات"):
-		return "مفيش ملفات نظام تالفة"
-	case strings.Contains(l, "successfully repaired"),
-		strings.Contains(out, "تم إصلاحها بنجاح"):
-		return "لقى ملفات تالفة وصلّحها"
-	case strings.Contains(l, "unable to fix"),
-		strings.Contains(out, "غير قادر على إصلاح"):
-		return "لقى ملفات تالفة ومعرفش يصلّحها — الخطوة الجاية dism"
-	}
-	return "نتيجة sfc مش مقروءة من نصه"
 }

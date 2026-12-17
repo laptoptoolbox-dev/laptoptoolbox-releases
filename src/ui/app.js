@@ -1440,6 +1440,45 @@ async function beat() {
   }
 }
 setInterval(beat, 4000);
+// 1.4.51: إصلاح ويندوز بضغطة واحدة — التطبيق هو اللي بينفّذ التسلسل.
+const brepair = document.getElementById('brepair');
+const repairstate = document.getElementById('repairstate');
+async function loadRepair() {
+  if (!repairstate) return;
+  try {
+    const r = await (await fetch('/api/repair/state')).json();
+    repairstate.textContent = r.line || '';
+  } catch (e) { /* البرنامج قافل */ }
+}
+if (brepair) {
+  brepair.addEventListener('click', async () => {
+    brepair.disabled = true;
+    try {
+      const r = await (await fetch('/api/repair/flow', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).json();
+      if (r && r.ok === false) chatBubble('مش هبدأ: ' + (r.why || 'سبب غير معروف'), 'bot');
+      else chatBubble('بدأ الإصلاح. هياخد من نص ساعة لساعة ونص، ومش هيقفل البرنامج وهو شغال.', 'bot');
+      loadRepair();
+    } catch (e) { chatBubble('مش قادر أبدأ الإصلاح: ' + errText(e), 'bot'); }
+    brepair.disabled = false;
+  });
+  setInterval(loadRepair, 15000);
+  loadRepair();
+}
+
+// 1.4.51: «قاعد يقرا» = نشاط، «تاب مفتوح في الخلفية» = مش نشاط.
+// بنبعت POST /api/activity عند تفاعل حقيقي بس، وبحد أقصى مرة كل ٣٠ ثانية.
+let lastActSent = 0;
+function sendActivity() {
+  const now = Date.now();
+  if (now - lastActSent < 30000) return;
+  lastActSent = now;
+  fetch('/api/activity', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+}
+['click', 'keydown', 'scroll', 'touchstart'].forEach((ev) => {
+  window.addEventListener(ev, sendActivity, { passive: true });
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sendActivity(); });
+
 beat();
 {
   const br = $('#bdeadretry');

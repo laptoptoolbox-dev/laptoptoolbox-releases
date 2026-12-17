@@ -30,7 +30,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.50"
+const version = "1.4.51"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1784,6 +1784,10 @@ func startupPanicMessage(r any) string {
 }
 
 func main() {
+	// 1.4.51: بناء الاختبار بس — بيشتغل من غير لوحة ومن غير قناة.
+	if simHook != nil && simHook() {
+		return
+	}
 	// شبكة أمان: أي panic وقت الإقلاع بيتكتب في السجل وبيظهر للمستخدم بنص
 	// عربي، بدل ما البرنامج يقفل من غير أي أثر على الشاشة.
 	defer func() {
@@ -1948,6 +1952,8 @@ func main() {
 	// 1.4.48: عدّاد عدم الاستخدام + الخروج الكامل التلقائي.
 	touchActivity()
 	go idleExitLoop()
+	// 1.4.51: مفيش نوم ولا شاشة بتقفل وفيه مهمة شغالة.
+	sleepGuardOn()
 	// 1.4.22: الفحص بعد تجهيز القناة، عشان مايفشلش على رمز لسه ما اتعملش.
 	go selftestOnBoot()
 	startChannelWatchdog()
@@ -2247,6 +2253,32 @@ func newMux(port int) *http.ServeMux {
 		})
 	}))
 	mux.HandleFunc("/api/shell", guard(shellHandler))
+	// 1.4.51: إصلاح ويندوز بضغطة واحدة من جوه التطبيق (تسلسل نقطة → sfc → restorehealth).
+	mux.HandleFunc("/api/repair/state", guard(func(w http.ResponseWriter, r *http.Request) {
+		js(w, flowProgressPayload())
+	}))
+	mux.HandleFunc("/api/repair/flow", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
+			return
+		}
+		sum, err := repairFlowCmd(&command{Cmd: "repair-flow"}, time.Now())
+		if err != nil {
+			js(w, map[string]any{"ok": false, "why": err.Error()})
+			return
+		}
+		js(w, sum)
+	}))
+	// 1.4.51: تفاعل حقيقي من المستخدم في اللوحة (كليك/كتابة/سكرول/تبديل تاب).
+	// اللوحة بتبعته بحد أقصى مرة كل ٣٠ ثانية، والقراءات الدورية مابتبعتهوش.
+	mux.HandleFunc("/api/activity", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
+			return
+		}
+		touchActivity()
+		js(w, map[string]any{"ok": true, "idle": idleExitState()})
+	}))
 	mux.HandleFunc("/api/ping", guard(func(w http.ResponseWriter, r *http.Request) {
 		lastPing.Store(time.Now().UnixNano())
 		w.WriteHeader(204)

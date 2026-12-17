@@ -32,6 +32,8 @@ var pinnedReadOnly = []string{
 	"restore-progress", "update-diag",
 	// 1.4.48: حالة إصلاح مكوّنات ويندوز — قراءة حالة بس.
 	"dism-repair-progress",
+	// 1.4.51: حالة مسار الإصلاح — قراءة حالة بس.
+	"repair-flow-progress",
 }
 
 // القايمة المثبّتة بالاسم — بتغيّر حاجة، ولازم تقف على موافقة على الشاشة.
@@ -47,6 +49,8 @@ var pinnedApproval = []string{
 	"restore-enable",
 	// 1.4.48: إصلاح مكوّنات ويندوز بيغيّر ملفات النظام — موافقة على الشاشة إلزامية.
 	"dism-repair",
+	// 1.4.51: مسار الإصلاح بيغيّر ملفات النظام — موافقة على الشاشة إلزامية.
+	"repair-flow",
 }
 
 func TestChannelCommandListsArePinned(t *testing.T) {

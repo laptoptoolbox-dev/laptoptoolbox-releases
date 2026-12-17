@@ -83,6 +83,9 @@ var allowedCmds = map[string]string{
 	// 1.4.48: إصلاح مكوّنات ويندوز — خطوتين منفصلتين، كل واحدة بكارت موافقة.
 	"dism-repair":          "إصلاح مكوّنات ويندوز: sfc /scannow (محلي) أو dism /online /cleanup-image /restorehealth (بيسحب من Windows Update ومحتاج نت). بيقف على موافقة المستخدم على الشاشة، ومابيعملش ريستارت",
 	"dism-repair-progress": "حالة آخر خطوة إصلاح مكوّنات: المرحلة والكود والوقت (قراءة فقط)",
+	// 1.4.51: مسار الإصلاح الذاتي كامل بضغطة واحدة — والتطبيق هو اللي بينفّذ.
+	"repair-flow":          "إصلاح ذاتي بضغطة واحدة: نقطة استعادة (لو مفيش صالحة) ثم sfc /scannow ثم dism /online /cleanup-image /restorehealth، ويقف عند أول خطوة تفشل بسببها. مابيعملش ريستارت ومابيثبّتش تحديث",
+	"repair-flow-progress": "حالة مسار الإصلاح الذاتي: الخطوة الحالية والنتايج وحالة شرط نقطة الاستعادة (قراءة فقط)",
 	"update-diag":      "تشخيص رفض تحديث ويندوز: كود ونص آخر محاولة، آخر Servicing Stack مثبت، وآخر أخطاء سجل ويندوز (قراءة فقط)",
 	"speed-apply":   "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
 	"clean-apply":   "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
@@ -124,6 +127,8 @@ var cmdTitles = map[string]string{
 	"restore-progress": "حالة نقطة الاستعادة",
 	"dism-repair":          "إصلاح مكوّنات ويندوز",
 	"dism-repair-progress": "حالة إصلاح المكوّنات",
+	"repair-flow":          "إصلاح ذاتي بضغطة واحدة",
+	"repair-flow-progress": "حالة الإصلاح الذاتي",
 	"update-diag":      "تشخيص رفض التحديث",
 	"speed-apply":   "تنفيذ بنود التسريع",
 	"clean-apply":   "تنفيذ بنود التنظيف",
@@ -175,6 +180,8 @@ var readOnly = map[string]bool{
 	"restore-progress": true,
 	// 1.4.48: حالة إصلاح المكوّنات — قراءة حالة بس.
 	"dism-repair-progress": true,
+	// 1.4.51: حالة مسار الإصلاح — قراءة حالة بس.
+	"repair-flow-progress": true,
 	"update-diag":      true,
 	// 1.4.32: فتح اللوحة — مابيغيّرش حاجة على الجهاز، ومحتاجه بالظبط لما
 	// اللوحة تقفل والبرنامج يفضل شغال.
@@ -195,6 +202,8 @@ var approvalCmds = map[string]bool{
 	"restore-enable": true,
 	// 1.4.48: إصلاح مكوّنات ويندوز بيغيّر ملفات النظام — موافقة على الشاشة إلزامية.
 	"dism-repair": true,
+	// 1.4.51: مسار الإصلاح بيغيّر ملفات النظام — موافقة على الشاشة إلزامية.
+	"repair-flow": true,
 }
 
 // cmdNeedsApproval: كل أمر مش في readOnly محتاج موافقة، حتى لو محدش صنّفه.
@@ -357,6 +366,8 @@ func pendingPreview(c *command) string {
 		return "تنزيل آخر تحديث تجميعي لويندوز 10 (KB" + lcuKBArg(c.Arg) + ") من كتالوج مايكروسوفت، والتحقق من توقيعه، وتثبيته. التنزيل حوالي ١ جيجا، والتثبيت ممكن ياخد نص ساعة."
 	case "restore-point":
 		return "نقطة استعادة نظام قبل أي تغيير. البرنامج بيتأكد إنها اتعملت فعلًا وبيرجّع اسمها ووقتها. مابيغيّرش أي إعداد، وممكن تاخد دقيقة."
+	case "repair-flow":
+		return "إصلاح ذاتي بضغطة واحدة: نقطة استعادة نظام (لو مفيش نقطة صالحة في تشغيل الويندوز الحالي)، وبعدها فحص وإصلاح ملفات النظام sfc /scannow، وبعدها إصلاح مخزن المكوّنات dism /online /cleanup-image /restorehealth اللي بيسحب من Windows Update فمحتاج نت. المدة المتوقعة من نص ساعة لساعة ونص، ومفيش ريستارت تلقائي، ومفيش تحديث ويندوز بيتثبّت في المسار ده. ولو أي خطوة فشلت بيقف ويقول اسمها وسببها."
 	case "dism-repair":
 		if step, err := dismRepairArg(c.Arg); err == nil && step == dismStepSFC {
 			return "فحص وإصلاح ملفات نظام ويندوز (sfc /scannow). بياخد ١٠–٢٠ دقيقة، مابيحتاجش نت، ومابيعملش ريستارت. مابيمسحش أي ملف من ملفاتك."
@@ -388,6 +399,8 @@ func pendingContent(c *command) string {
 	case "restore-point":
 		return "هتتعمل نقطة استعادة نظام باسم فيه نسخة البرنامج والوقت (الأمر: restore-point)، وبعدها البرنامج بيقرا النقاط من ويندوز ويتأكد إن النقطة دي موجودة فعلًا. " +
 			"لو حماية النظام مقفولة أو ويندوز رفض، البرنامج بيقول السبب بالعربي ومبيعملش أي خطوة تانية. مفيش أي إعداد في ويندوز بيتغيّر."
+	case "repair-flow":
+		return "هيتنفّذ الإصلاح كامل جوه البرنامج بالترتيب: (١) نقطة استعادة لو مفيش نقطة صالحة في تشغيل الويندوز الحالي، (٢) sfc /scannow على ملفات النظام، (٣) dism /online /cleanup-image /restorehealth لمخزن المكوّنات — والخطوة (٣) بتسحب ملفات الإصلاح من Windows Update فمحتاج اتصال بالإنترنت، والبرنامج بيتأكد من النت قبل ما يبدأها. المدة المتوقعة من نص ساعة لساعة ونص على القرص ده. مفيش ريستارت تلقائي، ومفيش أي ملف من ملفاتك بيتمسح، ومفيش تحديث ويندوز بيتثبّت هنا. لو خطوة فشلت، المسار بيقف ويقول اسمها وسببها بالعربي، ومابيكمّلش."
 	case "dism-repair":
 		if step, err := dismRepairArg(c.Arg); err == nil && step == dismStepSFC {
 			return "هيتنفّذ sfc /scannow على ويندوز: بيفحص ملفات النظام ويصلّح التالف منها من النسخة المحلية على القرص. مابيحتاجش إنترنت، ومابيعملش ريستارت. " +
@@ -1610,6 +1623,10 @@ func runCommand(c *command) (map[string]any, error) {
 		return restorePointCmd(c, time.Now())
 	case "restore-progress":
 		return restoreProgressPayload(), nil
+	case "repair-flow":
+		return repairFlowCmd(c, time.Now())
+	case "repair-flow-progress":
+		return flowProgressPayload(), nil
 	case "dism-repair":
 		return dismRepairCmd(c, time.Now())
 	case "dism-repair-progress":
@@ -1827,6 +1844,16 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 			return l
 		}
 		return restoreLine()
+	case "repair-flow":
+		if steps, ok := sum["steps"].([]flowStepResult); ok && len(steps) > 0 {
+			return "الإصلاح خلص: " + flowStepsLine(steps)
+		}
+		return flowLine()
+	case "repair-flow-progress":
+		if l, ok := sum["line"].(string); ok && l != "" {
+			return l
+		}
+		return flowLine()
 	case "dism-repair":
 		step, _ := sum["step"].(string)
 		line := "خلص: " + dismStepTitle(step) + " (كود " + strconv.Itoa(n("code")) + ")"
