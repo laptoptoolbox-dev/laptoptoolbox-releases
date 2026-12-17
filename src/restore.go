@@ -14,6 +14,10 @@ import (
 	"time"
 )
 
+// restoreCreateTimeout: أقصى وقت لإنشاء نقطة استعادة. 1.4.52: ١٥ دقيقة بدل ٥،
+// لأن ٥ كانت بتقطع الإنشاء على جهاز بطيء فعلًا (17 ديسمبر، جهاز المستخدم).
+const restoreCreateTimeout = 15 * time.Minute
+
 // restoreResult: اللي رجع من ويندوز بعد ما النقطة اتعملت واتأكدنا منها.
 type restoreResult struct {
 	Seq     int
@@ -165,6 +169,38 @@ func restoreWmiTime(raw string) string {
 		}
 	}
 	return s[0:4] + "-" + s[4:6] + "-" + s[6:8] + " " + s[8:10] + ":" + s[10:12]
+}
+
+// wmiTimeLocal: وقت WMI/CIM الخام («20261216213200.000000+120») إلى وقت
+// بالتوقيت المحلي للجهاز. أي شكل تاني بيرجع false — مش بنخترع وقت.
+func wmiTimeLocal(raw string) (time.Time, bool) {
+	s := strings.TrimSpace(raw)
+	if len(s) < 14 {
+		return time.Time{}, false
+	}
+	for i := 0; i < 14; i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return time.Time{}, false
+		}
+	}
+	t, err := time.ParseInLocation("20060102150405", s[:14], time.Local)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return t, true
+}
+
+// restorePointFresh: النقطة دي حديثة كفاية تبقى طريق رجوع؟ (مش في المستقبل، ومش أقدم من maxAge)
+func restorePointFresh(raw string, maxAge time.Duration, now time.Time) bool {
+	t, ok := wmiTimeLocal(raw)
+	if !ok {
+		return false
+	}
+	age := now.Sub(t)
+	if age < -time.Hour {
+		return false
+	}
+	return age <= maxAge
 }
 
 // restoreWhyArabic: سبب رفض ويندوز لإنشاء النقطة، بالعربي.
