@@ -154,7 +154,11 @@ func lastLCUFailure(logText string) (code int, text, at string, ok bool) {
 			continue
 		}
 		code = n
-		if v, has := m["out"].(string); has {
+		// 1.4.51: ناتج التثبيت لوحده هو اللي فيه سطر الخطأ. لو مش موجود
+		// (سطور قديمة) بنرجع للناتج المجمّع زي الأول.
+		if v, has := m["install_out"].(string); has && strings.TrimSpace(v) != "" {
+			text = lastN(scrubOut(v), 1200)
+		} else if v, has := m["out"].(string); has {
 			text = firstN(scrubOut(v), 1200)
 		}
 		if v, has := m["t"].(string); has {

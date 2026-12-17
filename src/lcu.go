@@ -466,10 +466,11 @@ func lcuStartCmd(c *command, now time.Time) (map[string]any, error) {
 	if lcuRunning() {
 		return map[string]any{"ok": false, "why": "فيه تحديث شغال بالفعل — استنى يخلص"}, nil
 	}
-	// 1.4.41: مفيش تثبيت من غير نقطة استعادة ناجحة في الجلسة دي — الترتيب
-	// بيتمنع في الكود نفسه، مش بالاتفاق بس.
-	if restoreSnapshot().Phase != "done" {
-		return map[string]any{"ok": false, "why": "لازم نقطة استعادة ناجحة الأول — ابعت أمر نقطة الاستعادة واستنى تأكيدها"}, nil
+	// 1.4.41: مفيش تثبيت من غير نقطة استعادة ناجحة — الترتيب بيتمنع في الكود نفسه.
+	// 1.4.51: الشرط بقى على تشغيل الويندوز مش على جلسة العملية، لأن قفل
+	// البرنامج وفتحه كان بيبطّل نقطة موجودة ومتحققة (حصل فعلًا 16 ديسمبر).
+	if ok, why := restoreGateForBoot(); !ok {
+		return map[string]any{"ok": false, "why": why}, nil
 	}
 	lcuSet(func(s *lcuState) { *s = lcuState{Phase: "download", KB: kb, Started: now} })
 	logEv("lcu-start", map[string]any{"kb": kb})
@@ -609,6 +610,15 @@ func lcuWorker(c *command, kb string) {
 	}
 	logEv("lcu-done", map[string]any{"kb": kb, "installed": inst.Installed, "reboot": inst.Reboot, "bytes": got})
 	publishResult(c, sum, inst.Installed, inst.Why)
+}
+
+// lcuInstallPart: ناتج التثبيت بس من غير ناتج الفحص اللي قبله.
+func lcuInstallPart(combined string) string {
+	const mark = "--- install ---"
+	if i := strings.Index(combined, mark); i >= 0 {
+		return strings.TrimSpace(combined[i+len(mark):])
+	}
+	return combined
 }
 
 // lcuKBArg: رقم الـKB من الأمر — «kb=5143583» أو رقم لوحده. أرقام بس.

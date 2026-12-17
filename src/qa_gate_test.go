@@ -104,6 +104,8 @@ func TestQAEveryNonReadOnlyCommandNeedsClick(t *testing.T) {
 		// 1.4.48: حالة إصلاح مكوّنات ويندوز — قراءة حالة بس. اللي بينفّذ هو
 		// dism-repair، وهو في mutating وبيقف على ضغطة.
 		"dism-repair-progress": true,
+		// 1.4.51: حالة مسار الإصلاح — قراءة بس. اللي بينفّذ هو repair-flow.
+		"repair-flow-progress": true,
 	}
 	for cmd := range allowedCmds {
 		if readOnly[cmd] {
