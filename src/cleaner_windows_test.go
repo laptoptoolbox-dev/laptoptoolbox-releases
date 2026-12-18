@@ -51,6 +51,9 @@ func runCleanerRealWindows(t *testing.T) {
 	mk(filepath.Join("nested", "deep", "c.tmp"), 3*mb)
 
 	// ملف مفتوح بمشاركة صفر: محدش يقدر يفتحه ولا يمسحه، فبيتخطى وبيتسجل.
+	// ملف في مجلد البرنامج نفسه جوه TEMP (تنزيل تحديث) — لازم يفضل موجود.
+	cab := mk(filepath.Join("LaptopToolbox-updates", "windows-lcu.cab"), 1*mb)
+
 	locked := mk("locked.tmp", 1*mb)
 	h, herr := lockFileExclusive(locked)
 	if herr != nil {
@@ -86,8 +89,12 @@ func runCleanerRealWindows(t *testing.T) {
 	if out.Deleted != 3 {
 		t.Fatalf("اتمسح %d ملف، والمتوقع ٣", out.Deleted)
 	}
-	if out.Failed != 1 {
-		t.Fatalf("اتخطى %d ملف، والمتوقع ١ (المفتوح)", out.Failed)
+	// 1.4.58: المتوقع تخطي ملفين — المفتوح، وملف تنزيل التحديث جوه مجلد البرنامج.
+	if out.Failed != 2 {
+		t.Fatalf("اتخطى %d ملف، والمتوقع ٢ (المفتوح + مجلد البرنامج)", out.Failed)
+	}
+	if _, err := os.Stat(cab); err != nil {
+		t.Fatalf("ملف تنزيل التحديث اتمسح — المفروض يتخطى")
 	}
 	if _, err := os.Stat(locked); err != nil {
 		t.Fatalf("الملف المفتوح اتمسح — المفروض يتخطى")

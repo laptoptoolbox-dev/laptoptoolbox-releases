@@ -106,4 +106,6 @@ func TestWindowsInstallReaders(t *testing.T) {
 	// مقيسة (مش صفر)، وتنظيف متزامن بيترفض. بيتنده هنا لأن الوركفلاو الحالية
 	// بتشغّل التست ده على windows-latest.
 	t.Run("cleaner", func(t *testing.T) { runCleanerRealWindows(t) })
+	// 1.4.59: والاتجاه التاني — تحديث ويندوز مايدخلش والتنظيف شغال.
+	t.Run("download-waits-for-clean", Test1458DownloadWaitsForClean)
 }

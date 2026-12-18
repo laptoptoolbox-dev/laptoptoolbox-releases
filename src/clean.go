@@ -231,6 +231,24 @@ func skipTake() []string {
 	return out
 }
 
+// inAppDir: هل المسار جوه مجلدات البرنامج نفسه؟ (1.4.58)
+func inAppDir(p string) bool {
+	low := strings.ToLower(filepath.Clean(p))
+	for _, r := range []string{lcuDir(), dataDirPath()} {
+		if r == "" {
+			continue
+		}
+		rl := strings.ToLower(filepath.Clean(r))
+		if rl == "." || rl == "" {
+			continue
+		}
+		if low == rl || strings.HasPrefix(low, rl+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
+}
+
 // inProgramDir: هل المسار جوه مجلد برامج أو مجلد نظام؟ (1.4.58)
 func inProgramDir(p string) bool {
 	low := strings.ToLower(filepath.Clean(p))
@@ -322,6 +340,15 @@ func cleanDir(root string, minAge time.Duration, wholeDir bool) (freed int64, le
 		}
 		// 1.4.58 (مراجعة QA): مجلدات البرامج والنظام مش بنلمسها — حتى لو
 		// حد حط مؤقتاته جوّاها.
+		// 1.4.58 (مراجعة QA): مجلد البرنامج نفسه (تنزيل التحديث/بيانات البرنامج)
+		// مش بنلمسه — التنزيل بيفتح ملفاته بمشاركة، وفحص القفل مابيشوفهاش.
+		if inAppDir(p) {
+			left++
+			addCleanRow(p, info.Size(), true, rowFailed, "مجلد البرنامج نفسه — مش بنلمسه")
+			skipNote("مجلد البرنامج نفسه — مش بنلمسه")
+			progAdd(1)
+			return nil
+		}
 		if inProgramDir(p) {
 			left++
 			addCleanRow(p, info.Size(), true, rowFailed, "مجلد برنامج/نظام — مش بنلمسه")

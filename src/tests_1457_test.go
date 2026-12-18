@@ -158,3 +158,22 @@ func Test1457CleanHasNoAgeRuleAndReportsSkips(t *testing.T) {
 		}
 	}
 }
+
+// ٦) 1.4.58 (مراجعة QA): التنزيل والتنظيف مش بيتقاطعوا في أي اتجاه.
+func Test1458DownloadWaitsForClean(t *testing.T) {
+	progStart("usertemp")
+	defer progStop()
+	sum, err := lcuStartCmd(&command{Cmd: "lcu-start", Arg: "kb=5066791"}, time.Now())
+	if err != nil {
+		t.Fatalf("مفروض يرفض بسبب مش خطأ: %v", err)
+	}
+	if sum["ok"] != false {
+		t.Fatalf("lcu-start دخل والتنظيف شغال: %v", sum)
+	}
+	if why, _ := sum["why"].(string); !strings.Contains(why, "تنظيف") {
+		t.Fatalf("السبب مش بيقول إن فيه تنظيف: %q", why)
+	}
+	if !inAppDir(filepath.Join(lcuDir(), "windows-lcu.cab")) {
+		t.Fatalf("مجلد تنزيل التحديث مش مستثنى: %s", lcuDir())
+	}
+}
