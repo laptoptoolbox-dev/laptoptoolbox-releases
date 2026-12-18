@@ -18,8 +18,8 @@ const (
 	dismStepSFC   = "sfc"
 	dismStepHeal  = "restorehealth"
 	dismNetHost   = "download.windowsupdate.com:443"
-	dismSfcMax    = 40 * time.Minute
-	dismHealMax   = 60 * time.Minute
+	dismSfcMax    = 3 * time.Hour
+	dismHealMax   = 3 * time.Hour
 )
 
 // dismRepairArg: الخطوة من نص الأمر — step=sfc أو step=restorehealth.

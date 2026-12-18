@@ -135,6 +135,17 @@ func logInt(v any) (int, bool) {
 	return 0, false
 }
 
+// looksLikeErrorText (1.4.53): النص ده فيه أثر خطأ حقيقي؟ لستة الحزم مش خطأ.
+func looksLikeErrorText(s string) bool {
+	t := strings.ToLower(s)
+	for _, w := range []string{"error", "hrresult", "0x8", "not supported", "failed", "denied", "فشل"} {
+		if strings.Contains(t, w) {
+			return true
+		}
+	}
+	return false
+}
+
 // lastLCUFailure: كود ونص آخر محاولة تثبيت من سجل البرنامج (app.log).
 // بيرجع كود dism، وآخر نص منه، ووقت الحدث.
 func lastLCUFailure(logText string) (code int, text, at string, ok bool) {
@@ -156,9 +167,11 @@ func lastLCUFailure(logText string) (code int, text, at string, ok bool) {
 		code = n
 		// 1.4.51: ناتج التثبيت لوحده هو اللي فيه سطر الخطأ. لو مش موجود
 		// (سطور قديمة) بنرجع للناتج المجمّع زي الأول.
-		if v, has := m["install_out"].(string); has && strings.TrimSpace(v) != "" {
+		// 1.4.53: النص المعروض لازم يكون نص خطأ فعلًا. الليلة اللي فاتت
+		// «out» المجمّع كان لستة الحزم، فالعرض ضيّع السبب.
+		if v, has := m["install_out"].(string); has && looksLikeErrorText(v) {
 			text = lastN(scrubOut(v), 1200)
-		} else if v, has := m["out"].(string); has {
+		} else if v, has := m["out"].(string); has && looksLikeErrorText(v) {
 			text = firstN(scrubOut(v), 1200)
 		}
 		if v, has := m["t"].(string); has {
@@ -196,6 +209,8 @@ func buildWUDiagText(d wuDiag) string {
 		L = append(L, line)
 		if d.FailText != "" {
 			L = append(L, "نص dism: "+d.FailText)
+		} else {
+			L = append(L, "نص dism: مش مقروء — البرنامج ماسجّلش نص خطأ للتثبيت، والسبب تحت في سطور CBS.")
 		}
 	} else {
 		L = append(L, "آخر محاولة تثبيت: مش مقروء — مفيش سجل محاولة في ملف البرنامج")

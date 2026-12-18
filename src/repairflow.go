@@ -167,7 +167,11 @@ func repairFlowWorker(c *command, started time.Time) {
 	stepStart(flowPhaseRestore)
 	t0 := time.Now()
 	if ok, _ := restoreGateForBoot(); ok {
-		steps = append(steps, flowStepResult{Step: flowPhaseRestore, OK: true, Note: "موجودة في التشغيل الحالي", Took: int(time.Since(t0).Seconds())})
+		note := "موجودة ومتحققة"
+		if w := restoreRecordWhen(); w != "" {
+			note = "موجودة ومتحققة: " + w
+		}
+		steps = append(steps, flowStepResult{Step: flowPhaseRestore, OK: true, Note: note, Took: int(time.Since(t0).Seconds())})
 	} else {
 		desc := restoreDesc(time.Now())
 		res, err := createRestorePointFn(desc, time.Now())

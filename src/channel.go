@@ -41,7 +41,7 @@ const (
 	chanOutPrefix = "ltb-r-"
 	chanSuffixLen = 8
 	// 1.4.19: 10 دقايق كانت قصيرة — المستخدم بيبص على الشاشة ويرجع يلاقي الأمر مات.
-	cmdMaxAge     = 45 * time.Minute
+	cmdMaxAge     = 13 * time.Hour
 	cmdClockSkew  = 2 * time.Minute
 	channelPoll   = 15 * time.Second
 	channelHTTP   = 15 * time.Second
@@ -239,6 +239,47 @@ func clearPending() int {
 	return n
 }
 
+// آخر أمر منتهي من غير تنفيذ — بيتعرض في اللوحة بدل ما يختفي.
+var (
+	expiredMu   sync.Mutex
+	expiredCmd  string
+	expiredWhen string
+)
+
+func noteExpiredCmd(cmd, when string) {
+	expiredMu.Lock()
+	expiredCmd, expiredWhen = cmd, when
+	expiredMu.Unlock()
+}
+
+// expiredNote: (اسم الأمر، وقته) لآخر أمر منتهي من غير تنفيذ.
+func expiredNote() (string, string) {
+	expiredMu.Lock()
+	defer expiredMu.Unlock()
+	return expiredCmd, expiredWhen
+}
+
+// expiredLine: سطر عربي واضح.
+func expiredLine() string {
+	cmd, when := expiredNote()
+	if cmd == "" {
+		return ""
+	}
+	at := when
+	if t, err := time.Parse(time.RFC3339, when); err == nil {
+		at = t.Local().Format("2006-01-02 15:04")
+	}
+	return "آخر أمر منتهي من غير تنفيذ: " + cmdTitle(cmd) + " (" + at + ") — منتهي، مش منفّذ. لو لسه مطلوب، ابعته تاني."
+}
+
+// pendingCount (1.4.53): عدد الأوامر المستنية موافقة على الشاشة، بعد تنضيف المنتهي.
+func pendingCount() int {
+	pendMu.Lock()
+	defer pendMu.Unlock()
+	purgeExpiredPendingLocked(time.Now())
+	return len(pendings)
+}
+
 func queueApproval(c *command) {
 	pendMu.Lock()
 	defer pendMu.Unlock()
@@ -296,6 +337,12 @@ func purgeExpiredPendingLocked(now time.Time) int {
 		}
 		exp, err := time.Parse(time.RFC3339, c.Expires)
 		if err != nil || !now.Before(exp) {
+			// 1.4.53: الأمر المنتهي مايختفيش في صمت — بيتسجل «منتهي، مش منفّذ»
+			// وبيظهر في اللوحة. مفيش تنفيذ صامت ومفيش إخفاء.
+			if c != nil && c.Cmd != "" {
+				noteExpiredCmd(c.Cmd, c.Expires)
+				logEv("cmd-expired", map[string]any{"cmd": c.Cmd, "id": id, "at": c.Expires})
+			}
 			delete(pendings, id)
 			delete(pendHash, id)
 			n++
@@ -635,7 +682,8 @@ func verifyCommand(c *command, now time.Time) error {
 		return errors.New("عمر الأمر أطول من المسموح")
 	}
 	if now.After(exp) {
-		return errors.New("الأمر منتهي")
+		// 1.4.53: رسالة صريحة بدل الرفض الغامض — الأمر بيعدّي وقته والبرنامج مقفول.
+		return errors.New("الأمر ده عدّى وقته قبل ما البرنامج يفتح — ابعته تاني")
 	}
 	if now.Before(iss.Add(-cmdClockSkew)) {
 		return errors.New("الأمر من المستقبل")
@@ -835,9 +883,9 @@ func channelStateLine(now time.Time) string {
 	}
 	if last == "" {
 		if lastErr != "" {
-			return "القناة: مفتوحة بس مش متصلة — آخر محاولة فشلت: " + firstN(lastErr, 120)
+			return "القناة: مفتوحة، وحالة الاتصال غير معروفة — آخر محاولة فشلت: " + firstN(lastErr, 120)
 		}
-		return "القناة: مفتوحة — لسه مفيش نبضة ناجحة"
+		return "القناة: مفتوحة، وحالة الاتصال غير معروفة — لسه مفيش نبضة ناجحة"
 	}
 	t, err := time.Parse(time.RFC3339, last)
 	if err != nil {
@@ -1636,7 +1684,7 @@ func runCommand(c *command) (map[string]any, error) {
 	case "channel-state":
 		on, last, lastErr, stale := channelState()
 		return map[string]any{"ok": true, "on": on, "last": last, "lastErr": lastErr, "stale": stale,
-			"line": channelStateLine(time.Now())}, nil
+			"expired": expiredLine(), "line": channelStateLine(time.Now())}, nil
 	case "iso-progress":
 		st := isoSnapshot()
 		pct := 0

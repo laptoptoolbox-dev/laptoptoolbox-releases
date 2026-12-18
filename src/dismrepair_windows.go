@@ -38,7 +38,8 @@ func runDismStep(step string) (int, string, string) {
 		r = runCmdTimeout("dism.exe", dismHealArgs(), nil, max)
 	}
 	if r.TimedOut {
-		return -1, r.Out, "خد وقت أطول من المسموح فوقفت — ومش متأكد إنه خلص"
+		// 1.4.53: سكوت المخرجات مش دليل توقف — النتيجة غير معروفة، مش فاشلة.
+		return -1, r.Out, "الوقت المسموح خلص والنتيجة غير معروفة — العملية ممكن تكون لسه شغالة، مش هأفترض إنها فشلت"
 	}
 	if r.Code == 0 {
 		return 0, r.Out, ""
