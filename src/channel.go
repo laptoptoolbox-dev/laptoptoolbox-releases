@@ -41,7 +41,7 @@ const (
 	chanOutPrefix = "ltb-r-"
 	chanSuffixLen = 8
 	// 1.4.19: 10 دقايق كانت قصيرة — المستخدم بيبص على الشاشة ويرجع يلاقي الأمر مات.
-	cmdMaxAge     = 45 * time.Minute
+	cmdMaxAge     = 13 * time.Hour
 	cmdClockSkew  = 2 * time.Minute
 	channelPoll   = 15 * time.Second
 	channelHTTP   = 15 * time.Second
@@ -86,6 +86,8 @@ var allowedCmds = map[string]string{
 	// 1.4.51: مسار الإصلاح الذاتي كامل بضغطة واحدة — والتطبيق هو اللي بينفّذ.
 	"repair-flow":          "إصلاح ذاتي بضغطة واحدة: نقطة استعادة (لو مفيش صالحة) ثم sfc /scannow ثم dism /online /cleanup-image /restorehealth، ويقف عند أول خطوة تفشل بسببها. مابيعملش ريستارت ومابيثبّتش تحديث",
 	"repair-flow-progress": "حالة مسار الإصلاح الذاتي: الخطوة الحالية والنتايج وحالة شرط نقطة الاستعادة (قراءة فقط)",
+	// 1.4.54: نتيجة آخر إصلاح/تحديث من السجل على القرص — قراءة بس.
+	"repair-last": "نتيجة آخر إصلاح وآخر تحديث ويندوز من السجل المحفوظ: الخطوات والأكواد والحكم ووقت كل محاولة (قراءة فقط)",
 	"update-diag":      "تشخيص رفض تحديث ويندوز: كود ونص آخر محاولة، آخر Servicing Stack مثبت، وآخر أخطاء سجل ويندوز (قراءة فقط)",
 	"speed-apply":   "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
 	"clean-apply":   "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
@@ -129,6 +131,7 @@ var cmdTitles = map[string]string{
 	"dism-repair-progress": "حالة إصلاح المكوّنات",
 	"repair-flow":          "إصلاح ذاتي بضغطة واحدة",
 	"repair-flow-progress": "حالة الإصلاح الذاتي",
+	"repair-last": "نتيجة آخر إصلاح",
 	"update-diag":      "تشخيص رفض التحديث",
 	"speed-apply":   "تنفيذ بنود التسريع",
 	"clean-apply":   "تنفيذ بنود التنظيف",
@@ -182,6 +185,8 @@ var readOnly = map[string]bool{
 	"dism-repair-progress": true,
 	// 1.4.51: حالة مسار الإصلاح — قراءة حالة بس.
 	"repair-flow-progress": true,
+	// 1.4.54: نتيجة آخر إصلاح من السجل — قراءة بس.
+	"repair-last": true,
 	"update-diag":      true,
 	// 1.4.32: فتح اللوحة — مابيغيّرش حاجة على الجهاز، ومحتاجه بالظبط لما
 	// اللوحة تقفل والبرنامج يفضل شغال.
@@ -237,6 +242,47 @@ func clearPending() int {
 	pendHash = map[string]string{}
 	pendOrder = nil
 	return n
+}
+
+// آخر أمر منتهي من غير تنفيذ — بيتعرض في اللوحة بدل ما يختفي.
+var (
+	expiredMu   sync.Mutex
+	expiredCmd  string
+	expiredWhen string
+)
+
+func noteExpiredCmd(cmd, when string) {
+	expiredMu.Lock()
+	expiredCmd, expiredWhen = cmd, when
+	expiredMu.Unlock()
+}
+
+// expiredNote: (اسم الأمر، وقته) لآخر أمر منتهي من غير تنفيذ.
+func expiredNote() (string, string) {
+	expiredMu.Lock()
+	defer expiredMu.Unlock()
+	return expiredCmd, expiredWhen
+}
+
+// expiredLine: سطر عربي واضح.
+func expiredLine() string {
+	cmd, when := expiredNote()
+	if cmd == "" {
+		return ""
+	}
+	at := when
+	if t, err := time.Parse(time.RFC3339, when); err == nil {
+		at = t.Local().Format("2006-01-02 15:04")
+	}
+	return "آخر أمر منتهي من غير تنفيذ: " + cmdTitle(cmd) + " (" + at + ") — منتهي، مش منفّذ. لو لسه مطلوب، ابعته تاني."
+}
+
+// pendingCount (1.4.53): عدد الأوامر المستنية موافقة على الشاشة، بعد تنضيف المنتهي.
+func pendingCount() int {
+	pendMu.Lock()
+	defer pendMu.Unlock()
+	purgeExpiredPendingLocked(time.Now())
+	return len(pendings)
 }
 
 func queueApproval(c *command) {
@@ -296,6 +342,12 @@ func purgeExpiredPendingLocked(now time.Time) int {
 		}
 		exp, err := time.Parse(time.RFC3339, c.Expires)
 		if err != nil || !now.Before(exp) {
+			// 1.4.53: الأمر المنتهي مايختفيش في صمت — بيتسجل «منتهي، مش منفّذ»
+			// وبيظهر في اللوحة. مفيش تنفيذ صامت ومفيش إخفاء.
+			if c != nil && c.Cmd != "" {
+				noteExpiredCmd(c.Cmd, c.Expires)
+				logEv("cmd-expired", map[string]any{"cmd": c.Cmd, "id": id, "at": c.Expires})
+			}
 			delete(pendings, id)
 			delete(pendHash, id)
 			n++
@@ -635,7 +687,8 @@ func verifyCommand(c *command, now time.Time) error {
 		return errors.New("عمر الأمر أطول من المسموح")
 	}
 	if now.After(exp) {
-		return errors.New("الأمر منتهي")
+		// 1.4.53: رسالة صريحة بدل الرفض الغامض — الأمر بيعدّي وقته والبرنامج مقفول.
+		return errors.New("الأمر ده عدّى وقته قبل ما البرنامج يفتح — ابعته تاني")
 	}
 	if now.Before(iss.Add(-cmdClockSkew)) {
 		return errors.New("الأمر من المستقبل")
@@ -835,9 +888,9 @@ func channelStateLine(now time.Time) string {
 	}
 	if last == "" {
 		if lastErr != "" {
-			return "القناة: مفتوحة بس مش متصلة — آخر محاولة فشلت: " + firstN(lastErr, 120)
+			return "القناة: مفتوحة، وحالة الاتصال غير معروفة — آخر محاولة فشلت: " + firstN(lastErr, 120)
 		}
-		return "القناة: مفتوحة — لسه مفيش نبضة ناجحة"
+		return "القناة: مفتوحة، وحالة الاتصال غير معروفة — لسه مفيش نبضة ناجحة"
 	}
 	t, err := time.Parse(time.RFC3339, last)
 	if err != nil {
@@ -1627,6 +1680,9 @@ func runCommand(c *command) (map[string]any, error) {
 		return repairFlowCmd(c, time.Now())
 	case "repair-flow-progress":
 		return flowProgressPayload(), nil
+	case "repair-last":
+		line, found := repairLastLine(readLogEvents(0))
+		return map[string]any{"ok": true, "line": line, "found": found}, nil
 	case "dism-repair":
 		return dismRepairCmd(c, time.Now())
 	case "dism-repair-progress":
@@ -1636,7 +1692,7 @@ func runCommand(c *command) (map[string]any, error) {
 	case "channel-state":
 		on, last, lastErr, stale := channelState()
 		return map[string]any{"ok": true, "on": on, "last": last, "lastErr": lastErr, "stale": stale,
-			"line": channelStateLine(time.Now())}, nil
+			"expired": expiredLine(), "line": channelStateLine(time.Now())}, nil
 	case "iso-progress":
 		st := isoSnapshot()
 		pct := 0
@@ -1665,21 +1721,97 @@ func runCommand(c *command) (map[string]any, error) {
 }
 
 var (
-	reWinPath  = regexp.MustCompile(`[A-Za-z]:\\[^\s"']*`)
-	reUnixPath = regexp.MustCompile(`(?:/home/|/Users/|/var/|/tmp/)[^\s"']*`)
+	reUnixPath = regexp.MustCompile(`(?:/home/|/Users/|/var/|/tmp/|/opt/|/etc/)[^\s"']*`)
 )
 
 // scrubOut: أي مسار ملف بيتشال بالكامل قبل ما أي حاجة تطلع بره الجهاز.
+//
+// 1.4.54 (مراجعة QA): التعبير النمطي القديم كان بيقطع عند أول مسافة، فـ
+// "C:\\Program Files\\..." و"C:\\Users\\Ahmed Ali\\..." كانوا بيسرّبوا باقي
+// المسار واسم المستخدم، والمسارات UNC (\\server\\share\\...) مكانتش متغطّاة
+// خالص. الحل: ماسح صغير بيلقط المسار كامل لحد آخر حد فعلي.
 func scrubOut(s string) string {
-	s = reWinPath.ReplaceAllString(s, "«مسار»")
+	s = scrubPaths(s)
 	s = reUnixPath.ReplaceAllString(s, "«مسار»")
 	return redact(s)
+}
+
+// scrubPaths: بيستبدل أي مسار ويندوز (بحرف قرص أو UNC) بـ«مسار»، بمسافات
+// وبأسماء مستخدمين فيها مسافة.
+func scrubPaths(s string) string {
+	b := []byte(s)
+	out := make([]byte, 0, len(b))
+	for i := 0; i < len(b); {
+		if n := winPathAt(b, i); n > 0 {
+			out = append(out, []byte("«مسار»")...)
+			i += n
+			continue
+		}
+		out = append(out, b[i])
+		i++
+	}
+	return string(out)
+}
+
+// winPathAt: طول مسار ويندوز بيبدأ عند i، أو صفر لو مفيش مسار هنا.
+func winPathAt(b []byte, i int) int {
+	isDrive := i+2 < len(b) && isAlpha(b[i]) && b[i+1] == ':' && (b[i+2] == '\\' || b[i+2] == '/')
+	isUNC := i+1 < len(b) && b[i] == '\\' && b[i+1] == '\\'
+	if !isDrive && !isUNC {
+		return 0
+	}
+	if isDrive && i+3 < len(b) && b[i+3] == ' ' {
+		return 0
+	}
+	j := i + 3
+	if !isDrive {
+		j = i + 2
+	}
+	for j < len(b) {
+		c := b[j]
+		switch c {
+		case '"', '\'', '\n', '\r', '\t', '<', '>', '|', '*', '?':
+			return j - i
+		case ':':
+			if j+1 >= len(b) || b[j+1] == ' ' || b[j+1] == '\t' {
+				return j - i
+			}
+		case ' ':
+			if j+1 < len(b) && (b[j+1] == ' ' || b[j+1] == ',' || b[j+1] == ')' || b[j+1] == '·') {
+				return j - i
+			}
+			// مسافة بعد اسم ملف بامتداد معروف = نهاية المسار، والباقي نص الرسالة.
+			if endsWithFileExt(b[i:j]) {
+				return j - i
+			}
+		}
+		j++
+	}
+	return j - i
+}
+
+// endsWithFileExt: آخر جزء من المسار اسم ملف بامتداد معروف؟
+func endsWithFileExt(p []byte) bool {
+	low := strings.ToLower(string(p))
+	for _, ext := range []string{".log", ".txt", ".json", ".exe", ".dll", ".sys", ".msu", ".cab",
+		".msi", ".tmp", ".ini", ".xml", ".dat", ".etl", ".evtx", ".bin", ".ps1", ".bat", ".cmd", ".zip"} {
+		if strings.HasSuffix(low, ext) {
+			return true
+		}
+	}
+	return false
+}
+
+func isAlpha(c byte) bool {
+	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
 }
 
 // publishResult: ملخص وبصمة بس — ممنوع أي تفصيلة شخصية تطلع بره الجهاز.
 // 1.3.8: الرسالة بتتشفّر بمفتاح X25519 العام بتاع أنيس (اللي في المانيفست)،
 // فمفيش نص مكشوف على الموضوع.
 func publishResult(c *command, sum map[string]any, ok bool, why string) {
+	// 1.4.54 (قاعدة عامة): سبب النتيجة بيتنقّى قبل أي نشر.
+	why = scrubOut(why)
 	topic := chanOutTopic()
 	if topic == "" {
 		return
@@ -1787,7 +1919,9 @@ func summaryText(c *command, sum map[string]any, ok bool, why string) string {
 	if ok && sum != nil && sum["auto"] == true {
 		s += " · اتنفّذ تلقائيًا تحت الصلاحية المؤقتة"
 	}
-	return s
+	// 1.4.54 (مراجعة QA، قاعدة عامة): أي نص ناتج لأي أمر بيتنقّى هنا — مسار
+	// ويندوز باسم مستخدم مايطلعش على القناة من أي مسار كود.
+	return scrubOut(s)
 }
 
 func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string {
@@ -1854,6 +1988,12 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 			return l
 		}
 		return flowLine()
+	case "repair-last":
+		if l, ok := sum["line"].(string); ok && l != "" {
+			return l
+		}
+		line, _ := repairLastLine(readLogEvents(0))
+		return line
 	case "dism-repair":
 		step, _ := sum["step"].(string)
 		line := "خلص: " + dismStepTitle(step) + " (كود " + strconv.Itoa(n("code")) + ")"

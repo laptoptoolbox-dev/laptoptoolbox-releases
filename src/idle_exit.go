@@ -48,6 +48,11 @@ func idleSince() time.Duration {
 // فحص الجهاز (scanBusy)، نسخة احتياطية (bkRunning)، تحديث ويندوز، نقطة
 // استعادة، تفعيل حماية، إصلاح مكوّنات.
 func idleBusyCore() bool {
+	// 1.4.53: مسار الإصلاح الشغال وأي أمر مستني موافقة بيمنعوا الخروج التلقائي.
+	// الليلة اللي فاتت البرنامج قفل نفسه وسط sfc، والكارت المستني ضاع.
+	if flowRunning() || pendingCount() > 0 {
+		return true
+	}
 	if updating.Load() || dismRunning() {
 		return true
 	}

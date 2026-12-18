@@ -119,22 +119,92 @@ func parseCatalogRows(page string) []catalogRow {
 
 // pickCatalogRow: صف 22H2 لمعمارية x64 لنفس الـKB بالظبط.
 func pickCatalogRow(rows []catalogRow, kb string) (catalogRow, bool) {
+	row, ok, _ := pickCatalogRowWhy(rows, kb)
+	return row, ok
+}
+
+// pickCatalogRowWhy (1.4.53): نفس الاختيار، وبيرجّع كمان سبب الرفض العربي
+// عشان البرنامج يقول السبب قبل ما ينزّل أي حاجة.
+func pickCatalogRowWhy(rows []catalogRow, kb string) (catalogRow, bool, string) {
 	want := "(KB" + kb + ")"
+	why := ""
 	for _, r := range rows {
 		t := strings.ToLower(r.Title)
 		if !strings.Contains(r.Title, want) {
 			continue
 		}
 		if !strings.Contains(t, "version 22h2") {
+			why = "الحزمة مش لنسخة 22H2"
 			continue
 		}
 		if !strings.Contains(t, "x64-based") {
+			why = "الحزمة مش لإصدار x64"
 			continue
 		}
-		return r, true
+		if badCatalogTitle(t) {
+			why = "الحزمة دي لـESU أو LTSC مش لنسخة 22H2 العادية"
+			continue
+		}
+		if ok, w := catalogTitleFitsBuild(r.Title); !ok {
+			why = w
+			continue
+		}
+		return r, true, ""
 	}
-	return catalogRow{}, false
+	if why == "" {
+		why = "مفيش صف 22H2 x64 للرقم " + kb
+	}
+	return catalogRow{}, false, why
 }
+
+// badCatalogTitle: عناوين الحزم اللي مش لنسخة 22H2 العادية.
+func badCatalogTitle(t string) bool {
+	for _, w := range []string{"esu", "ltsc", "iot", "server", ".net framework"} {
+		if strings.Contains(t, w) {
+			return true
+		}
+	}
+	return false
+}
+
+// catalogTitleFitsBuild: لو عنوان الحزمة فيه رقم بناء (19045.6456)، لازم يكون
+// أحدث من البناء اللي على الجهاز. لو البناء مش مقروء، مفيش رفض — بس مفيش تأكيد كاذب.
+func catalogTitleFitsBuild(title string) (bool, string) {
+	cur, ok := windowsBuildFn()
+	if !ok {
+		return false, "بناء الويندوز مش مقروء — مش هختار حزمة من غير ما أعرف بناءك"
+	}
+	nums := buildNumsInTitle(title)
+	if len(nums) == 0 {
+		return true, ""
+	}
+	best := 0
+	for _, n := range nums {
+		if n > best {
+			best = n
+		}
+	}
+	if best <= cur.UBR {
+		return false, "الحزمة دي أقدم من البناء اللي على الجهاز (" + cur.Line() + ")"
+	}
+	return true, ""
+}
+
+// windowsBuildFn: قراءة بناء الجهاز — بتتبدّل في الاختبار.
+var windowsBuildFn = windowsBuild
+
+// buildNumsInTitle: كل أرقام البناء اللي في العنوان (19045.6456 → 6456).
+func buildNumsInTitle(title string) []int {
+	out := []int{}
+	for _, m := range reBuildInTitle.FindAllStringSubmatch(title, -1) {
+		if n, err := strconv.Atoi(m[1]); err == nil {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+var reBuildInTitle = regexp.MustCompile(`1904[45]\.(\d{3,5})`)
 
 var reDlURL = regexp.MustCompile(`url\s*=\s*'([^']+\.msu)'`)
 
@@ -305,13 +375,56 @@ var lcuPinnedIDs = map[string]lcuPinned{
 }
 
 // lcuResolve: من رقم الـKB لرابط التنزيل الرسمي + الحجم المتوقع.
+// winBuildInfo (1.4.53): عائلة البناء ورقم UBR اللي على الجهاز.
+type winBuildInfo struct {
+	Family int
+	UBR    int
+}
+
+// Line: «19045.2965» — نفس الشكل اللي بيتكتب في صفحات مايكروسوفت.
+func (w winBuildInfo) Line() string {
+	return strconv.Itoa(w.Family) + "." + strconv.Itoa(w.UBR)
+}
+
+// kbPageApplies (1.4.53): صفحة دعم مايكروسوفت للحزمة بتقول إنها لنسخة 22H2
+// العادية؟ لو الصفحة مكتوب عليها ESU أو LTSC في «Applies To» ومش مكتوب فيها
+// Home/Pro، يبقى الحزمة مش لنسخته — والسبب بيترجع عربي.
+// مش قادر أقرا الصفحة = مفيش منع (مفيش رفض من غير دليل).
+func kbPageApplies(kb string) (bool, string) {
+	page, err := lcuGet("https://support.microsoft.com/help/" + kb)
+	if err != nil {
+		// 1.4.53 (مراجعة أنيسة): أهلية مجهولة = مفيش تنزيل ولا تثبيت.
+		return false, "مش قادر أتأكد إن الحزمة مناسبة لبناءك (صفحة مايكروسوفت مش مقروءة) — مش هعمل حاجة"
+	}
+	return kbAppliesFromText(stripTags(page))
+}
+
+// kbAppliesFromText: نفس القاعدة على نص جاهز — قابلة للاختبار من غير نت.
+func kbAppliesFromText(raw string) (bool, string) {
+	txt := strings.ToLower(raw)
+	i := strings.Index(txt, "applies to")
+	if i < 0 {
+		return false, "صفحة مايكروسوفت مفيهاش قسم Applies To — أهلية الحزمة غير معروفة، ومش هعمل حاجة"
+	}
+	block := txt[i:]
+	if len(block) > 400 {
+		block = block[:400]
+	}
+	esu := strings.Contains(block, "esu") || strings.Contains(block, "ltsc")
+	normal := strings.Contains(block, "home") || strings.Contains(block, "pro")
+	if esu && !normal {
+		return false, "الحزمة دي مكتوب عند مايكروسوفت إنها لـESU أو LTSC، مش لنسخة 22H2 العادية — مش هتنزّل حاجة"
+	}
+	return true, ""
+}
+
 func lcuResolve(kb string) (url string, size int64, err error) {
 	page, perr := lcuGet(lcuCatalogBase + "/Search.aspx?q=KB" + kb)
 	var rows []catalogRow
 	if perr == nil {
 		rows = parseCatalogRows(page)
 	}
-	row, ok := pickCatalogRow(rows, kb)
+	row, ok, _ := pickCatalogRowWhy(rows, kb)
 	if !ok {
 		if pin, has := lcuPinnedIDs[kb]; has && pin.ID != "" {
 			logEv("lcu-pinned-id", map[string]any{"kb": kb, "rows": len(rows), "bytes": len(page), "getErr": perr != nil, "size": pin.Size})
@@ -322,7 +435,9 @@ func lcuResolve(kb string) (url string, size int64, err error) {
 		if perr != nil {
 			return "", 0, errors.New("مش قادر أوصل لكتالوج مايكروسوفت: " + perr.Error())
 		}
-		return "", 0, fmt.Errorf("الكتالوج رجّع %d صف في %d بايت، ومفيش صف 22H2 x64 للرقم %s", len(rows), len(page), kb)
+		// 1.4.53: السبب الحقيقي للرفض، مش «مفيش صف» بس.
+		_, _, why := pickCatalogRowWhy(rows, kb)
+		return "", 0, errors.New("الكتالوج رجّع " + strconv.Itoa(len(rows)) + " صف، والرفض: " + why)
 	}
 	u, err := lcuDownloadDialog(row.UpdateID)
 	if err != nil {
@@ -493,6 +608,12 @@ func lcuWorker(c *command, kb string) {
 		fail(err.Error())
 		return
 	}
+	// 1.4.53: فحص الأهلية قبل تنزيل أي بايت — الحزمة لازم تكون لنسخته.
+	if ok, why := kbPageApplies(kb); !ok {
+		logEv("lcu-not-applicable", map[string]any{"kb": kb, "why": why})
+		fail(why)
+		return
+	}
 	path := lcuFilePath(kb, catalogRow{UpdateID: filepath.Base(url)})
 	got := int64(0)
 	// 1.4.32: الحساب بقى لقمّة الاستهلاك، مش لحجم الملف. الملف بينزل في Temp،
@@ -570,6 +691,13 @@ func lcuWorker(c *command, kb string) {
 	}
 	sum["sha256"] = sha
 	lcuSet(func(s *lcuState) { s.Verified = true; s.Phase = "install" })
+	// 1.4.53 (مراجعة أنيسة): الأهلية بتتأكد تاني قبل التثبيت — تغيّرت بعد
+	// التنزيل = مفيش تثبيت.
+	if ok, why := kbPageApplies(kb); !ok {
+		logEv("lcu-not-applicable-preinstall", map[string]any{"kb": kb, "why": why})
+		fail(why)
+		return
+	}
 	inst, err := installMSU(path, sha)
 	if err != nil {
 		fail(err.Error())
@@ -600,7 +728,8 @@ func lcuWorker(c *command, kb string) {
 	if inst.DismOut != "" {
 		sum["dism_out"] = lastN(inst.DismOut, 1500)
 		logEv("lcu-dism", map[string]any{"probe": inst.ProbeCode, "install": inst.InstallCode,
-			"out": lastN(inst.DismOut, 1500)})
+			"out":         lastN(inst.DismOut, 1500),
+			"install_out": lastN(lcuInstallPart(inst.DismOut), 1200)})
 	}
 	if inst.Installed {
 		// الملف اللي نزّله البرنامج نفسه بينمسح بعد نجاح التثبيت (مش ملف للمستخدم).
