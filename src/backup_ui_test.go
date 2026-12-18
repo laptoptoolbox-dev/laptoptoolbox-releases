@@ -30,8 +30,13 @@ func TestBackupTargetBlocksWithoutChosenPlace(t *testing.T) {
 	}
 }
 
-// مكان محفوظ على D: (بإعداد قديم أو تعديل يدوي) مايتكتبش عليه برضه.
+// مكان محفوظ على قرص في قايمة المنع مايتكتبش عليه برضه.
+// 1.4.26: D: بقى مسموح بقرار صاحب البرنامج، فالاختبار بيحط قرصًا في القايمة بنفسه
+// عشان الآلية تفضل متغطية.
 func TestBackupTargetBlocksForbiddenVolume(t *testing.T) {
+	old := backupForbiddenVolumes
+	backupForbiddenVolumes = []string{"D:"}
+	defer func() { backupForbiddenVolumes = old }()
 	base := t.TempDir()
 	src := filepath.Join(base, "Documents")
 	mkTree(t, src, map[string]string{"a.txt": "x"})
