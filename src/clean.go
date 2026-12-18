@@ -51,7 +51,7 @@ func cleanItems() []cleanItem {
 		{ID: "wintemp", Name: "ملفات مؤقتة لويندوز (Windows\\Temp)", Note: "بيمسح كل الملفات المؤقتة، مفيش شرط عمر. الملف المفتوح بيتخطى وبيتسجل. يحتاج تشغيلًا كمسؤول.", Root: filepath.Join(win, "Temp"), Admin: true},
 		{ID: "recycle", Name: "سلة المحذوفات (كل الأقراص)", Note: "ستُحذف الملفات الموجودة فيها نهائيًا ولن تعود. تأكد من أنك لا تحتاج شيئًا منها.", Special: "recycle", Strong: true},
 		{ID: "swdist", Name: "كاش تحديثات ويندوز (SoftwareDistribution\\Download)", Note: "بيمسح كل ملفات الكاش، مفيش شرط عمر. الملف المستخدم بيتخطى وبيتسجل. ويندوز بيعيد تنزيل اللي يحتاجه. ويطلب صلاحية مدير.", Root: filepath.Join(win, "SoftwareDistribution", "Download"), Admin: true},
-		{ID: "delivopt", Name: "ملفات Delivery Optimization", Note: "كاش مشاركة التحديثات. يُحذف بأمر ويندوز الرسمي، والحجم بيتقاس قبل وبعد. ويطلب صلاحية مدير.", Special: "delivopt", Admin: true},
+		{ID: "delivopt", Name: "ملفات Delivery Optimization", Note: "كاش مشاركة التحديثات. يُحذف بأمر ويندوز الرسمي، والمساحة اللي رجعت بتتقاس بالفرق في فاضي القرص حوالين الأمر. ويطلب صلاحية مدير.", Special: "delivopt", Admin: true},
 		{ID: "windowsold", Name: "Windows.old (نسخة ويندوز القديمة)", Note: "بعد الحذف لن تستطيع العودة إلى نسخة ويندوز القديمة. وقد يحتوي على ملفات شخصية قديمة من التثبيت السابق. ويطلب صلاحية مدير، وقد يستغرق وقتًا طويلًا.", Root: drive + `\Windows.old`, Admin: true, WholeDir: true, Strong: true},
 		{ID: "bt", Name: "$WINDOWS.~BT (ملفات تحديث/تثبيت مؤقتة)", Note: "بقايا ترقية ويندوز. إن كانت هناك ترقية جارية أو معلّقة فاتركه. ويطلب صلاحية مدير.", Root: drive + `\$WINDOWS.~BT`, Admin: true, WholeDir: true, Strong: true},
 		// 1.4.6: بند نهائي لوحده، بره دفعة التنظيف العامة: مفيش رجوع، وإصلاح أوفيس
@@ -601,12 +601,24 @@ func runItemDetail(it cleanItem) (freed int64, left int, fails []string, err err
 		// ولو ما اتشالش حاجة بنقولها صريح.
 		progSetFolder("DeliveryOptimization")
 		before, known := delivoptSize()
+		_, drive := sysVars()
+		freeBefore, _, _ := freeBytes(drive + `\`)
 		if _, ok := runPS2("delivopt", "", 120*time.Second); !ok {
 			return 0, 0, nil, os.ErrInvalid
 		}
 		after, afterKnown := delivoptSize()
-		freed, verr := delivoptVerdict(before, known, after, afterKnown)
-		return freed, 0, nil, verr
+		if known && afterKnown {
+			freed, verr := delivoptVerdict(before, known, after, afterKnown)
+			return freed, 0, nil, verr
+		}
+		// 1.4.60 (ملاحظة main): مجلد كاش النظام ملك NetworkService ومابيتقريش
+		// حتى والبرنامج مسؤول، فالبند كان بيقول «مقدرتش أقيس» كل مرة — ضجيج.
+		// القياس اللي بيفضل صادق: الفرق في فاضي القرص حوالين أمر ويندوز الرسمي.
+		freeAfter, _, _ := freeBytes(drive + `\`)
+		if freeAfter > freeBefore {
+			return freeAfter - freeBefore, 0, nil, nil
+		}
+		return 0, 0, nil, errNothingRemoved
 	}
 	if it.WholeDir {
 		root := filepath.Clean(it.Root)

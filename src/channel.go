@@ -62,6 +62,7 @@ var allowedCmds = map[string]string{
 	"speed-list":    "قائمة بنود تسريع الجهاز الصادرة من الجهاز نفسه (قراءة فقط)",
 	"clean-list":    "قائمة بنود التنظيف بالحجم والحالة (قراءة فقط)",
 	"clean-last":    "نتيجة آخر تنفيذ تنظيف: أرقام وأسباب الفشل بالعربي، دون أي مسار (قراءة فقط)",
+	"clean-skips":   "قايمة الملفات اللي ما اتمسحتش في آخر تنفيذ تنظيف: اسم الملف وحجمه وسببه، الأكبر الأول، بصفحات (قراءة فقط، اسم الملف فقط بلا مسار)",
 	"recycle-probe": "فحص سلة المحذوفات: عدّ الملفات القابلة للمسح والمرفوضة وسبب كل رفض، دون أي مسار (قراءة فقط)",
 	"space-top":     "أكبر المجلدات على قرص النظام بأحجامها (قراءة فقط، أسماء مجلدات فقط بلا مسارات)",
 	"facts":         "أرقام الجهاز المطلقة: الرام كلها وفاضيها، كل قرص بحجمه وفاضيه، وعدد بنود بدء التشغيل (قراءة فقط، أرقام فقط بلا أي اسم برنامج)",
@@ -110,6 +111,7 @@ var cmdTitles = map[string]string{
 	"speed-list":    "قائمة بنود التسريع",
 	"clean-list":    "قائمة بنود التنظيف",
 	"clean-last":    "نتيجة آخر تنظيف",
+	"clean-skips":   "قايمة الملفات المتخطاة",
 	"recycle-probe": "فحص سلة المحذوفات",
 	"space-top":     "أكبر مجلدات القرص",
 	"facts":         "أرقام الجهاز",
@@ -172,7 +174,7 @@ func cmdItems() []map[string]any {
 var readOnly = map[string]bool{
 	"ping": true, "scan": true, "scan-detail": true, "log": true,
 	"diag": true, "detail": true, "speed-list": true, "clean-list": true, "iso-progress": true,
-	"clean-last": true, "recycle-probe": true, "space-top": true,
+	"clean-last": true, "clean-skips": true, "recycle-probe": true, "space-top": true,
 	"facts": true, "repair-list": true, "selftest": true, "channel-state": true,
 	"install-advice": true,
 	// 1.4.26: نتيجة آخر نسخة احتياطية — قراءة من الحالة المحفوظة، مابتغيّرش حاجة.
@@ -1674,6 +1676,8 @@ func runCommand(c *command) (map[string]any, error) {
 				"failed": r.Failed, "fails_n": r.Fails, "reasons": r.Reasons, "at": r.At, "batch": r.Batch}, nil
 		}
 		return map[string]any{"ok": true, "none": true}, nil
+	case "clean-skips":
+		return cleanSkipsPayload(c.Arg)
 	case "log":
 		// نتايج بس: عدّاد أنواع الأحداث. مفيش نص حر ولا مسار ولا اسم برنامج.
 		n := 40
@@ -2242,6 +2246,20 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		return "قُرئت أرقام الجهاز"
 	case "clean-list":
 		return "قائمة التنظيف: " + strconv.Itoa(n("n")) + " بند، منها " + strconv.Itoa(n("applies")) + " قابل للتنفيذ، والفاضي " + strconv.Itoa(n("free_mb")) + " ميجابايت"
+	case "clean-skips":
+		line := "الملفات اللي ما اتمسحتش: " + strconv.Itoa(n("n"))
+		// 1.4.60 (رفض الجودة): «إجمالي 0 ميجابايت» وهو مش مقاس = كدب.
+		if _, ok := sum["total_mb"]; ok {
+			line += "، إجمالي " + strconv.Itoa(n("total_mb")) + " ميجابايت"
+		}
+		if u := n("unmeasured"); u > 0 {
+			line += "، وفيه " + strconv.Itoa(u) + " ملف مش مقاس"
+		}
+		line += " — صفحة " + strconv.Itoa(n("page")) + " من " + strconv.Itoa(n("pages"))
+		if why, _ := sum["why"].(string); why != "" {
+			line += " · " + why
+		}
+		return line
 	case "repair-list":
 		return "بنود الإصلاح: " + strconv.Itoa(n("n")) + " بند، منها " + strconv.Itoa(n("applied")) + " مطبّق"
 	case "repair-apply":
