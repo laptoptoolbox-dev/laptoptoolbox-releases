@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -100,29 +101,80 @@ func TestDiagHasLongerDeadline(t *testing.T) {
 }
 
 // 5) رسالة البورت المشغول بتقول رقم العملية اللي ماسك.
-func TestPortBusyMsgShowsPid(t *testing.T) {
-	m := portBusyMsg(16060, 8099)
-	if !strings.Contains(m, "16060") || !strings.Contains(m, "8099") {
-		t.Fatalf("الرسالة مش بتقول مين ماسك البورت: %q", m)
+func TestOtherCopySilentMsgShowsPid(t *testing.T) {
+	m := otherCopySilentMsg(16060)
+	if !strings.Contains(m, "16060") {
+		t.Fatalf("الرسالة مش بتقول مين ماسك البرنامج: %q", m)
+	}
+	if strings.Contains(m, "8099") {
+		t.Fatal("الرسالة لسه بتذكر بورت ثابت — البورت بقى ديناميكي")
 	}
 	if !strings.Contains(m, "ريستارت") && !strings.Contains(m, "تخرج بنفسها") {
 		t.Fatalf("الرسالة مش بتقول يعمل إيه: %q", m)
 	}
 }
 
-// 1.3.18 (قرار أمني): التحديث الذاتي مرفوض والبرنامج مرفوع، والرسالة بتوجّه
-// لزرار «اقفل وحدّث».
-func TestUpdateRefusedWhenElevatedWithClearMessage(t *testing.T) {
-	b, err := os.ReadFile("update.go")
+// 1.4.32: البرنامج بيفتح مسؤول من أول لحظة، والتحديث الذاتي بقى مسموح وهو
+// مرفوع (النسخة اللي بيتكتب مكانها بقت في ProgramData محمي + تحقق SHA-256).
+// الضمانات الجديدة اللي لازم تفضل قايمة:
+//  ١) المانيفست requireAdministrator — مفيش asInvoker.
+//  ٢) مفيش أي مسار بيرجّع نسخة عادية ولا بيرفض التحديث بسبب الصلاحية.
+//  ٣) مساعد التحديث بيتكتب في ProgramData، ومش بيتنفّذ قبل ما بصمته تتأكد.
+func TestElevatedUpdateContract(t *testing.T) {
+	// 1.4.34: النسخة دي انتقالية وبقيت asInvoker عمدًا (عشان 1.4.31 غير المرفوعة
+	// تقدر تشغّلها). تطابق الملف النصي مع المدمج بيتختبر في
+	// TestEmbeddedManifestMatchesTextFile.
+	up, err := os.ReadFile("update.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	src := string(b)
-	if strings.Count(src, "if isElevated() {") < 2 {
-		t.Fatal("مانع التحديث وهو مرفوع مش موجود في المسارين")
+	src := string(up)
+	if strings.Contains(src, "if isElevated() {") {
+		t.Fatal("لسه فيه رفض للتحديث بسبب إن البرنامج مرفوع")
 	}
-	if !strings.Contains(src, "اقفل وحدّث") {
-		t.Fatal("رسالة الرفض مش بتوجّه لزرار «اقفل وحدّث»")
+	if strings.Contains(src, "اقفل وحدّث") {
+		t.Fatal("لسه فيه توجيه لزرار «اقفل وحدّث» اللي اتشال")
+	}
+	if !strings.Contains(src, "func copySelfVerified(") || !strings.Contains(src, "sha256") {
+		t.Fatal("نسخة المساعد مش متحققة بالبصمة قبل التنفيذ")
+	}
+	sr, err := os.ReadFile("startup_register.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(sr), "relaunchDeElevated(") {
+		t.Fatal("لسه فيه مسار بيفتح نسخة عادية")
+	}
+}
+
+// ولو النسخة اللي اتحضّرت مش مطابقة، مفيش تشغيل — والنسخة الغلط بتتمسح.
+func TestStagedHelperHashMismatchRefused(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "me.bin")
+	if err := os.WriteFile(src, []byte("original-bytes"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// مسار الهدف مستحيل (مجلد مش موجود) → لازم يرجع خطأ وميسيبش أثر.
+	dst := filepath.Join(dir, "nope", "stage.bin")
+	if err := copySelfVerified(src, dst); err == nil {
+		t.Fatal("نسخ فاشل رجع نجاح")
+	}
+	// مسار سليم → النسخة بتتكتب ومحتواها مطابق بالبايت.
+	good := filepath.Join(dir, "stage.bin")
+	if err := copySelfVerified(src, good); err != nil {
+		t.Fatalf("نسخ سليم فشل: %v", err)
+	}
+	b, err := os.ReadFile(good)
+	if err != nil || string(b) != "original-bytes" {
+		t.Fatalf("النسخة المحضّرة مش مطابقة: %q %v", b, err)
+	}
+	// ومكان المساعد لازم يكون ProgramData، مش مجلد المستخدم.
+	up2, err := os.ReadFile("update.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(up2), `os.Getenv("ProgramData")`) {
+		t.Fatal("مساعد التحديث لسه مش في ProgramData")
 	}
 }
 

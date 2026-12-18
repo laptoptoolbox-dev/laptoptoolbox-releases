@@ -510,6 +510,22 @@ type updatePlan struct {
 }
 
 func updateDir() string  { return filepath.Join(dataDirPath(), "update") }
+
+// stageDir: 1.4.32 — مجلد المساعد بقى في ProgramData (مجلد الإداريين بس).
+// ليه: المساعد نسخة من البرنامج بيتشغّل مرفوع. لو اتحضّر في مجلد المستخدم،
+// أي عملية غير مرفوعة تقدر تستبدله قبل التشغيل → رفع صلاحيات محلي. ProgramData
+// بيتكتب من الإداريين بس، فالباب ده اتقفل. ولو ProgramData مش موجود (غير ويندوز)
+// بنرجع لمجلد التحديث العادي.
+func stageDir() string {
+	pd := os.Getenv("ProgramData")
+	if pd == "" {
+		return updateDir()
+	}
+	return filepath.Join(pd, "LaptopToolbox", "stage")
+}
+
+// stageHelperPath: مسار المساعد اللي بيتشغّل مرفوع.
+func stageHelperPath() string { return filepath.Join(stageDir(), "updater.exe") }
 func planPath() string   { return filepath.Join(updateDir(), "plan.json") }
 func resultPath() string { return filepath.Join(updateDir(), updateResultName) }
 
@@ -576,16 +592,73 @@ func fileSHA256(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-// checkCurExe: اسم البرنامج الحالي لازم يكون الاسم المعروف، ومش جوه مجلد التحديث.
+// checkCurExe: البرنامج مش جوه مجلد التحديث. الاسم مش شرط (1.4.10):
+// المتصفح بينزّل الملف باسم «LaptopToolbox (1).exe»، وكان الاسم بيرفض
+// التحديث الذاتي من غير سبب حقيقي — الاستبدال بيمشي على مسار الملف نفسه،
+// والأمان جاي من توقيع المانيفست والبصمة مش من الاسم.
+// exePathOf: نقطة قراءة مسار الملف الشغال — بتتبدل في الاختبارات.
+var exePathOf = os.Executable
+
+// checkPlanExe (1.4.11): الفحص اللي بيمشي جوه المساعد. المساعد بيشتغل من
+// نسخته هو جوه مجلد التحديث، فمقارنة المسار بـ os.Executable هناك غلط دايمًا
+// وكانت بتقفل التحديث الذاتي على كل الأجهزة. الصح هنا: مسار البرنامج اللي
+// المساعد اتشغّل بيه (argv) هو نفسه اللي في الخطة، ومش جوه مجلد التحديث.
+func checkPlanExe(p string) error {
+	if strings.TrimSpace(p) == "" {
+		return errors.New("مسار البرنامج الحالي مش معروف")
+	}
+	if insideDir(p, updateDir()) {
+		return errors.New("مسار البرنامج الحالي داخل مجلد التحديث")
+	}
+	if strings.TrimSpace(stageFallbackExe) != "" && !samePath(p, stageFallbackExe) {
+		return errors.New("مسار البرنامج في الخطة مش هو اللي اشتغل بيه المساعد")
+	}
+	return nil
+}
+
 func checkCurExe(p string) error {
-	base := filepath.Base(p)
-	if base != "LaptopToolbox.exe" && base != "LaptopToolbox" {
-		return fmt.Errorf("مسار البرنامج الحالي غير متوقع (%s)، والتحديث الذاتي يحتاج البرنامج باسمه الأصلي", base)
+	if strings.TrimSpace(p) == "" {
+		return errors.New("مسار البرنامج الحالي مش معروف")
+	}
+	// 1.4.11: المسار الحالي لازم يكون الملف الشغال نفسه. من غير الشرط ده
+	// خطة تحديث موقّعة كانت بتستبدل أي ملف عادي متسمّى في الخطة.
+	cur, err := exePathOf()
+	if err != nil {
+		return errors.New("مش قادر أعرف مسار البرنامج الشغال")
+	}
+	if !samePath(p, cur) {
+		return errors.New("مسار البرنامج الحالي مش هو الملف الشغال")
 	}
 	if insideDir(p, updateDir()) {
 		return errors.New("مسار البرنامج الحالي داخل مجلد التحديث")
 	}
 	return nil
+}
+
+// pathWarning (1.3.57): لو البرنامج شغال من مكان مش مكانه، ده بيبان في شريط
+// فوق اللوحة بجملة واحدة وإجراء واحد. قبل كده كانت الجملة مدفونة في سطر
+// تحت تاب التحديث، وضيّعت على المستخدم عشرين دقيقة وهو بيدوّر ليه التحديث
+// مش بيتركّب. الحالة دي بالظبط: نسخة اتحمّلت باسم «Unconfirmed 356503.exe»
+// من المتصفح وشغالة من مجلد مؤقت.
+func pathWarning() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return ""
+	}
+	exe = filepath.Clean(exe)
+	dir := filepath.Dir(exe)
+	const action = " اقفل البرنامج، ونزّل النسخة من صفحة الإصدارات، وحطها في مجلد ثابت زي C:\\LaptopToolbox، وشغّلها من هناك."
+	if tmp := os.TempDir(); tmp != "" {
+		t := strings.ToLower(filepath.Clean(tmp))
+		d := strings.ToLower(dir)
+		if d == t || strings.HasPrefix(d, t+string(filepath.Separator)) {
+			return "البرنامج شغال من مجلد مؤقت (مجلد تنزيلات المتصفح)، فالتحديث الذاتي مش هيشتغل منه." + action
+		}
+	}
+	if insideDir(exe, updateDir()) {
+		return "البرنامج شغال من مجلد التحديث، فالتحديث الذاتي مش هيشتغل منه. اقفل البرنامج وشغّله من مجلده الأصلي."
+	}
+	return ""
 }
 
 // stageVerdict: كل الشروط اللي لازم تتحقق قبل أي استبدال، من غير أي ثقة في argv.
@@ -602,7 +675,7 @@ func stageVerdict(pl updatePlan, now time.Time, current string) (*Manifest, erro
 	if !insideDir(pl.NewExe, updateDir()) {
 		return nil, fmt.Errorf("مسار النسخة الجديدة خارج مجلد التحديث: %s", pl.NewExe)
 	}
-	if err := checkCurExe(pl.CurExe); err != nil {
+	if err := checkPlanExe(pl.CurExe); err != nil {
 		return nil, err
 	}
 	got, err := fileSHA256(pl.NewExe)
@@ -659,7 +732,7 @@ func runUpdateStage(now time.Time, current string) error {
 
 	// Q3: ممنوع نشغّل مسار مش متحقق منه — نفس فحص مسار البرنامج الحالي.
 	spawnIfOK := func(p string) string {
-		if p != "" && checkCurExe(p) == nil {
+		if p != "" && checkPlanExe(p) == nil {
 			return p
 		}
 		return ""
@@ -674,12 +747,10 @@ func runUpdateStage(now time.Time, current string) error {
 	// S3/R5: نضّف مجلد التحديث في كل مسارات الخروج.
 	defer cleanupUpdateDir()
 
-	// أمان: ممنوع نطبّق تحديث من داخل برنامج مرفوع، لأن المساعد بيتكتب في مجلد
-	// المستخدم وممكن يُستبدل بين الكتابة والتشغيل (رفع صلاحيات محلي).
-	// البديل: زرار «اقفل وحدّث» بيخرج النسخة المرفوعة، والتحديث بيحصل من نسخة عادية.
-	if isElevated() {
-		return fail("البرنامج شغال كمسؤول، والتحديث الذاتي مقفول في الوضع ده عن قصد. اضغط «اقفل وحدّث» في اللوحة: البرنامج هيقفل نفسه ويفتح نسخة عادية تعمل التحديث.", "old_running", spawnIfOK(stageFallbackExe))
-	}
+	// 1.4.32: البرنامج بقى شغال مرفوع دايمًا، فالتحديث لازم يشتغل من نسخة مرفوعة.
+	// الحماية اللي كانت بتبرر الرفض (المساعد في مجلد المستخدم، ممكن يُستبدل بين
+	// الكتابة والتشغيل) اتحلّت من مكانها: المساعد بقى في ProgramData (كتابة
+	// الإداريين بس) وبيتأكد بالبصمة قبل التشغيل — شوف stageHelperPath/copySelfVerified.
 	b, err := os.ReadFile(planPath())
 	if err != nil {
 		return fail("لا توجد خطة تحديث صالحة: "+err.Error(), "old_running", spawnIfOK(stageFallbackExe))
@@ -697,7 +768,7 @@ func runUpdateStage(now time.Time, current string) error {
 	if curExe == "" {
 		return fail("لا أعرف مكان البرنامج الحالي، فلن ألمس أي ملف.", "none", "")
 	}
-	if cerr := checkCurExe(curExe); cerr != nil {
+	if cerr := checkPlanExe(curExe); cerr != nil {
 		return fail(cerr.Error(), "old_running", spawnIfOK(stageFallbackExe))
 	}
 	m, err := stageVerdict(pl, now, current)
@@ -711,7 +782,9 @@ func runUpdateStage(now time.Time, current string) error {
 	old := curExe + ".old"
 	_ = os.Remove(old)
 	if err := waitRename(curExe, old, stageReleaseWait); err != nil {
-		return fail("لم يُغلق البرنامج في الوقت المتوقع.", "old_running", spawnIfOK(curExe))
+		// 1.4.43: البرنامج القديم لسه ماسك الملف — بنقولها بالعربي وبأمر الإغلاق،
+		// مش «لم يُغلق في الوقت المتوقع» وخلاص.
+		return fail("البرنامج القديم لسه شغال وماسك ملف البرنامج، فمقدرتش أستبدله. "+manualKillHint(0), "old_running", spawnIfOK(curExe))
 	}
 	if err := waitRename(pl.NewExe, curExe, 30*time.Second); err != nil {
 		_ = os.Rename(old, curExe)
@@ -867,6 +940,8 @@ var swapBack = func(oldExe, curExe string) error {
 func cleanupUpdateBinaries() {
 	_ = os.Remove(filepath.Join(updateDir(), "updater.exe"))
 	_ = os.Remove(filepath.Join(updateDir(), "updater.exe.old"))
+	_ = os.Remove(stageHelperPath())
+	_ = os.Remove(stageHelperPath() + ".old")
 }
 
 // cleanupUpdateDir: مفيش ملفات مساعدة تفضل بعد أي نتيجة.
@@ -874,6 +949,8 @@ func cleanupUpdateDir() {
 	_ = os.Remove(planPath())
 	_ = os.Remove(filepath.Join(updateDir(), "updater.exe"))
 	_ = os.Remove(filepath.Join(updateDir(), "updater.exe.old"))
+	_ = os.Remove(stageHelperPath())
+	_ = os.Remove(stageHelperPath() + ".old")
 	_ = os.Remove(helperBeatPath())
 }
 
@@ -890,6 +967,45 @@ func copySelf(cur, dst string) error {
 		return err
 	}
 	return os.WriteFile(dst, b, 0o700)
+}
+
+// copySelfVerified: بينسخ البرنامج للمساعد وبيتأكد إن النسخة اللي اتحضّرت هي
+// بالظبط النسخة اللي شغالة (بصمة SHA-256). لو مختلفين، مفيش تشغيل.
+func copySelfVerified(cur, dst string) error {
+	want, err := fileSHA256(cur)
+	if err != nil {
+		return errors.New("مش قادر أقرا النسخة الحالية")
+	}
+	_ = os.Remove(dst)
+	if err := copySelf(cur, dst); err != nil {
+		return err
+	}
+	got, err := fileSHA256(dst)
+	if err != nil || !strings.EqualFold(got, want) {
+		_ = os.Remove(dst)
+		return errors.New("نسخة المساعد مش مطابقة للنسخة الشغالة")
+	}
+	return nil
+}
+
+// stagedHelperOK: التحقق الحقيقي قبل تشغيل المساعد — بصمة الملف المحضّر لازم
+// تساوي بصمة النسخة الشغالة بالظبط. copySelfVerified بيتأكد من النسخ وقت
+// الكتابة؛ الدالة دي بتعيد الفحص لحظة التشغيل، فلو أي حاجة غيّرت الملف بعد
+// التحضير (أو حطت ملف تاني مكانه) مفيش تشغيل خالص.
+func stagedHelperOK(staged, cur string) error {
+	want, err := fileSHA256(cur)
+	if err != nil {
+		return errors.New("مش قادر أقرا النسخة الشغالة")
+	}
+	got, err := fileSHA256(staged)
+	if err != nil {
+		return errors.New("مش قادر أقرا نسخة المساعد")
+	}
+	if !strings.EqualFold(got, want) {
+		_ = os.Remove(staged)
+		return errors.New("نسخة المساعد مش مطابقة للنسخة الشغالة، ومش هتشتغل")
+	}
+	return nil
 }
 
 // registerUpdate: الفحص والتثبيت. مفيش تنزيل من غير تحقق، ومفيش تثبيت من غير طلب صريح.
@@ -961,10 +1077,9 @@ func selfUpdate(now time.Time) (string, error) {
 }
 
 func selfUpdateLocked(now time.Time) (string, error) {
-	// أمان: نفس القاعدة — مفيش تحديث من نسخة مرفوعة.
-	if isElevated() {
-		return "", errors.New("البرنامج شغال كمسؤول، والتحديث الذاتي مقفول في الوضع ده عن قصد. اضغط «اقفل وحدّث» في اللوحة.")
-	}
+	// 1.4.32: التحديث الذاتي مسموح والبرنامج مرفوع. الأمان بقى في مكان
+	// المساعد (ProgramData محمي) وفي التحقق من بصمته قبل التنفيذ، مش في رفض
+	// التحديث — الرفض ده كان بيحبس المستخدم على نسخة قديمة.
 	if remoteBusy() {
 		return "", errors.New("هناك جلسة تحكم من الهاتف جارية. أغلقها أولًا ثم حدّث.")
 	}
@@ -1004,11 +1119,22 @@ func selfUpdateLocked(now time.Time) (string, error) {
 		return "", errors.New("بدأت جلسة تحكم في الأثناء. أُلغي التحديث.")
 	}
 	_ = os.Remove(helperBeatPath())
-	helper := filepath.Join(updateDir(), "updater.exe")
-	if err := copySelf(cur, helper); err != nil {
+	helper := stageHelperPath()
+	if err := os.MkdirAll(stageDir(), 0o755); err != nil {
+		updating.Store(false)
+		cleanupUpdateDir()
+		return "", errors.New("لا أستطيع تجهيز مجلد المساعد: " + err.Error())
+	}
+	if err := copySelfVerified(cur, helper); err != nil {
 		updating.Store(false)
 		cleanupUpdateDir()
 		return "", errors.New("لا أستطيع تجهيز المساعد: " + err.Error())
+	}
+	// 1.4.32: إعادة تحقق قبل التشغيل — مش بس وقت النسخ.
+	if err := stagedHelperOK(helper, cur); err != nil {
+		updating.Store(false)
+		cleanupUpdateDir()
+		return "", errors.New("لا أستطيع تشغيل المساعد: " + err.Error())
 	}
 	if _, err := spawnDetached(helper, "--apply-update", cur); err != nil {
 		updating.Store(false)
@@ -1166,9 +1292,10 @@ func startUpdateChecker() {
 // registerUpdateNotice: الإشعار اللي الواجهة بتقراه — قراءة بس.
 func registerUpdateNotice(mux *http.ServeMux) {
 	mux.HandleFunc("/api/update/notice", guard(func(w http.ResponseWriter, r *http.Request) {
+		pw := pathWarning()
 		n, ok := readNotice()
 		if !ok {
-			js(w, map[string]any{"ok": true, "version": "", "newer": false, "current": version})
+			js(w, map[string]any{"ok": true, "version": "", "newer": false, "current": version, "pathWarn": pw})
 			return
 		}
 		newer := false
@@ -1176,6 +1303,6 @@ func registerUpdateNotice(mux *http.ServeMux) {
 			newer = true
 		}
 		js(w, map[string]any{"ok": true, "version": n.Version, "notes": n.Notes, "at": n.At,
-			"newer": newer, "current": version})
+			"newer": newer, "current": version, "pathWarn": pw})
 	}))
 }
