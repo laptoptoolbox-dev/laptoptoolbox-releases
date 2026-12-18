@@ -44,7 +44,7 @@ func idleSince() time.Duration {
 
 // idleBusyCore: الشغل اللي بيتقري من غير أي قفل بيتعارض مع rMu.
 // (rState بيمسك rMu وبيقرا الحالة، فممنوع ننده remoteBusy من جوّه.)
-// التغطية لازم تكون زي appBusy() وزيادة: تحديث، تنظيف/تسريع (cleanMu)،
+// التغطية لازم تكون زي appBusy() وزيادة: تحديث، تنظيف/تسريع،
 // فحص الجهاز (scanBusy)، نسخة احتياطية (bkRunning)، تحديث ويندوز، نقطة
 // استعادة، تفعيل حماية، إصلاح مكوّنات.
 func idleBusyCore() bool {
@@ -59,10 +59,9 @@ func idleBusyCore() bool {
 	if lcuRunning() || restoreRunning() || restoreEnableSnapshot().Phase == "running" {
 		return true
 	}
-	if !cleanMu.TryLock() {
+	if cleanRunningNow() {
 		return true
 	}
-	cleanMu.Unlock()
 	if scanBusy() || backupRunning() {
 		return true
 	}

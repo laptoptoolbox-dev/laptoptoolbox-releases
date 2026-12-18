@@ -44,6 +44,7 @@
       <button class="opt" data-chat="chan">القناة</button>
       <button class="opt" data-chat="selftest">اختبر البرنامج</button>
       <button class="opt" data-tab="log">التراجع والتشخيص</button>
+      <button class="opt" data-tab="approvals">الموافقات</button>
     </div>
     <div class="chatin" id="chatin">
       <input id="chatask" type="text" placeholder="اكتب اللي محتاجه… مثلاً: وفّر مساحة" autocomplete="off">
@@ -344,6 +345,11 @@
     <div class="row"><button id="baisend" class="btn">ابعت</button><button id="baistop" class="btn ghost" hidden>اقف</button></div>
   </div>
   <div class="note" id="airo">قراءة فقط: البرنامج بيدوّر ويعرض ويكلّم سيرفر شغّال إنت اللي شغّلته. مفيش أي حاجة بتتشغّل أو بتتقفل أو بتتنزّل من هنا.</div>
+</section>
+<section id="approvals" hidden>
+  <div class="note">كل أمر مستني ضغطتك بيتجمع هنا في مكان واحد. «نفّذ» بيشغّله، «إلغاء» بيرميه. البند بيختفي أول ما تخلص منه.</div>
+  <div class="row"><button id="bapprrefresh" class="btn ghost">حدّث القايمة</button></div>
+  <div id="apprlist" class="note">مفيش أوامر مستنية.</div>
 </section>
 <section id="log" hidden>
   <div class="note">مقترح — مش بيتنفّذ: السجل عرض بس، مابيغيّرش أي حاجة.</div>

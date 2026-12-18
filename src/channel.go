@@ -1600,6 +1600,12 @@ func lcuSpaceNote(sum map[string]any) string {
 
 // runCommand: تنفيذ الأوامر المسموحة بس، وكل حاجة جوه مجلد البرنامج.
 func runCommand(c *command) (map[string]any, error) {
+	// 1.4.57: قفل على المورد نفسه. أمرين على نفس المورد = التاني بيترفض باسم المورد.
+	if err := resClaimFor(c.Cmd, c.ID); err != nil {
+		logEv("resource-busy", map[string]any{"cmd": c.Cmd, "why": firstN(err.Error(), 120)})
+		return nil, err
+	}
+	defer resRelease(c.Cmd, c.ID)
 	switch c.Cmd {
 	case "ping":
 		return map[string]any{"version": version, "up": int(time.Since(startedAt).Seconds()),
@@ -2183,7 +2189,21 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 				return fmt.Sprintf("آخر تنفيذ: دفعة تنظيف من %d بند (%s)، نجح %d، تحرّر %d ميجابايت",
 					len(r.Batch), strings.Join(names, "، "), okN, freedMB)
 			}
-			return fmt.Sprintf("آخر تنفيذ %s: أُفرغ %d بايت، اتمسح %d، فشل %d، الأسباب: %v", r.Item, r.Freed, r.Deleted, r.Failed, r.Reasons)
+			// 1.4.57: الرقم اللي يهم: اتمسح كام، واتخطى كام وليه — بأسباب عربية.
+			line := fmt.Sprintf("آخر تنفيذ %s: تحرّر %s، اتمسح %d ملف، واتخطى %d", r.Item, humanBytes(r.Freed), r.Deleted, r.Failed)
+			if len(r.Reasons) > 0 {
+				keys := make([]string, 0, len(r.Reasons))
+				for k := range r.Reasons {
+					keys = append(keys, k)
+				}
+				sortStrings(keys)
+				parts := make([]string, 0, len(keys))
+				for _, k := range keys {
+					parts = append(parts, k+" ("+strconv.Itoa(r.Reasons[k])+")")
+				}
+				line += ". أسباب التخطي: " + strings.Join(parts, " · ")
+			}
+			return line
 		}
 		return "مفيش تنفيذ تنظيف مسجّل"
 	case "log":

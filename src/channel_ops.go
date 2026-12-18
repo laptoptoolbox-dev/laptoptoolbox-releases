@@ -722,10 +722,11 @@ func cleanApply(arg string, now time.Time) (map[string]any, error) {
 		}
 		targets = append(targets, t)
 	}
-	if !cleanMu.TryLock() {
-		return nil, errors.New("هناك عملية تنظيف جارية")
+	// 1.4.58: قفل واحد على المورد — نفس اللي التنظيف بياخده.
+	if err := resClaim("clean-apply", "clean-op"); err != nil {
+		return nil, err
 	}
-	defer cleanMu.Unlock()
+	defer resRelease("clean-apply", "clean-op")
 
 	_, drive := sysVars()
 	before, _, _ := opsFree(drive + `\`)

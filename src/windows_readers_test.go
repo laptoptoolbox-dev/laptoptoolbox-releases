@@ -101,4 +101,9 @@ func TestWindowsInstallReaders(t *testing.T) {
 	if strings.Contains(a.Lines[1], "مش مقروء") {
 		t.Fatalf("سطر القرص قال مش مقروء وجهاز حقيقي: %q", a.Lines[1])
 	}
+
+	// 1.4.58: إثبات المنضّف على ويندوز حقيقي — شجرة بأحجام معروفة، بايتات
+	// مقيسة (مش صفر)، وتنظيف متزامن بيترفض. بيتنده هنا لأن الوركفلاو الحالية
+	// بتشغّل التست ده على windows-latest.
+	t.Run("cleaner", func(t *testing.T) { runCleanerRealWindows(t) })
 }

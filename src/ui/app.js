@@ -716,7 +716,7 @@ async function showSpeed() {
 // 1.4.16: مفيش تابات ولا شريط جانبي. كل قسم بقى زرار عادي في الشات،
 // والضغط عليه بيفتح القسم تحت الشات. «صحة الجهاز» هي الشاشة الافتراضية
 // (الشات نفسه جواها)، فبتفضل ظاهرة دايمًا.
-const PANELS = ['health', 'advisor', 'autoagent', 'accel', 'clean', 'space', 'sec', 'tools', 'update', 'install', 'remote', 'ai', 'log'];
+const PANELS = ['health', 'advisor', 'autoagent', 'accel', 'clean', 'space', 'sec', 'tools', 'update', 'install', 'remote', 'ai', 'log', 'approvals'];
 
 function openPanel(id) {
   PANELS.forEach((pid) => {
@@ -777,6 +777,7 @@ document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click
   if (id === 'clean') cleanListLoad();
   if (id === 'autoagent') aaLoad();
   if (id === 'install') isoRamNote();
+  if (id === 'approvals') apprLoad();
   if (id === 'log') {
     try {
       const arr = await fetch('/api/log').then((r) => r.json());
@@ -853,13 +854,25 @@ async function netLine() {
   if (!elx) return;
   elx.textContent = 'شغال محليًا';
   elx.classList.remove('off');
+  let why = '';
   try {
     const r = await post('/api/update/check');
-    if (r && r.ok === false) throw new Error('x');
+    if (r && r.ok === false) why = (r.why || 'السيرفر مش رادّ');
   } catch (e) {
-    elx.textContent = 'مفيش اتصال — الأوامر المحلية شغالة، والتنزيل والتحديث محتاجين نت';
-    elx.classList.add('off');
+    why = errText(e);
   }
+  if (!why) return;
+  // 1.4.57: «مفيش اتصال» كانت كذبة لما القناة شغالة والمانيفست بس هو اللي فشل.
+  // بنسأل القناة الأول، وبنقول الحقيقة: القناة شغالة، وفحص التحديث هو اللي فشل.
+  let chanOn = false;
+  try {
+    const c = await fetch('/api/channel').then((x) => x.json());
+    chanOn = !!(c && c.on);
+  } catch (e) { chanOn = false; }
+  elx.textContent = chanOn
+    ? 'القناة شغالة والأوامر بتوصل. فحص التحديث هو اللي مش رادّ: ' + why
+    : 'مفيش اتصال — الأوامر المحلية شغالة، والتنزيل والتحديث محتاجين نت';
+  elx.classList.add('off');
 }
 setTimeout(netLine, 1200);
 
@@ -2850,6 +2863,7 @@ const MIH = {
   ai: { k: 'الأدوات', t: 'المحرك المحلي', d: 'موديل مفتوح على جهازك: البرنامج بيدوّر على سيرفر شغال، بيعرض موديلاته، وبيكلّمه من هنا. مفيش حاجة بتطلع من الجهاز.' },
   update: { k: 'الأدوات', t: 'تحديث البرنامج', d: 'النسخة اللي عندك، والنسخة الجديدة لما تبقى موجودة، والتثبيت بضغطة منك.' },
   log: { k: 'الأدوات', t: 'السجل', d: 'كل حدث: إمتى، إيه، والنتيجة. والفلترة فوق الجدول.' },
+  approvals: { k: 'الأدوات', t: 'الموافقات', d: 'كل أمر مستني ضغطتك في مكان واحد: نفّذ أو الغِ. البند بيختفي أول ما تخلص منه.' },
 };
 
 function mihrabHeader(tab) {
@@ -3103,3 +3117,81 @@ const bisoprep = $('#bisoprep'); if (bisoprep) bisoprep.addEventListener('click'
 const bisorun = $('#bisorun'); if (bisorun) bisorun.addEventListener('click', isoRun);
 
 // 1.4.16: مفيش قائمة جانبية ولا زرار يفتحها — كل الأقسام أزرار في الشات.
+
+// 1.4.57: تاب «الموافقات» — كل أمر مستني ضغطة في مكان واحد.
+// البند بيختفي أول ما يتنفّذ أو يتلغي، والقايمة بتتحدّث كل ٥ ثواني وهي مفتوحة.
+let apprTimer = null;
+
+async function apprDecide(id, hash, approve) {
+  try {
+    const r = await fetch('/api/channel/decide', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ID: id, Hash: hash, Approve: !!approve }),
+    }).then((x) => x.json());
+    if (!r || r.ok !== true) {
+      chatBubble((approve ? 'مقدرتش أنفّذ: ' : 'مقدرتش ألغي: ') + ((r && r.why) || 'رد غير متوقع من البرنامج'), 'bot');
+    } else {
+      chatBubble(approve ? 'اتنفّذ الأمر.' : 'اتلغى الأمر.', 'bot');
+    }
+  } catch (e) {
+    chatBubble('مقدرتش أوصل للبرنامج: ' + errText(e), 'bot');
+  }
+  apprLoad();
+}
+
+async function apprLoad() {
+  const box = $('#apprlist');
+  if (!box) return;
+  let items = [];
+  try {
+    const r = await fetch('/api/channel/pending').then((x) => x.json());
+    items = (r && r.items) || [];
+  } catch (e) {
+    box.textContent = 'مش قادر أقرا الأوامر المستنية: ' + errText(e);
+    return;
+  }
+  if (!items.length) {
+    box.textContent = 'مفيش أوامر مستنية.';
+    return;
+  }
+  box.textContent = '';
+  items.forEach((it) => {
+    const row = document.createElement('div');
+    row.className = 'apprrow';
+    const name = document.createElement('div');
+    name.className = 'note';
+    name.textContent = (it.title || it.cmd || 'أمر') + (it.preview ? ' — ' + it.preview : '');
+    row.appendChild(name);
+    if (it.content) {
+      const det = document.createElement('div');
+      det.className = 'note';
+      det.textContent = it.content;
+      row.appendChild(det);
+    }
+    const btns = document.createElement('div');
+    btns.className = 'row';
+    const ok = document.createElement('button');
+    ok.className = 'btn';
+    ok.textContent = 'نفّذ';
+    ok.addEventListener('click', () => apprDecide(it.id, it.hash, true));
+    const no = document.createElement('button');
+    no.className = 'btn ghost';
+    no.textContent = 'إلغاء';
+    no.addEventListener('click', () => apprDecide(it.id, it.hash, false));
+    btns.appendChild(ok);
+    btns.appendChild(no);
+    row.appendChild(btns);
+    box.appendChild(row);
+  });
+}
+
+(function apprWire() {
+  const b = $('#bapprrefresh');
+  if (b) b.addEventListener('click', apprLoad);
+  // تحديث دوري بس والتاب مفتوح — مفيش نداءات في الخلفية.
+  setInterval(() => {
+    const sec = $('#approvals');
+    if (sec && !sec.hidden) apprLoad();
+  }, 5000);
+})();
