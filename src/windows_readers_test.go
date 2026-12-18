@@ -73,7 +73,7 @@ func TestWindowsInstallReaders(t *testing.T) {
 	// ٥) التحويل النهائي من المسار الحقيقي: probeInstall نفسها (بتدمج كل
 	// الأجزاء في خريطة واحدة) — مش نسخة يدوية، عشان نثبت إن الدمج مش بيضيّع
 	// مفاتيح زي عدد البرامج.
-	merged, mergeErr := probeInstall()
+	merged, mergeErr := probeInstall(nil)
 	t.Logf("MERGED err=%q keys=%d", mergeErr, len(merged))
 	for _, k := range []string{"Caption", "Build", "DisplayVersion", "RAM", "Free", "Total", "Apps", "Sized", "Firmware", "SecureBoot", "Tpm"} {
 		t.Logf("MERGED key %s = %v", k, merged[k])
@@ -101,4 +101,9 @@ func TestWindowsInstallReaders(t *testing.T) {
 	if strings.Contains(a.Lines[1], "مش مقروء") {
 		t.Fatalf("سطر القرص قال مش مقروء وجهاز حقيقي: %q", a.Lines[1])
 	}
+
+	// 1.4.58: إثبات المنضّف على ويندوز حقيقي — شجرة بأحجام معروفة، بايتات
+	// مقيسة (مش صفر)، وتنظيف متزامن بيترفض. بيتنده هنا لأن الوركفلاو الحالية
+	// بتشغّل التست ده على windows-latest.
+	t.Run("cleaner", func(t *testing.T) { runCleanerRealWindows(t) })
 }

@@ -173,7 +173,7 @@ func stepsFor(d map[string]any) []string {
 func registerInstall(mux *http.ServeMux) {
 	mux.HandleFunc("/api/install/check", guard(func(w http.ResponseWriter, r *http.Request) {
 		logEv("install-check", nil)
-		data, errText := probeInstall()
+		data, errText := probeInstall(nil)
 		js(w, map[string]any{"ok": errText == "", "err": errText, "data": data, "iso": isoFiles(), "steps": stepsFor(data), "downloads": downloadsDir()})
 	}))
 
@@ -219,7 +219,7 @@ func registerInstall(mux *http.ServeMux) {
 	}))
 
 	mux.HandleFunc("/install-steps.txt", guard(func(w http.ResponseWriter, r *http.Request) {
-		data, _ := probeInstall()
+		data, _ := probeInstall(nil)
 		txt := "\ufeff" + strings.Join(stepsFor(data), "\r\n") + "\r\n"
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Content-Disposition", "attachment; filename=windows-install-steps.txt")

@@ -126,25 +126,25 @@ func TestWhoamiReportsPortAndElevation(t *testing.T) {
 	}
 }
 
-// ٦) الصفحة نفسها: عنصر «النسخة دي مقفولة» موجود، والنبضة بتظهره لما النبضة تفشل.
-// اختبار بنيوي (مش متصفح): بيفشل لو العنصر اتشال أو النبضة اتشالت أو مابقتش تلمس البانر.
+// ٦) 1.4.56: «النسخة دي مقفولة» اتشال من الواجهة بالكامل بطلب المستخدم —
+// مفيش قفل ذاتي أصلًا، فمفيش بانر يقول كده. النبضة والاتصال لسه موجودين.
 func TestPanelDeclaresDeadCopy(t *testing.T) {
 	html, err := uiFS.ReadFile("ui/index.html")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(html), `id="deadbanner"`) {
-		t.Fatal("مفيش بانر «النسخة دي مقفولة» في الصفحة")
+	if strings.Contains(string(html), `id="deadbanner"`) {
+		t.Fatal("بانر «النسخة دي مقفولة» لسه في الصفحة")
 	}
-	if !strings.Contains(string(html), "النسخة دي مقفولة") {
-		t.Fatal("نص البانر مش موجود")
+	if strings.Contains(string(html), "النسخة دي مقفولة") {
+		t.Fatal("نص «النسخة دي مقفولة» لسه في الصفحة")
 	}
 	js, err := uiFS.ReadFile("ui/app.js")
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := string(js)
-	for _, need := range []string{"async function beat()", "'/api/ping'", "#deadbanner", "setInterval(beat"} {
+	for _, need := range []string{"async function beat()", "'/api/ping'", "setInterval(beat"} {
 		if !strings.Contains(s, need) {
 			t.Fatalf("النبضة ناقصة: %q مش موجود في app.js", need)
 		}
