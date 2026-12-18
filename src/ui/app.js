@@ -1484,10 +1484,8 @@ function sendActivity() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sendActivity(); });
 
 beat();
-{
-  const br = $('#bdeadretry');
-  if (br) br.addEventListener('click', beat);
-}
+// 1.4.56: زر «جرّب الاتصال تاني» و بانر «النسخة دي مقفولة» اتشالوا — مفيش قفل
+// ذاتي، فمفيش حالة «النسخة مقفولة» تتعرض للمستخدم.
 
 // 1.3.15: البورت وحالة الصلاحية والنسخة، من السيرفر الحي نفسه.
 (async () => {
@@ -1516,17 +1514,10 @@ function netWhy(e) {
   }
   return 'البرنامج نفسه مش شغال دلوقتي، فاللوحة مش قادرة تكلّمه. شغّل LaptopToolbox.exe من أيقونته، واللوحة دي هتوصل تاني لوحدها أول ما يرجع.';
 }
-function showDead(msg) {
-  const b = $('#deadbanner');
-  if (!b) return;
-  const t = $('#deadtext');
-  if (t && msg) t.textContent = msg;
-  b.hidden = false;
-}
-function hideDead() {
-  const b = $('#deadbanner');
-  if (b) b.hidden = true;
-}
+// 1.4.56: مفيش بانر قفل في الواجهة. البرنامج مبيقفلش نفسه، والفشل بيظهر
+// كرسالة عادية في مكانه، مش كإعلان إن «النسخة مقفولة».
+function showDead(msg) { if (msg) banner(msg); }
+function hideDead() {}
 
 // 1.3.47: مهلة لكل مسار على قد شغله. سقف واحد للكل (٢٠ ثانية) كان بيخلي
 // اللوحة تقول «البرنامج ما ردّش» والسيرفر بيكمّل وينجح — رسالة كاذبة.

@@ -136,6 +136,37 @@ func repairLastLine(events []logEvent) (string, bool) {
 		}
 	}
 
+	// 1.4.56: آخر إصلاح مكوّنات مستقل (dism-repair) — sfc/restorehealth لوحدهم.
+	// الوحدة المحفوظة (حكم + دليل + وقت) هي المرجع، والسجل بديل لو مفيش وحدة.
+	standalone := ""
+	if u, ok := loadResultUnit("dism-repair"); ok {
+		standalone = "آخر إصلاح (" + u.At.Local().Format("2006-01-02 15:04") + "): " + scrubOut(u.Verdict)
+	}
+	for i := len(events) - 1; standalone == "" && i >= 0; i-- {
+		e := events[i]
+		if e.Ev != "dism-repair-done" && e.Ev != "dism-repair-fail" {
+			continue
+		}
+		at := ""
+		if !e.T.IsZero() {
+			at = e.T.Local().Format("2006-01-02 15:04")
+		}
+		step, _ := e.M["step"].(string)
+		name := "فحص ملفات النظام"
+		if step == dismStepHeal {
+			name = "إصلاح المكوّنات"
+		}
+		if e.Ev == "dism-repair-fail" {
+			why, _ := e.M["why"].(string)
+			standalone = "آخر " + name + " (" + at + ") وقف: " + firstN(scrubOut(why), 200)
+		} else if v, _ := e.M["verdict"].(string); v != "" {
+			standalone = "آخر " + name + " (" + at + "): " + scrubOut(v) + " (كود " + logNum(e.M["code"]) + ")"
+		} else {
+			standalone = "آخر " + name + " (" + at + ") خلص بكود " + logNum(e.M["code"]) + " — الحكم مش متسجّل في السجل"
+		}
+		break
+	}
+
 	// آخر محاولة تحديث ويندوز
 	lcu := ""
 	for i := len(events) - 1; i >= 0; i-- {
@@ -184,7 +215,7 @@ func repairLastLine(events []logEvent) (string, bool) {
 		break
 	}
 
-	if flow == "" && lcu == "" && hang == "" {
+	if flow == "" && lcu == "" && hang == "" && standalone == "" {
 		return "مفيش سجل إصلاح أو تحديث على الجهاز", false
 	}
 	out := []string{}
@@ -193,6 +224,9 @@ func repairLastLine(events []logEvent) (string, bool) {
 	}
 	if lcu != "" {
 		out = append(out, lcu)
+	}
+	if standalone != "" {
+		out = append(out, standalone)
 	}
 	if hang != "" {
 		out = append(out, hang)

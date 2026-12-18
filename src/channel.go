@@ -1713,7 +1713,12 @@ func runCommand(c *command) (map[string]any, error) {
 		line, at := getLastSelftest()
 		return map[string]any{"ok": line != "", "line": line, "at": at}, nil
 	case "install-advice":
-		d, why := probeInstall()
+		// 1.4.56: أول ما أرقام الأقراص تتقرا بتتنشر لوحدها — مش بنستنى
+		// باقي الأجزاء (البرامج، TPM، الوندوز) لو واحدة منهم علّقت.
+		d, why := probeInstall(func(part map[string]any) {
+			part["line"] = installAdviceLine(part, "")
+			publishResult(c, part, true, "")
+		})
 		out := map[string]any{"ok": why == "", "probe": d}
 		if why != "" {
 			out["why"] = why
@@ -2227,7 +2232,13 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		}
 		return "بند الإصلاح اتنفّذ"
 	case "install-advice":
-		d, why := probeInstall()
+		if sum != nil && sum["partial"] == true {
+			if line, _ := sum["line"].(string); line != "" {
+				return "قراءة الأقراص (لسه بتكمل): " + line
+			}
+			return "قراءة الأقراص (لسه بتكمل)"
+		}
+		d, why := probeInstall(nil)
 		return installAdviceLine(d, why)
 	case "backup-start":
 		if why, _ := sum["why"].(string); why != "" {

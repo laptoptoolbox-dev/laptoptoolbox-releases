@@ -137,9 +137,14 @@ func dismRepairCmd(c *command, now time.Time) (map[string]any, error) {
 }
 
 func dismRepairWorker(c *command, step string) {
-	sum := map[string]any{"step": step}
+	cycle := beginCycle("dism-repair", time.Now())
+	sum := map[string]any{"step": step, "cycle": cycle}
 	fail := func(why string, code int) {
 		dismSet(func(s *dismState) { s.Phase = "failed"; s.Why = why; s.Code = code; s.Ended = time.Now() })
+		setCyclePhase(cycle, stFailed, time.Now())
+		// 1.4.56: الفشل بيتخزن كوحدة كاملة كمان — حكمه سببه ودليله.
+		_ = saveResultUnit(resultUnit{Kind: "dism-repair", Cycle: cycle,
+			Verdict: "فشل: " + scrubOut(why), Evidence: scrubOut(why), At: time.Now()})
 		logEv("dism-repair-fail", map[string]any{"step": step, "why": why, "code": code})
 		sum["ok"] = false
 		sum["why"] = why
@@ -172,10 +177,28 @@ func dismRepairWorker(c *command, step string) {
 	if out != "" {
 		sum["out"] = out
 	}
+	verdict := ""
 	if step == dismStepSFC {
-		sum["verdict"] = sfcVerdict(out)
+		verdict = sfcVerdict(out)
+		sum["verdict"] = verdict
 	}
-	logEv("dism-repair-done", map[string]any{"step": step, "code": code})
+	if verdict == "" {
+		verdict = "غير معروف"
+	}
+	// 1.4.56: الوحدة الكاملة — حكم + دليل (آخر الناتج) + وقت + إصدار القواعد.
+	// الدليل فاضي = الوحدة مش مقبولة، والعرض بيقول «غير معروف» مش نجاح.
+	if err := saveResultUnit(resultUnit{Kind: "dism-repair", Cycle: cycle,
+		Verdict: verdict, Evidence: out, At: time.Now()}); err != nil {
+		logEv("result-unit-save-fail", map[string]any{"why": firstN(err.Error(), 120)})
+	}
+	setCyclePhase(cycle, stMeasured, time.Now())
+	ev := map[string]any{"step": step, "code": code, "cycle": cycle}
+	if verdict != "" && verdict != "غير معروف" {
+		// 1.4.56 (مراجعة QA): «خلص بكود 0» مش حكم. الحكم نفسه بيتكتب في
+		// السجل، فاللي يقرا السجل بعد إعادة الفتح يعرف نتيجته.
+		ev["verdict"] = verdict
+	}
+	logEv("dism-repair-done", ev)
 	if c != nil {
 		publishResult(c, sum, true, "")
 	}

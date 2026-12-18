@@ -19,7 +19,7 @@
 <div id="chanresult" class="note" hidden></div>
 <div id="envbar" class="note" hidden></div>
 <div class="note" id="unsignnote">البرنامج مش موقّع بشهادة توقيع (قرار متفق عليه لتوفير التكلفة). فلو ويندوز أو Defender حذّر إن الملف غير معروف، ده متوقع ومش دليل إن فيه فيروس — البرنامج مكتوب بلغة Go ومفيش فيه أي كود .NET.</div>
-<div id="deadbanner" class="dead" hidden><b>النسخة دي مقفولة.</b> <span id="deadtext">البرنامج اللي كان بيخدم الصفحة دي مش شغال دلوقتي، فأي رقم فوق قديم. اقفل التاب ده، وشغّل LaptopToolbox.exe مرة تانية — هو بيفتح تاب اللوحة الصح بنفسه.</span> <button id="bdeadretry" class="btn sm">جرّب الاتصال تاني</button></div>
+<!-- 1.4.56: بانر «النسخة مقفولة» اتشال من الواجهة — مفيش قفل ذاتي أصلًا. -->
 <div id="cfgbanner" class="note" hidden></div>
 <main id="panels">
 <section id="health">
@@ -315,9 +315,7 @@
   <div class="row"><button id="renable" class="btn">فعّل التحكم</button><button id="rlock" class="btn ghost">أغلق الجلسة الآن</button><button id="rcopy" class="btn ghost">انسخ العنوان</button><button id="rcopycode" class="btn ghost">انسخ الكود</button></div>
   <div id="rinfo" class="note"></div>
 
-  <h2>الخروج التلقائي</h2>
-  <label class="note chk"><input type="checkbox" id="rkeepalive"> خليك شغال عشان الأوامر توصلك</label>
-  <div class="note">من غير المفتاح ده البرنامج بيقفل لوحده بعد ١٥ دقيقة من غير استخدام، وبيبلّغك قبلها بدقيقة. والبرنامج المقفول مش بيستقبل أوامر عن بُعد، فلو محتاج تبعته أوامر وهو مقفول، فعّل المفتاح.</div>
+  <div class="note">البرنامج بيفضل شغال لحد ما تقفله إنت — مفيش قفل تلقائي، ولا حتى بعد ساعات من غير استخدام.</div>
   <div id="ridle" class="note"></div>
   <div class="row qrbox"><img id="rqr" width="170" height="170" alt="QR للتحكم من الموبايل" hidden><div><div class="note">امسح الكود بكاميرا الهاتف بدلًا من كتابة العنوان.</div><div class="fp" id="rshort">----</div><div class="note">يجب أن يطابق هذا الرقم ما سيظهر على الهاتف؛ وإن اختلف فلا تُكمل.</div></div></div>
   <div class="note">الاتصال مشفّر بـTLS بشهادة داخلية في الوضعين. وفي المرة الأولى فقط يعرض الهاتف تحذير شهادة: اضغط Advanced ثم Proceed، ويجب أن تطابق البصمة أعلاه البصمة الظاهرة على الهاتف.<br>بصمة الشهادة: <b id="rcert">…</b></div>
