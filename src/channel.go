@@ -1400,9 +1400,43 @@ func runCommandBounded(c *command, d time.Duration) (map[string]any, error) {
 	case r := <-ch:
 		return r.sum, r.err
 	case <-time.After(d):
-		logEv("cmd-timeout", map[string]any{"id": c.ID, "cmd": c.Cmd})
-		return nil, errors.New("الأمر تعدّى المهلة القصوى، فاتساب من غير إكمال. والمراقبة شغالة.")
+		// 1.4.55: السطر بيسجل اسم الأمر والمدة وآخر خطوة معروفة.
+		logEv("cmd-timeout", map[string]any{"id": c.ID, "cmd": c.Cmd,
+			"secs": int(d.Seconds()), "step": cmdStepText(c)})
+		return nil, errors.New("الأمر تعدّى المهلة القصوى (" + itoa(int(d.Seconds())) +
+			" ثانية) فاتساب، والقناة اتحررت. آخر خطوة: " + cmdStepText(c))
 	}
+}
+
+// cmdStepText (1.4.55): آخر خطوة معروفة للأمر اللي اتعلّق — من حالة المهام
+// اللي البرنامج بيسجلها أصلًا. مفيش اختراع: لو مفيش حالة، بنقول كده.
+func cmdStepText(c *command) string {
+	if c == nil {
+		return "غير معروفة"
+	}
+	switch c.Cmd {
+	case "repair-flow", "repair-flow-progress":
+		if s := flowSnapshot(); s.Phase != "" {
+			return "مسار الإصلاح: " + s.Phase + "/" + s.Step
+		}
+	case "lcu-start", "lcu-progress":
+		if s := lcuSnapshot(); s.Phase != "" {
+			return "تحديث ويندوز: " + s.Phase
+		}
+	case "dism-repair", "dism-repair-progress":
+		if s := dismSnapshot(); s.Phase != "" {
+			return "إصلاح المكوّنات: " + s.Phase
+		}
+	case "restore-point", "restore-progress":
+		if s := restoreSnapshot(); s.Phase != "" {
+			return "نقطة الاستعادة: " + s.Phase
+		}
+	case "install-advice":
+		return "قراءة أجزاء جهاز التسطيب (٤ أجزاء متوازية)"
+	case "diag":
+		return "جمع قراءات التشخيص"
+	}
+	return "من غير خطوة مسجّلة"
 }
 
 // cmdFirstReply (1.4.6): قد إيه القناة بتستنى نتيجة الأمر قبل ما ترد «بدأ» وتكمّل
@@ -1452,21 +1486,45 @@ func runChannelCommand(c *command) (sum map[string]any, err error, finished bool
 	}()
 	select {
 	case r := <-done:
+		// 1.4.55: القناة بتتحرر أول ما النتيجة تبقى معروفة، قبل أي نشر —
+		// النشر لو علّق كان بيخلي القناة محجوزة للأبد (حصل فعلًا 18 ديسمبر).
 		bgFree()
 		return r.sum, r.err, true
 	case <-time.After(cmdFirstReply):
 		go func() {
 			r := <-done
+			bgFree()
 			ok := r.err == nil
 			why := ""
 			if r.err != nil {
 				why = firstN(r.err.Error(), 200)
 			}
 			logEv("cmd", map[string]any{"id": c.ID, "cmd": c.Cmd, "ok": ok, "why": why, "bg": true})
-			publishResult(c, r.sum, ok, why)
-			bgFree()
+			publishBounded(c, r.sum, r.err)
 		}()
 		return nil, nil, false
+	}
+}
+
+// publishTimeout (1.4.55): النشر نفسه له سقف. لو علّق بيتسجل وبيتساب،
+// والقناة بتفضل شغالة.
+var publishTimeout = 20 * time.Second
+
+func publishBounded(c *command, sum map[string]any, err error) {
+	ok := err == nil
+	why := ""
+	if err != nil {
+		why = firstN(err.Error(), 200)
+	}
+	done := make(chan struct{}, 1)
+	go func() {
+		publishResult(c, sum, ok, why)
+		done <- struct{}{}
+	}()
+	select {
+	case <-done:
+	case <-time.After(publishTimeout):
+		logEv("publish-timeout", map[string]any{"cmd": c.Cmd, "id": c.ID, "secs": int(publishTimeout.Seconds())})
 	}
 }
 

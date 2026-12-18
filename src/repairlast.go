@@ -162,7 +162,29 @@ func repairLastLine(events []logEvent) (string, bool) {
 		break
 	}
 
-	if flow == "" && lcu == "" {
+	// 1.4.55: آخر أمر اتعلّق — بيسجل اسمه ومدته وآخر خطوة.
+	hang := ""
+	for i := len(events) - 1; i >= 0; i-- {
+		e := events[i]
+		if e.Ev != "cmd-timeout" && e.Ev != "publish-timeout" {
+			continue
+		}
+		at := ""
+		if !e.T.IsZero() {
+			at = e.T.Local().Format("2006-01-02 15:04")
+		}
+		cmd, _ := e.M["cmd"].(string)
+		step, _ := e.M["step"].(string)
+		if e.Ev == "publish-timeout" {
+			hang = "آخر تعليق في نشر النتيجة (" + at + "): الأمر " + scrubOut(cmd) + " — اتساب والنشر ماخلصش"
+		} else {
+			hang = "آخر أمر اتعلّق (" + at + "): " + scrubOut(cmd) + " بعد " + logNum(e.M["secs"]) +
+				" ثانية — آخر خطوة: " + scrubOut(step) + " — القناة اتحررت"
+		}
+		break
+	}
+
+	if flow == "" && lcu == "" && hang == "" {
 		return "مفيش سجل إصلاح أو تحديث على الجهاز", false
 	}
 	out := []string{}
@@ -171,6 +193,9 @@ func repairLastLine(events []logEvent) (string, bool) {
 	}
 	if lcu != "" {
 		out = append(out, lcu)
+	}
+	if hang != "" {
+		out = append(out, hang)
 	}
 	return strings.Join(out, " · "), true
 }
