@@ -102,7 +102,69 @@ func runInstallPart(p psPart) (map[string]any, string, bool) {
 	}
 }
 
-func probeInstall() (map[string]any, string) {
+func probeInstall(onPartial func(map[string]any)) (map[string]any, string) {
+	// 1.4.56: الأقراص بتتقرا بالـWin32 مباشرة (مفيش WMI) — أرقام C وD من
+	// ويندوز نفسه، ولو قراءة قرص علّقت بتتسجل «مؤشر قرص متعب».
+	out := map[string]any{}
+	// 1.4.56 (مراجعة QA الثانية): النشر الجزئي كان بيحصل مع كل حرف — ٢٤ رسالة
+	// لنفس الأمر وأسوأ حالة ٣٦٠ ث. دلوقتي: رسالة واحدة أول ما أول قرص يجهز،
+	// وبعدها كل ثانية أو كل ٥ أقراص (الأسبق)، وبحد أقصى ٤ رسائل جزئية.
+	// النتيجة النهائية للأمر نفسه هي آخر رسالة، فمفيش تكرار في الآخر.
+	cycle := beginCycle("disk-read", time.Now())
+	diskProgressStart(cycle, time.Now())
+	var pubMu sync.Mutex
+	pubN := 0
+	lastPub := time.Time{}
+	lastPubDrives := 0
+	savedFirst := false
+	put := func(drives []diskInfo, hung []string) {
+		if len(drives) > 0 {
+			list, free, total, hasC := drivesPayload(drives)
+			out["Drives"] = list
+			if hasC {
+				out["Free"] = free
+				out["Total"] = total
+				out["FreeSource"] = "Win32"
+			}
+			if !savedFirst {
+				diskNoteAll(drives, hung, time.Now())
+				savedFirst = true
+			}
+		}
+		if len(hung) > 0 {
+			out["DiskHang"] = hung
+		}
+		if onPartial == nil || len(drives) == 0 {
+			return
+		}
+		pubMu.Lock()
+		defer pubMu.Unlock()
+		if pubN >= maxDiskPartials {
+			return
+		}
+		due := pubN == 0 || time.Since(lastPub) >= time.Second || len(drives)-lastPubDrives >= 5
+		if !due {
+			return
+		}
+		part := map[string]any{"partial": true}
+		for k, v := range out {
+			part[k] = v
+		}
+		onPartial(part)
+		pubN++
+		lastPub = time.Now()
+		lastPubDrives = len(drives)
+	}
+	drives, hung, skipped := listDrivesEach(put)
+	diskNoteAll(drives, hung, time.Now())
+	if len(skipped) > 0 {
+		out["DiskSkipped"] = skipped
+		for _, l := range skipped {
+			diskNote(l, stIncomplete, 0, 0, time.Now())
+		}
+	}
+	diskProgressDone(time.Now())
+	setCyclePhase(cycle, stMeasured, time.Now())
 	parts := []psPart{
 		{"نظام التشغيل والذاكرة", psInstallOS},
 		{"الإقلاع وSecure Boot وTPM", psInstallFW},
@@ -111,7 +173,6 @@ func probeInstall() (map[string]any, string) {
 	}
 	var wg sync.WaitGroup
 	var mu sync.Mutex
-	out := map[string]any{}
 	var errs, slow []string
 	for _, p := range parts {
 		wg.Add(1)
@@ -128,6 +189,12 @@ func probeInstall() (map[string]any, string) {
 				return
 			}
 			for k, v := range m {
+				// 1.4.56: أرقام الـWin32 هي الأصل لمساحة C.
+				if k == "Free" || k == "Total" {
+					if _, has := out["FreeSource"]; has {
+						continue
+					}
+				}
 				out[k] = v
 			}
 		}(p)

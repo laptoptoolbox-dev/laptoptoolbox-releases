@@ -73,7 +73,7 @@ func TestWindowsInstallReaders(t *testing.T) {
 	// ٥) التحويل النهائي من المسار الحقيقي: probeInstall نفسها (بتدمج كل
 	// الأجزاء في خريطة واحدة) — مش نسخة يدوية، عشان نثبت إن الدمج مش بيضيّع
 	// مفاتيح زي عدد البرامج.
-	merged, mergeErr := probeInstall()
+	merged, mergeErr := probeInstall(nil)
 	t.Logf("MERGED err=%q keys=%d", mergeErr, len(merged))
 	for _, k := range []string{"Caption", "Build", "DisplayVersion", "RAM", "Free", "Total", "Apps", "Sized", "Firmware", "SecureBoot", "Tpm"} {
 		t.Logf("MERGED key %s = %v", k, merged[k])

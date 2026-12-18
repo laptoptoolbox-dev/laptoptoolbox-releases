@@ -30,7 +30,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.51"
+const version = "1.4.57"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -66,6 +66,11 @@ func setDataDir(d string) {
 func logEv(ev string, extra map[string]any) {
 	m := map[string]any{"t": time.Now().Format(time.RFC3339), "ev": ev}
 	for k, v := range extra {
+		// 1.4.54 (مراجعة QA): التنقية بتحصل وقت الكتابة كمان مش على العرض بس،
+		// فأي مسار ويندوز باسم مستخدم مايتكتبش في السجل من الأصل.
+		if str, ok := v.(string); ok {
+			v = scrubOut(str)
+		}
 		m[k] = v
 	}
 	b, _ := json.Marshal(m)
@@ -1945,18 +1950,23 @@ func main() {
 	mux := newMux(port)
 	registerSelfTest(mux)
 	loadSelftestState()
+	// 1.4.56: أي حالة «جاري» من تشغيل سابق بتتحول «لم يكتمل» قبل أي عرض.
+	settleCyclesOnBoot(time.Now())
+	settleDiskProgressOnBoot(time.Now())
 	ensureChannelReady()
 	channelBootLog()
 	logEv("channel-state", map[string]any{"line": channelStateLine(time.Now())})
 	go startChannel()
-	// 1.4.48: عدّاد عدم الاستخدام + الخروج الكامل التلقائي.
+	// 1.4.56: القفل الذاتي اتشال بالكامل بطلب المستخدم — البرنامج مبيقفلش نفسه
+	// في أي حالة. عدّاد النشاط فضل للعرض بس (مفيش أي خروج).
 	touchActivity()
-	go idleExitLoop()
 	// 1.4.51: مفيش نوم ولا شاشة بتقفل وفيه مهمة شغالة.
 	sleepGuardOn()
 	// 1.4.22: الفحص بعد تجهيز القناة، عشان مايفشلش على رمز لسه ما اتعملش.
 	go selftestOnBoot()
 	startChannelWatchdog()
+	// 1.4.56: لو الجهاز نام وصحي، القناة بترجع من نفسها.
+	go resumeWatch()
 	startAutoReport(true)
 	startUpdateChecker()
 	panelMux = mux

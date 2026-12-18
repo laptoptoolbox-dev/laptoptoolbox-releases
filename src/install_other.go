@@ -2,7 +2,7 @@
 
 package main
 
-func probeInstall() (map[string]any, string) {
+func probeInstall(onPartial func(map[string]any)) (map[string]any, string) {
 	return nil, "فحص الجهاز يعمل على ويندوز فقط"
 }
 
