@@ -1021,7 +1021,7 @@ function chanRejectLine(rj) {
   const why = rj.why || 'سبب غير معروف';
   return 'آخر أمر اترفض' + when + ': ' + why + '. الأمر اللي بيتبعت لازم يبقى بنفس نسخة البرنامج الشغال، ومفيش أي أمر بيترفض في صمت.';
 }
-function chanLine(on, last, lastErr, stale, reject) {
+function chanLine(on, last, lastErr, stale, reject, expired) {
   const box = $('#chanstate');
   if (!box) return;
   if (!on) { box.textContent = 'قناة أوامر أنيس: مغلقة. لا يحدث أي اتصال خارجي.'; return; }
@@ -1033,12 +1033,14 @@ function chanLine(on, last, lastErr, stale, reject) {
   if (stale) s += ' لو فضلت متوقفة، اقفل القناة وافتحها من الزر.';
   const rl = chanRejectLine(reject);
   if (rl) s += ' ' + rl;
+  // 1.4.53: الأمر المنتهي بيفضل ظاهر — «منتهي، مش منفّذ».
+  if (expired) s += ' ' + expired;
   box.textContent = s;
 }
 async function loadChan() {
   try {
     const c = await fetch('/api/channel').then((r) => r.json());
-    chanLine(c.on, c.last, c.lastErr, c.stale, c.reject);
+    chanLine(c.on, c.last, c.lastErr, c.stale, c.reject, c.expired);
     const b = $('#bchantoggle');
     if (b) b.textContent = c.on ? 'أغلق قناة أنيس' : 'افتح قناة أنيس';
     const cm = $('#chancmds');
@@ -1150,6 +1152,8 @@ function pendLeft(it) {
   if (!isFinite(ms)) return '';
   if (ms <= 0) return 'انتهى وقته';
   const m = Math.floor(ms / 60000);
+  // 1.4.53: الكارت بقى صالح ١٢ ساعة، فالساعات أوضح من ٧٢٠ دقيقة.
+  if (m >= 120) return 'صالح ' + Math.floor(m / 60) + ' ساعة';
   return m >= 1 ? ('صالح ' + m + ' دقيقة') : 'أقل من دقيقة';
 }
 
@@ -1480,10 +1484,8 @@ function sendActivity() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sendActivity(); });
 
 beat();
-{
-  const br = $('#bdeadretry');
-  if (br) br.addEventListener('click', beat);
-}
+// 1.4.56: زر «جرّب الاتصال تاني» و بانر «النسخة دي مقفولة» اتشالوا — مفيش قفل
+// ذاتي، فمفيش حالة «النسخة مقفولة» تتعرض للمستخدم.
 
 // 1.3.15: البورت وحالة الصلاحية والنسخة، من السيرفر الحي نفسه.
 (async () => {
@@ -1512,17 +1514,10 @@ function netWhy(e) {
   }
   return 'البرنامج نفسه مش شغال دلوقتي، فاللوحة مش قادرة تكلّمه. شغّل LaptopToolbox.exe من أيقونته، واللوحة دي هتوصل تاني لوحدها أول ما يرجع.';
 }
-function showDead(msg) {
-  const b = $('#deadbanner');
-  if (!b) return;
-  const t = $('#deadtext');
-  if (t && msg) t.textContent = msg;
-  b.hidden = false;
-}
-function hideDead() {
-  const b = $('#deadbanner');
-  if (b) b.hidden = true;
-}
+// 1.4.56: مفيش بانر قفل في الواجهة. البرنامج مبيقفلش نفسه، والفشل بيظهر
+// كرسالة عادية في مكانه، مش كإعلان إن «النسخة مقفولة».
+function showDead(msg) { if (msg) banner(msg); }
+function hideDead() {}
 
 // 1.3.47: مهلة لكل مسار على قد شغله. سقف واحد للكل (٢٠ ثانية) كان بيخلي
 // اللوحة تقول «البرنامج ما ردّش» والسيرفر بيكمّل وينجح — رسالة كاذبة.

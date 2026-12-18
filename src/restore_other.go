@@ -12,3 +12,8 @@ import (
 func createRestorePoint(desc string, started time.Time) (restoreResult, error) {
 	return restoreResult{}, errors.New("نقطة الاستعادة بتتعمل على ويندوز بس")
 }
+
+// existingRestorePoint: على غير ويندوز مفيش نقطة استعادة أقدر أقراها.
+func existingRestorePoint(maxAge time.Duration) (restorePointInfo, bool) {
+	return restorePointInfo{}, false
+}
