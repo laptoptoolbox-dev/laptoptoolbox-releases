@@ -44,20 +44,24 @@ func idleSince() time.Duration {
 
 // idleBusyCore: الشغل اللي بيتقري من غير أي قفل بيتعارض مع rMu.
 // (rState بيمسك rMu وبيقرا الحالة، فممنوع ننده remoteBusy من جوّه.)
-// التغطية لازم تكون زي appBusy() وزيادة: تحديث، تنظيف/تسريع (cleanMu)،
+// التغطية لازم تكون زي appBusy() وزيادة: تحديث، تنظيف/تسريع،
 // فحص الجهاز (scanBusy)، نسخة احتياطية (bkRunning)، تحديث ويندوز، نقطة
 // استعادة، تفعيل حماية، إصلاح مكوّنات.
 func idleBusyCore() bool {
+	// 1.4.53: مسار الإصلاح الشغال وأي أمر مستني موافقة بيمنعوا الخروج التلقائي.
+	// الليلة اللي فاتت البرنامج قفل نفسه وسط sfc، والكارت المستني ضاع.
+	if flowRunning() || pendingCount() > 0 {
+		return true
+	}
 	if updating.Load() || dismRunning() {
 		return true
 	}
 	if lcuRunning() || restoreRunning() || restoreEnableSnapshot().Phase == "running" {
 		return true
 	}
-	if !cleanMu.TryLock() {
+	if cleanRunningNow() {
 		return true
 	}
-	cleanMu.Unlock()
 	if scanBusy() || backupRunning() {
 		return true
 	}
@@ -83,24 +87,11 @@ func idleLeft(idle time.Duration) int {
 
 // idleExitLine: السطر اللي بيتعرض في اللوحة. مفيش رقم مخترع: الثواني مقيسة.
 func idleExitLine(keep bool, idle time.Duration) string {
-	if keep {
-		return "البرنامج هيفضل شغال لحد ما تقفله إنت، عشان الأوامر عن بُعد توصلك."
-	}
-	if idle >= idleNoticeAt {
-		return "مفيش استخدام من " + itoa64(int64(idle.Minutes())) + " دقيقة — البرنامج هيقفل خلال " +
-			itoa64(int64(idleLeft(idle))) + " ثانية. لو عايز الأوامر عن بُعد توصلك، فعّل «خليك شغال»."
-	}
-	return "البرنامج بيقفل لوحده بعد ١٥ دقيقة من غير استخدام. البرنامج المقفول مش بيستقبل أوامر عن بُعد."
+	// 1.4.56: مفيش قفل ذاتي — السطر بيقول الحقيقة في كل الحالات.
+	return "البرنامج بيفضل شغال لحد ما تقفله إنت — مفيش قفل تلقائي في أي حالة."
 }
 
-// idleNotifyText: نص الإشعار اللي بيظهر على الشاشة قبل الخروج.
-func idleNotifyText(left int) string {
-	if left < 0 {
-		left = 0
-	}
-	return "البرنامج هيقفل خلال " + itoa64(int64(left)) + " ثانية لأن مفيش استخدام.\n\n" +
-		"لو عايزه يفضل شغال عشان الأوامر عن بُعد توصلك، افتح اللوحة وفعّل «خليك شغال عشان الأوامر توصلك»."
-}
+// 1.4.56: نص الإشعار «هيقفل خلال ... ثانية» اتشال مع القفل الذاتي نفسه.
 
 // periodicPaths: نداءات دورية من اللوحة بتيجي بفعل POST ومش فعل مستخدم.
 // أي نداء دوري جديد لازم يتضاف هنا، والتست بيتأكد إن دي كل النداءات الدورية
@@ -128,38 +119,47 @@ func activityPath(path string) bool { return activityRequest("POST", path) }
 func idleExitState() map[string]any {
 	keep := appCfg.KeepRunning
 	idle := idleSince()
+	_ = keep
+	_ = idle
 	return map[string]any{
-		"keep":     keep,
-		"idleSecs": int(idle.Seconds()),
-		"leftSecs": idleLeft(idle),
-		"notice":   !keep && idle >= idleNoticeAt,
+		"keep":     true,
+		"idleSecs": int(idleSince().Seconds()),
+		"leftSecs": 0,
+		"notice":   false,
 		"busy":     idleBusyCore(),
 		"line":     idleExitLine(keep, idle),
 	}
 }
 
-// idleExitLoop: الفحص الدوري. بيخرج من البرنامج بالكامل، ومش بيخرج وفيه شغل.
-func idleExitLoop() {
+// 1.4.56: مفيش خروج ذاتي خلاص. كان فيه idleExitLoop بيقفل البرنامج بعد ١٥
+// دقيقة خمول، والمستخدم اشتكى إنه بيرجع يلاقيه مقفول والأوامر مش بترد. الحلقة
+// اتشالت بالكامل، ومفيش أي مسار في البرنامج بينده opsExit من الخمول.
+// الشغل اللي على الجهاز (تحديث/إصلاح/نسخة احتياطية) بيمنع أي خروج زي الأول،
+// بس دلوقتي مفيش خروج أصلًا.
+
+// resumeGap: هل الفرق بين قراءتين كبير لدرجة إن الجهاز كان نايم؟ (١.٤.٥٦)
+// الساعة بتبدأ تقفز للأمام بعد النوم، فبنستخدمها كإشارة إن القناة محتاجة
+// تتبعت من جديد قبل ما الأوامر تضيع.
+func resumeGap(prev, now time.Time) bool {
+	if prev.IsZero() {
+		return false
+	}
+	return now.Sub(prev) > 2*time.Minute
+}
+
+// resumeWatch: بيراقب قفزة الوقت. لو الجهاز نام وصحي، القناة بتتبعت من جديد
+// فورًا بدل ما تستنى الفحص الدوري.
+func resumeWatch() {
+	prev := time.Now()
 	for {
-		time.Sleep(idleTickEvery)
-		if appCfg.KeepRunning {
-			continue
-		}
-		if idleBusy() {
+		time.Sleep(30 * time.Second)
+		now := time.Now()
+		if resumeGap(prev, now) {
+			logEv("resume", map[string]any{"gapSecs": int(now.Sub(prev).Seconds())})
 			touchActivity()
-			continue
+			stopChannel()
+			startChannel()
 		}
-		idle := idleSince()
-		if idle >= idleExitAfter {
-			logEv("idle-exit", map[string]any{"idleSecs": int(idle.Seconds())})
-			opsExit()
-			return
-		}
-		if idle >= idleNoticeAt && idleNotified.CompareAndSwap(false, true) {
-			left := idleLeft(idle)
-			logEv("idle-notice", map[string]any{"idleSecs": int(idle.Seconds()), "leftSecs": left})
-			// 1.4.49: إشعار حقيقي على الشاشة، مش سطر في السجل بس.
-			notifyIdleExit(left)
-		}
+		prev = now
 	}
 }

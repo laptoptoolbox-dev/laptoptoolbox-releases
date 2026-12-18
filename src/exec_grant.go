@@ -88,6 +88,7 @@ func grantResetIfExpired(now time.Time) bool {
 func grantStatus(now time.Time) map[string]any {
 	u := grantUntil()
 	out := map[string]any{
+		"autorun":      autoRunOn(),
 		"on":           appCfg.ExecGrantOn,
 		"active":       grantActive(now),
 		"defaultHours": int(execGrantDefault.Hours()),
@@ -110,6 +111,11 @@ func grantAllows(c *command, now time.Time) (bool, string) {
 	if c == nil || !execGrantRunnable(c.Cmd) {
 		return false, ""
 	}
+	// 1.4.61: المفتاح الدائم «نفّذ من غير ما تسألني» بيسري بنفس القيود بالظبط
+	// (بنود بترجع بس). من غيره، الصلاحية المؤقتة القديمة زي ما هي.
+	if autoRunOn() {
+		return grantItemChecks(c, now)
+	}
 	if !appCfg.ExecGrantOn {
 		return false, ""
 	}
@@ -125,6 +131,11 @@ func grantAllows(c *command, now time.Time) (bool, string) {
 		logEv("grant-expired", map[string]any{"until": u.UTC().Format(time.RFC3339)})
 		return false, "الصلاحية المؤقتة انتهت الساعة " + u.Local().Format("03:04 م") + "، فالأمر ده محتاج ضغطتك."
 	}
+	return grantItemChecks(c, now)
+}
+
+// grantItemChecks: نفس فحص البنود لأي تنفيذ تلقائي — مفتاح أو صلاحية.
+func grantItemChecks(c *command, now time.Time) (bool, string) {
 	ids, err := parseApplyIDs(c.Arg, reApplyID)
 	if err != nil || len(ids) == 0 {
 		return false, "الأمر من غير بنود معروفة، فمحتاج ضغطتك."

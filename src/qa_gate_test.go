@@ -106,6 +106,11 @@ func TestQAEveryNonReadOnlyCommandNeedsClick(t *testing.T) {
 		"dism-repair-progress": true,
 		// 1.4.51: حالة مسار الإصلاح — قراءة بس. اللي بينفّذ هو repair-flow.
 		"repair-flow-progress": true,
+		// 1.4.54: نتيجة آخر إصلاح من السجل — قراءة بس.
+		"repair-last": true,
+		// 1.4.60: قايمة الملفات المتخطاة — قراءة من ملف محفوظ بس، ومفيش أي
+		// مسار بيطلع. اللي بيكتب الملف هو clean-apply، وهو في mutating.
+		"clean-skips": true,
 	}
 	for cmd := range allowedCmds {
 		if readOnly[cmd] {

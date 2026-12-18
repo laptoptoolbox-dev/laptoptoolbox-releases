@@ -30,7 +30,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.51"
+const version = "1.4.61"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -66,6 +66,11 @@ func setDataDir(d string) {
 func logEv(ev string, extra map[string]any) {
 	m := map[string]any{"t": time.Now().Format(time.RFC3339), "ev": ev}
 	for k, v := range extra {
+		// 1.4.54 (مراجعة QA): التنقية بتحصل وقت الكتابة كمان مش على العرض بس،
+		// فأي مسار ويندوز باسم مستخدم مايتكتبش في السجل من الأصل.
+		if str, ok := v.(string); ok {
+			v = scrubOut(str)
+		}
 		m[k] = v
 	}
 	b, _ := json.Marshal(m)
@@ -1458,6 +1463,11 @@ type config struct {
 	// AutoAgentOn: المساعد المستقل. مقفول افتراضيًا، والفتح بقرار المستخدم من الواجهة.
 	// وهو بيشخّص ويقترح بس: مفيش تنفيذ من غير موافقة المستخدم على البند نفسه.
 	AutoAgentOn bool `json:"autoAgentOn,omitempty"`
+	// 1.4.61: مفتاح «نفّذ من غير ما تسألني». مطفی افتراضيًا، بيفتحه المستخدم
+	// بنفسه ويقفله في أي وقت. بيسري على اللي بترجع بس.
+	AutoRunOn       bool   `json:"autoRunOn,omitempty"`
+	AutoRunLastAt   string `json:"autoRunLastAt,omitempty"`
+	AutoRunLastLine string `json:"autoRunLastLine,omitempty"`
 }
 
 // registerLog: تاب السجل — أول سطرين نسخة البرنامج وعنوان التحديث الحالي.
@@ -1945,20 +1955,27 @@ func main() {
 	mux := newMux(port)
 	registerSelfTest(mux)
 	loadSelftestState()
+	// 1.4.56: أي حالة «جاري» من تشغيل سابق بتتحول «لم يكتمل» قبل أي عرض.
+	settleCyclesOnBoot(time.Now())
+	settleDiskProgressOnBoot(time.Now())
 	ensureChannelReady()
 	channelBootLog()
 	logEv("channel-state", map[string]any{"line": channelStateLine(time.Now())})
 	go startChannel()
-	// 1.4.48: عدّاد عدم الاستخدام + الخروج الكامل التلقائي.
+	// 1.4.56: القفل الذاتي اتشال بالكامل بطلب المستخدم — البرنامج مبيقفلش نفسه
+	// في أي حالة. عدّاد النشاط فضل للعرض بس (مفيش أي خروج).
 	touchActivity()
-	go idleExitLoop()
 	// 1.4.51: مفيش نوم ولا شاشة بتقفل وفيه مهمة شغالة.
 	sleepGuardOn()
 	// 1.4.22: الفحص بعد تجهيز القناة، عشان مايفشلش على رمز لسه ما اتعملش.
 	go selftestOnBoot()
 	startChannelWatchdog()
+	// 1.4.56: لو الجهاز نام وصحي، القناة بترجع من نفسها.
+	go resumeWatch()
 	startAutoReport(true)
 	startUpdateChecker()
+	// 1.4.61: مفتاح «نفّذ من غير ما تسألني» — الحلقة بتنام لحد ما يفتحه.
+	startAutoRunLoop()
 	panelMux = mux
 	setPanelListener(ln)
 	go http.Serve(ln, recoverer(secHeaders(mux)))
