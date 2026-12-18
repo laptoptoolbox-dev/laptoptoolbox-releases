@@ -18,8 +18,8 @@ const (
 	dismStepSFC   = "sfc"
 	dismStepHeal  = "restorehealth"
 	dismNetHost   = "download.windowsupdate.com:443"
-	dismSfcMax    = 40 * time.Minute
-	dismHealMax   = 60 * time.Minute
+	dismSfcMax    = 3 * time.Hour
+	dismHealMax   = 3 * time.Hour
 )
 
 // dismRepairArg: الخطوة من نص الأمر — step=sfc أو step=restorehealth.
@@ -97,7 +97,7 @@ func dismLine() string {
 	case "done":
 		return "خلص: " + dismStepTitle(s.Step) + " (كود " + itoa64(int64(s.Code)) + ")"
 	case "failed":
-		return "فشل: " + s.Why
+		return "فشل: " + scrubOut(s.Why)
 	}
 	return "مفيش إصلاح مكوّنات اتعمل من البرنامج في الجلسة دي"
 }
@@ -107,7 +107,7 @@ func dismProgressPayload() map[string]any {
 	out := map[string]any{"ok": true, "phase": s.Phase, "step": s.Step,
 		"code": s.Code, "running": s.Phase == "running", "line": dismLine()}
 	if s.Why != "" {
-		out["why"] = s.Why
+		out["why"] = scrubOut(s.Why)
 	}
 	if !s.Started.IsZero() {
 		out["started"] = s.Started.UTC().Format(time.RFC3339)

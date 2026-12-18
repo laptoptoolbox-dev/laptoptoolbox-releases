@@ -1021,7 +1021,7 @@ function chanRejectLine(rj) {
   const why = rj.why || 'سبب غير معروف';
   return 'آخر أمر اترفض' + when + ': ' + why + '. الأمر اللي بيتبعت لازم يبقى بنفس نسخة البرنامج الشغال، ومفيش أي أمر بيترفض في صمت.';
 }
-function chanLine(on, last, lastErr, stale, reject) {
+function chanLine(on, last, lastErr, stale, reject, expired) {
   const box = $('#chanstate');
   if (!box) return;
   if (!on) { box.textContent = 'قناة أوامر أنيس: مغلقة. لا يحدث أي اتصال خارجي.'; return; }
@@ -1033,12 +1033,14 @@ function chanLine(on, last, lastErr, stale, reject) {
   if (stale) s += ' لو فضلت متوقفة، اقفل القناة وافتحها من الزر.';
   const rl = chanRejectLine(reject);
   if (rl) s += ' ' + rl;
+  // 1.4.53: الأمر المنتهي بيفضل ظاهر — «منتهي، مش منفّذ».
+  if (expired) s += ' ' + expired;
   box.textContent = s;
 }
 async function loadChan() {
   try {
     const c = await fetch('/api/channel').then((r) => r.json());
-    chanLine(c.on, c.last, c.lastErr, c.stale, c.reject);
+    chanLine(c.on, c.last, c.lastErr, c.stale, c.reject, c.expired);
     const b = $('#bchantoggle');
     if (b) b.textContent = c.on ? 'أغلق قناة أنيس' : 'افتح قناة أنيس';
     const cm = $('#chancmds');
@@ -1150,6 +1152,8 @@ function pendLeft(it) {
   if (!isFinite(ms)) return '';
   if (ms <= 0) return 'انتهى وقته';
   const m = Math.floor(ms / 60000);
+  // 1.4.53: الكارت بقى صالح ١٢ ساعة، فالساعات أوضح من ٧٢٠ دقيقة.
+  if (m >= 120) return 'صالح ' + Math.floor(m / 60) + ' ساعة';
   return m >= 1 ? ('صالح ' + m + ' دقيقة') : 'أقل من دقيقة';
 }
 
