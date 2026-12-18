@@ -30,7 +30,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.53"
+const version = "1.4.54"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -66,6 +66,11 @@ func setDataDir(d string) {
 func logEv(ev string, extra map[string]any) {
 	m := map[string]any{"t": time.Now().Format(time.RFC3339), "ev": ev}
 	for k, v := range extra {
+		// 1.4.54 (مراجعة QA): التنقية بتحصل وقت الكتابة كمان مش على العرض بس،
+		// فأي مسار ويندوز باسم مستخدم مايتكتبش في السجل من الأصل.
+		if str, ok := v.(string); ok {
+			v = scrubOut(str)
+		}
 		m[k] = v
 	}
 	b, _ := json.Marshal(m)

@@ -127,7 +127,7 @@ func restoreLine() string {
 	case "done":
 		return "نقطة الاستعادة اتعملت: " + s.Name + " — " + s.When
 	case "failed":
-		return "نقطة الاستعادة فشلت: " + s.Why
+		return "نقطة الاستعادة فشلت: " + scrubOut(s.Why)
 	}
 	return "مفيش نقطة استعادة اتعملت من البرنامج في الجلسة دي"
 }
