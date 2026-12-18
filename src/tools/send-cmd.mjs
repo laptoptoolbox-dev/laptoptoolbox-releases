@@ -95,7 +95,9 @@ const c = {
   // فبقى Date في الذاكرة ونص في JSON، والتوقيع بقى مايتحققش.
   // 1.4.19: الجهاز بيرفض أي أمر عمره أطول من cmdMaxAge (كان 10 دقايق).
   // بنبعت 9 دقايق على أي نسخة قديمة، و30 لما الجهاز يبقى 1.4.19 أو أحدث.
-  expires: new Date(now.getTime() + (verAtLeast(VERSION, '1.4.19') ? 30 : 9) * 60 * 1000)
+  // 1.4.53: الكارت بقى صالح ١٢ ساعة، لأن المستخدم ممكن يكون بعيد عن الجهاز
+  // أو البرنامج مقفول — والكارت اللي بيموت قبل ما يتضغط كان بيضيّع الأمر.
+  expires: new Date(now.getTime() + (verAtLeast(VERSION, '1.4.53') ? 720 : verAtLeast(VERSION, '1.4.19') ? 30 : 9) * 60 * 1000)
     .toISOString().replace(/\.\d{3}Z$/, 'Z'),
 };
 c.sig = crypto.sign(null, Buffer.from(canonical(c)), priv).toString('base64');

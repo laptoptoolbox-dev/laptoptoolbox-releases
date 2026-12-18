@@ -138,8 +138,9 @@ func TestEveryTabHasItsSection(t *testing.T) {
 			t.Fatalf("التاب %q مفيش له قسم في الصفحة", id)
 		}
 	}
-	if seen != 13 {
-		t.Fatalf("عدد التابات %d، المفروض 13", seen)
+	// 1.4.57: ١٤ بطلب المستخدم (تاب «الموافقات»).
+	if seen != 14 {
+		t.Fatalf("عدد التابات %d، المفروض 14", seen)
 	}
 	// والعنوان بيتبدّل مع التاب.
 	if !strings.Contains(js, "ai: { k:") {
@@ -147,7 +148,7 @@ func TestEveryTabHasItsSection(t *testing.T) {
 	}
 }
 
-// ١٣ تاب لازم يسعوا عند ٦٠٠ بكسل: الارتفاع المضغوط لازم يقل عن ٢٨.
+// ١٤ تاب لازم يسعوا عند ٦٠٠ بكسل: الارتفاع المضغوط لازم يقل عن ٢٨.
 func TestThirteenTabsFitShortWindow(t *testing.T) {
 	html, err := os.ReadFile("ui/index.html")
 	if err != nil {
@@ -161,8 +162,8 @@ func TestThirteenTabsFitShortWindow(t *testing.T) {
 	if strings.Contains(string(html), "rail") {
 		t.Fatal("الشريط الجانبي رجع للصفحة")
 	}
-	if n := strings.Count(string(html), `data-tab="`); n != 13 {
-		t.Fatalf("عدد أزرار الأقسام %d، المفروض 13", n)
+	if n := strings.Count(string(html), `data-tab="`); n != 14 {
+		t.Fatalf("عدد أزرار الأقسام %d، المفروض 14", n)
 	}
 	css, err := os.ReadFile("ui/mihrab.css")
 	if err != nil {
@@ -178,6 +179,6 @@ func TestThirteenTabsFitShortWindow(t *testing.T) {
 		tier = tier[:400]
 	}
 	if !strings.Contains(tier, "min-height:27px") {
-		t.Fatal("التاب في الوضع المضغوط لسه 28 أو أكبر — 13 تاب مش هيسعوا عند 600")
+		t.Fatal("التاب في الوضع المضغوط لسه 28 أو أكبر — 14 تاب مش هيسعوا عند 600")
 	}
 }

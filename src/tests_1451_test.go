@@ -154,9 +154,9 @@ func Test1451ActivityEndpointCounts(t *testing.T) {
 
 // ٨) المسار مابيشتغلش لو فيه مهمة تانية شغالة.
 func Test1451RepairFlowRefusesWhenBusy(t *testing.T) {
-	cleanMu.Lock()
+	progStart("usertemp")
 	sum, err := repairFlowCmd(&command{Cmd: "repair-flow"}, time.Now())
-	cleanMu.Unlock()
+	progStop()
 	if err != nil {
 		t.Fatalf("مفروض يرفض بسبب: %v", err)
 	}
