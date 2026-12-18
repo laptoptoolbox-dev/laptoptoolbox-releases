@@ -5,7 +5,6 @@ package main
 import (
 	"errors"
 	"os/exec"
-	"strings"
 	"syscall"
 	"unsafe"
 )
@@ -42,7 +41,7 @@ func relaunchElevatedDetailed(exe string, args []string) (elevationAttempt, uint
 	att := elevationAttempt{Exe: exe}
 	verb, _ := syscall.UTF16PtrFromString("runas")
 	file, _ := syscall.UTF16PtrFromString(exe)
-	params := strings.Join(args, " ")
+	params := joinWindowsArgs(args)
 	var pp *uint16
 	if params != "" {
 		pp, _ = syscall.UTF16PtrFromString(params)

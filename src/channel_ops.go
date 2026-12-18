@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -436,7 +437,7 @@ func folderWhy(folder bool) string {
 
 // channelBlockedClean: بنود مابتخرجش على القناة أبدًا، حتى لو اتشال عنها Strong
 // يومًا في المستقبل. هي اللي بتستخدم takeown وicacls وrd /s /q.
-var channelBlockedClean = map[string]bool{"windowsold": true, "bt": true}
+var channelBlockedClean = map[string]bool{"windowsold": true, "bt": true, "msocache": true}
 
 // cleanCanApply: هل البند ده ينفع يتنفّذ فعلًا؟ السبب بيرجع مع الرفض.
 // 1.3.32: قبل كده كان بيقول «قابل للتنفيذ» لبند مساره مش المسار القياسي،
@@ -457,6 +458,64 @@ func cleanCanApply(it cleanItem, elev bool) (bool, string) {
 	return true, ""
 }
 
+// pendingItemSize: قياس حجم بند واحد للعرض في كارت الموافقة. مآخذ للاختبار.
+var pendingItemSize = func(ci cleanItem) (int64, bool) {
+	switch {
+	case ci.Special == "recycle":
+		b := int64(0)
+		known := false
+		for _, r := range recycleRoots() {
+			d := recycleDriveScan(r)
+			b += d.Bytes
+			if d.Err == "" {
+				known = true
+			}
+		}
+		return b, known
+	case ci.Special == "delivopt":
+		return delivoptSize()
+	}
+	if rootAllowed(ci.Root) {
+		b, partial, known := opsDirSize(ci.Root, 8*time.Second)
+		if partial {
+			known = true // الرقم على الأقل، والملاحظة في البند بتقول كده
+		}
+		return b, known
+	}
+	return 0, false
+}
+
+// pendingSizes: أحجام بنود الأمر المعلّق، عشان كارت الموافقة الواحد يعرض
+// «البند وحجمه» والمجموع. قراءة بس — مفيش أي تغيير على الجهاز.
+func pendingSizes(c *command, now time.Time) ([]map[string]any, int64, bool) {
+	items := pendingItems(c)
+	total := int64(0)
+	allKnown := true
+	for _, it := range items {
+		if str(it, "kind") != "clean" {
+			continue
+		}
+		t, ok := issueGet(str(it, "id"), now)
+		if !ok {
+			continue
+		}
+		ci, ok := findItem(t.Key)
+		if !ok {
+			continue
+		}
+		b, known := pendingItemSize(ci)
+		it["bytes"] = b
+		it["known"] = known
+		if known {
+			total += b
+		} else {
+			allKnown = false
+		}
+	}
+	return items, total, allKnown
+}
+
+// batchCmd: أوامر بتتنفّذ على مجموعة بنود، فكارت الموافقة بيعرضهم في جدول واحد.
 func cleanListPayload(now time.Time) map[string]any {
 	issueReset()
 	_, drive := sysVars()
@@ -578,6 +637,60 @@ func parseApplyIDs(arg string, re *regexp.Regexp) ([]string, error) {
 	return out, nil
 }
 
+// topFoldersPayload (1.3.57): أكبر المجلدات على قرص النظام، أحجام بس.
+// السبب: السؤال «فين راحت الـ٥٨ جيجا» ما كانش ليه أي جواب من القناة، ولا من
+// اللوحة، لأن تبويب المساحة بيقيس عشر مجلدات معروفة بس. ده بيمشي على
+// المستوى الأول من القرص كله + ملفات النظام الكبيرة، ومفيش أي مسار جوه أي
+// مجلد بيطلع بره الجهاز: أسماء المجلدات اللي المستخدم شايفها بنفسه.
+func topFoldersPayload() map[string]any {
+	root := os.Getenv("SystemDrive")
+	if root == "" {
+		root = "C:"
+	}
+	root += `\`
+	type row struct {
+		name    string
+		bytes   int64
+		partial bool
+	}
+	rows := []row{}
+	deadline := time.Now().Add(80 * time.Second)
+	if ents, err := os.ReadDir(root); err == nil {
+		for _, e := range ents {
+			if !e.IsDir() {
+				continue
+			}
+			left := time.Until(deadline)
+			if left <= 0 {
+				break
+			}
+			lim := 12 * time.Second
+			if left < lim {
+				lim = left
+			}
+			n, partial, ok := dirSize(filepath.Join(root, e.Name()), lim)
+			if ok {
+				rows = append(rows, row{e.Name(), n, partial})
+			}
+		}
+	}
+	for _, f := range []string{"hiberfil.sys", "pagefile.sys", "swapfile.sys"} {
+		if st, err := os.Stat(filepath.Join(root, f)); err == nil {
+			rows = append(rows, row{f, st.Size(), false})
+		}
+	}
+	sort.Slice(rows, func(i, j int) bool { return rows[i].bytes > rows[j].bytes })
+	out := []map[string]any{}
+	for i, r := range rows {
+		if i >= 20 {
+			break
+		}
+		out = append(out, map[string]any{"name": r.name, "bytes": r.bytes, "partial": r.partial})
+	}
+	free, total, ok := freeBytes(root)
+	return map[string]any{"items": out, "n": len(rows), "free": free, "total": total, "free_ok": ok}
+}
+
 // cleanApply: تنفيذ بنود تنظيف صادرة من قائمة، بلا بنود نهائية وبلا بنود محتاجة مدير.
 func cleanApply(arg string, now time.Time) (map[string]any, error) {
 	ids, err := parseApplyIDs(arg, reApplyID)
@@ -609,14 +722,16 @@ func cleanApply(arg string, now time.Time) (map[string]any, error) {
 		}
 		targets = append(targets, t)
 	}
-	if !cleanMu.TryLock() {
-		return nil, errors.New("هناك عملية تنظيف جارية")
+	// 1.4.58: قفل واحد على المورد — نفس اللي التنظيف بياخده.
+	if err := resClaim("clean-apply", "clean-op"); err != nil {
+		return nil, err
 	}
-	defer cleanMu.Unlock()
+	defer resRelease("clean-apply", "clean-op")
 
 	_, drive := sysVars()
 	before, _, _ := opsFree(drive + `\`)
 	results := []map[string]any{}
+	batch := []cleanLastItem{}
 	changed := 0
 	var freed int64
 	for _, t := range targets {
@@ -636,9 +751,21 @@ func cleanApply(arg string, now time.Time) (map[string]any, error) {
 			freed += f
 		}
 		logEv("chan-clean-apply", map[string]any{"id": r["id"], "ok": r["ok"], "freed_mb": r["freed_mb"]})
+		batch = append(batch, cleanLastItem{Item: it.ID, Name: it.Name, Freed: f, OK: err == nil, Deleted: 0})
 		results = append(results, r)
 	}
 	after, _, _ := opsFree(drive + `\`)
+	// السجل بيتكتب هنا كمان، مش في اللوحة بس: دفعة القناة بتتسجل بالبند والرقم.
+	saveCleanLast(cleanLast{
+		OK:      changed == len(results),
+		Item:    "batch",
+		Freed:   freed,
+		Deleted: 0,
+		Failed:  len(results) - changed,
+		Fails:   0,
+		Reasons: map[string]int{},
+		Batch:   batch,
+	})
 	return map[string]any{
 		"items":          results,
 		"n":              len(results),

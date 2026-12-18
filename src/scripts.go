@@ -19,7 +19,7 @@ var scriptHashes = map[string]string{
 	"batteryWear": "7adc67f10128c75b31cea95ac8f7175439202b3735e47deb3f922cfd993a27d7",
 	"disks":       "8506831cf7ecaaafbaf1ab0848710a4657464c07a96a14096df33baf33612dff",
 	"events":      "b43dfa4d1ea9790f528ca734adc5470c181ef4ef5a127bab344abeae1e624168",
-	"mem":         "6e436842009f0a8ea9ef49c1e9b0f42de32e8245090fb6dc84690563d4cadc7f",
+	"mem":         "c94a1c1d777d37fde9e2ccf639b92a85ae93147d6a37a2c52286d76c2e9fdb94",
 	"physical":    "6e0364069309b252deb3f7da6d9ab08635309afc682355a17d2d00ce27d47d81",
 	"procs":       "9fc68e49acdd4e90b61b5658223a81a739bc72979e6c3f48048c00fff1cf11db",
 	"startup":     "148dd2e469d9a54df91e920a9d316144b887c3fde85ac3f862264a71119ced1c",

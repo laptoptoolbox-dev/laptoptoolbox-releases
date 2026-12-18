@@ -47,13 +47,16 @@ func sysVars() (win, drive string) {
 func cleanItems() []cleanItem {
 	win, drive := sysVars()
 	return []cleanItem{
-		{ID: "usertemp", Name: "ملفات مؤقتة (مجلد TEMP الخاص بك)", Note: "يحذف الملفات الأقدم من يومين فقط. وأي ملف مستخدم الآن أو أحدث يُترك.", Root: os.TempDir(), MinAge: 48 * time.Hour},
-		{ID: "wintemp", Name: "ملفات مؤقتة لويندوز (Windows\\Temp)", Note: "الأقدم من يومين فقط. يحتاج تشغيلًا كمسؤول.", Root: filepath.Join(win, "Temp"), MinAge: 48 * time.Hour, Admin: true},
+		{ID: "usertemp", Name: "ملفات مؤقتة (مجلد TEMP الخاص بك)", Note: "بيمسح كل الملفات المؤقتة، مفيش شرط عمر. الملف المفتوح دلوقتي بيتخطى وبيتسجل باسمه وسببه.", Root: os.TempDir()},
+		{ID: "wintemp", Name: "ملفات مؤقتة لويندوز (Windows\\Temp)", Note: "بيمسح كل الملفات المؤقتة، مفيش شرط عمر. الملف المفتوح بيتخطى وبيتسجل. يحتاج تشغيلًا كمسؤول.", Root: filepath.Join(win, "Temp"), Admin: true},
 		{ID: "recycle", Name: "سلة المحذوفات (كل الأقراص)", Note: "ستُحذف الملفات الموجودة فيها نهائيًا ولن تعود. تأكد من أنك لا تحتاج شيئًا منها.", Special: "recycle", Strong: true},
-		{ID: "swdist", Name: "كاش تحديثات ويندوز (SoftwareDistribution\\Download)", Note: "هيمسح الملفات الأقدم من ٤٨ ساعة بس، والمقفولة بتتترك، فالمساحة اللي هترجع أقل من الحجم المعروض. ويعيد ويندوز تنزيلها إن احتاجها. ويطلب صلاحية مدير.", Root: filepath.Join(win, "SoftwareDistribution", "Download"), MinAge: 48 * time.Hour, Admin: true},
+		{ID: "swdist", Name: "كاش تحديثات ويندوز (SoftwareDistribution\\Download)", Note: "بيمسح كل ملفات الكاش، مفيش شرط عمر. الملف المستخدم بيتخطى وبيتسجل. ويندوز بيعيد تنزيل اللي يحتاجه. ويطلب صلاحية مدير.", Root: filepath.Join(win, "SoftwareDistribution", "Download"), Admin: true},
 		{ID: "delivopt", Name: "ملفات Delivery Optimization", Note: "كاش مشاركة التحديثات. يُحذف بأمر ويندوز الرسمي، والحجم بيتقاس قبل وبعد. ويطلب صلاحية مدير.", Special: "delivopt", Admin: true},
 		{ID: "windowsold", Name: "Windows.old (نسخة ويندوز القديمة)", Note: "بعد الحذف لن تستطيع العودة إلى نسخة ويندوز القديمة. وقد يحتوي على ملفات شخصية قديمة من التثبيت السابق. ويطلب صلاحية مدير، وقد يستغرق وقتًا طويلًا.", Root: drive + `\Windows.old`, Admin: true, WholeDir: true, Strong: true},
 		{ID: "bt", Name: "$WINDOWS.~BT (ملفات تحديث/تثبيت مؤقتة)", Note: "بقايا ترقية ويندوز. إن كانت هناك ترقية جارية أو معلّقة فاتركه. ويطلب صلاحية مدير.", Root: drive + `\$WINDOWS.~BT`, Admin: true, WholeDir: true, Strong: true},
+		// 1.4.6: بند نهائي لوحده، بره دفعة التنظيف العامة: مفيش رجوع، وإصلاح أوفيس
+		// بعد كده ممكن يطلب مصدر التثبيت.
+		{ID: "msocache", Name: "كاش مثبّت أوفيس (MSOCache)", Note: "مجلد إصلاح أوفيس. لو اتمسح، أي إصلاح أو تحديث لأوفيس بعد كده ممكن يطلب مصدر التثبيت (فلاشة أو ملف ISO). الحذف نهائي ومفيش رجوع من البرنامج، ويطلب صلاحية مدير.", Root: drive + `\MSOCache`, Admin: true, WholeDir: true, Strong: true},
 	}
 }
 
@@ -191,12 +194,86 @@ func writeManifest(id string) (string, int, int, bool) {
 }
 
 // ageAllows: الملف قديم كفاية للمسح؟ minAge صفر يعني الكل مسموح.
-// الدالة دي هي اللي بتخلي وعد «الأقدم من ٤٨ ساعة» حقيقي، مش نص في اللوحة.
+// 1.4.58: مفيش شرط عمر في البنود؛ الدالة فضلت للتوافق وللاختبارات.
 func ageAllows(minAge time.Duration, now, mod time.Time) bool {
 	if minAge <= 0 {
 		return true
 	}
 	return now.Sub(mod) >= minAge
+}
+
+// مجمّع أسباب التخطي: كل ملف اتخطى بيتسجل بسببه، وبيطلع في قايمة الفشل
+// (وبالتالي في أسباب التخطي اللي المستخدم بيشوفها). 1.4.58.
+var (
+	skipMu sync.Mutex
+	skips  []string
+)
+
+func skipReset() {
+	skipMu.Lock()
+	skips = nil
+	skipMu.Unlock()
+}
+
+func skipNote(why string) {
+	skipMu.Lock()
+	if len(skips) < delLogCap {
+		skips = append(skips, why)
+	}
+	skipMu.Unlock()
+}
+
+func skipTake() []string {
+	skipMu.Lock()
+	defer skipMu.Unlock()
+	out := skips
+	skips = nil
+	return out
+}
+
+// inProgramDir: هل المسار جوه مجلد برامج أو مجلد نظام؟ (1.4.58)
+func inProgramDir(p string) bool {
+	low := strings.ToLower(filepath.Clean(p))
+	roots := []string{}
+	if pf := os.Getenv("ProgramFiles"); pf != "" {
+		roots = append(roots, pf)
+	}
+	if pf := os.Getenv("ProgramFiles(x86)"); pf != "" {
+		roots = append(roots, pf)
+	}
+	if pd := os.Getenv("ProgramData"); pd != "" {
+		roots = append(roots, pd)
+	}
+	if sr := os.Getenv("SystemRoot"); sr != "" {
+		roots = append(roots, sr)
+	}
+	for _, r := range roots {
+		rl := strings.ToLower(filepath.Clean(r))
+		if rl == "" {
+			continue
+		}
+		if low == rl || strings.HasPrefix(low, rl+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
+}
+
+// cleanSkipWhy: سبب التخطي بالعربي، من غير أي مسار في النص.
+func cleanSkipWhy(err error) string {
+	s := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(s, "being used by another process"),
+		strings.Contains(s, "sharing violation"),
+		strings.Contains(s, "in use"):
+		return "الملف مستخدم دلوقتي"
+	case strings.Contains(s, "access is denied"), os.IsPermission(err):
+		return "محتاج صلاحية"
+	case strings.Contains(s, "directory is not empty"):
+		return "المجلد فيه ملفات مستخدمة"
+	default:
+		return "الحذف فشل: " + firstN(scrubOut(err.Error()), 80)
+	}
 }
 
 // cleanDir deletes files older than minAge inside root. Locked, newer, non-regular files and symlinks/junctions are left.
@@ -243,6 +320,23 @@ func cleanDir(root string, minAge time.Duration, wholeDir bool) (freed int64, le
 			progMarkCancel()
 			return fs.SkipAll
 		}
+		// 1.4.58 (مراجعة QA): مجلدات البرامج والنظام مش بنلمسها — حتى لو
+		// حد حط مؤقتاته جوّاها.
+		if inProgramDir(p) {
+			left++
+			addCleanRow(p, info.Size(), true, rowFailed, "مجلد برنامج/نظام — مش بنلمسه")
+			skipNote("مجلد برنامج/نظام — مش بنلمسه")
+			progAdd(1)
+			return nil
+		}
+		// والملف المفتوح بيتعرف قبل المحاولة، ويتسجل باسمه وسببه.
+		if fileInUse(p) {
+			left++
+			addCleanRow(p, info.Size(), true, rowFailed, "الملف مستخدم دلوقتي")
+			skipNote("الملف مستخدم دلوقتي")
+			progAdd(1)
+			return nil
+		}
 		progSetFile(filepath.Base(p))
 		if rerr := os.Remove(p); rerr == nil {
 			freed += info.Size()
@@ -250,7 +344,10 @@ func cleanDir(root string, minAge time.Duration, wholeDir bool) (freed int64, le
 			addCleanRow(p, info.Size(), true, rowDeleted, "")
 		} else {
 			left++
-			addCleanRow(p, info.Size(), true, rowFailed, "الحذف فشل: "+rerr.Error())
+			// 1.4.57 (طلب سبكي): الملف المستخدم بيتخطى وبيتسجل باسمه وسببه،
+			// بدل «فشل» مبهم أو تخطّي صامت.
+			addCleanRow(p, info.Size(), true, rowFailed, cleanSkipWhy(rerr))
+			skipNote(cleanSkipWhy(rerr))
 		}
 		progAdd(1)
 		return nil
@@ -389,6 +486,18 @@ type cleanLast struct {
 	Fails   int            `json:"fails_n"`
 	Reasons map[string]int `json:"reasons"`
 	At      string         `json:"at"`
+	// 1.3.57: دفعة من القناة بتتسجل بندًا بند. قبل كده القناة ما كانتش
+	// بتكتب السجل خالص، فـ«آخر تنفيذ» كان بيفضل بيقول حاجة قديمة.
+	Batch []cleanLastItem `json:"batch,omitempty"`
+}
+
+// cleanLastItem: بند واحد جوه دفعة تنظيف.
+type cleanLastItem struct {
+	Item    string `json:"item"`
+	Name    string `json:"name"`
+	Freed   int64  `json:"freed"`
+	OK      bool   `json:"ok"`
+	Deleted int    `json:"deleted"`
 }
 
 func cleanLastPath() string { return filepath.Join(dataDirPath(), "clean-last.json") }
@@ -455,6 +564,8 @@ func runItem(it cleanItem) (freed int64, left int, err error) {
 
 // runItemDetail: زي runItem بس بترجّع كمان سبب فشل كل قرص في بنود الأقراص.
 func runItemDetail(it cleanItem) (freed int64, left int, fails []string, err error) {
+	skipReset()
+	defer func() { fails = append(fails, skipTake()...) }()
 	switch it.Special {
 	case "recycle":
 		return recycleItemRun()
@@ -512,7 +623,7 @@ func init() {
 // partialWhy: السبب لما القياس يتوقف قبل ما يخلص — الرقم بيبقى «على الأقل»، مش صفر.
 const partialWhy = "القياس اتوقف قبل ما يخلص (المجلد كبير)، فالرقم على الأقل وليس الحجم الكامل"
 
-var cleanMu sync.Mutex
+// 1.4.58: مفيش قفل خاص بالتنظيف — القفل بقى على المورد في reslock.go.
 
 func psq(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
@@ -685,14 +796,12 @@ func registerClean(mux *http.ServeMux) {
 			js(w, map[string]any{"ok": true, "already": true})
 			return
 		}
-		saveCleanPending(it.ID)
-		logEv("clean-elevate-retry", map[string]any{"item": it.ID})
-		if err := elevateSelf(); err != nil {
-			clearCleanPending()
-			js(w, map[string]any{"ok": false, "why": errWhy(err)})
-			return
-		}
-		js(w, map[string]any{"ok": true, "item": it.ID})
+		// 1.4.32: مفيش فتح نسخة مرفوعة تانية. البرنامج نفسه مرفوع من أول لحظة،
+		// فلو البند محتاج مدير بيتنفّذ هنا على طول؛ ولو الصلاحية مش موجودة
+		// (حالة مش المفروض تحصل) بنقول السبب بدل ما نفتح نسخة تقفل بصمت.
+		logEv("clean-elevate-retry-noop", map[string]any{"item": it.ID, "elevated": elevBool()})
+		js(w, map[string]any{"ok": false, "already": false, "noSpawn": true,
+			"why": "البرنامج بيفتح مسؤول من أول ما تشغّله، فمفيش نسخة تانية بتتفتح. اقفل البرنامج وافتحه تاني وجرّب البند."})
 	}))
 	// 1.3.25: إلغاء العملية — بيوقف عند أقرب ملف وبيقول اتمسح كام.
 	mux.HandleFunc("/api/clean/cancel", guard(func(w http.ResponseWriter, r *http.Request) {
@@ -873,6 +982,8 @@ type cleanJob struct {
 	Beat    string       `json:"beat,omitempty"` // نبضة حياة كل ٣ ثواني
 	Ended   string       `json:"ended,omitempty"`
 	Result  *cleanRunOut `json:"result,omitempty"`
+	// Op: معرّف عملية التنظيف — القفل على القرص بيتمسك عليه.
+	Op string `json:"op,omitempty"`
 }
 
 // jobStaleAfter: لو العملية «جارية» والقرص ما اتحدّثش من المدة دي، يبقى
@@ -917,9 +1028,15 @@ func newJobID() string {
 
 // startCleanJob: بيبدأ التنفيذ في الخلفية ويرجّع فورًا بالمعرّف. الطلب نفسه
 // ما بيستناش التنفيذ، فمفيش شاشة معلّقة على شبكة.
+// cleanOpToken: معرّف فريد لعملية تنظيف واحدة — القفل بيتمسك عليه من أول بند
+// لآخر بند، وأي عملية تانية بمعرّف مختلف بتترفض.
+func cleanOpToken() string {
+	return "clean-" + newJobID()
+}
+
 func startCleanJob(it cleanItem) *cleanJob {
 	now := time.Now()
-	j := &cleanJob{ID: newJobID(), Item: it.ID, State: "running", Started: now.Format(time.RFC3339), Beat: now.Format(time.RFC3339)}
+	j := &cleanJob{ID: newJobID(), Item: it.ID, State: "running", Started: now.Format(time.RFC3339), Beat: now.Format(time.RFC3339), Op: cleanOpToken()}
 	jobMu.Lock()
 	curJob = j
 	jobMu.Unlock()
@@ -945,7 +1062,7 @@ func startCleanJob(it cleanItem) *cleanJob {
 				}
 			}
 		}()
-		out := runCleanItem(it)
+		out := runCleanItemOwned(it, j.Op)
 		close(stop)
 		done := &cleanJob{ID: j.ID, Item: it.ID, State: "done", Started: j.Started, Beat: time.Now().Format(time.RFC3339), Ended: time.Now().Format(time.RFC3339), Result: &out}
 		jobMu.Lock()
@@ -953,6 +1070,9 @@ func startCleanJob(it cleanItem) *cleanJob {
 		jobMu.Unlock()
 		saveJob(done)
 		logEv("clean-job-done", map[string]any{"id": j.ID, "item": it.ID, "ok": out.OK, "deleted": out.Deleted, "failed": out.Failed})
+		// 1.3.53: سطر في سجل العمليات — الاسم العربي اللي على الشاشة والأرقام بس.
+		appendOpsLog(opEntry{Kind: "clean", Item: it.Name, OK: out.OK,
+			FreedMB: out.Freed / (1 << 20), Deleted: out.Deleted, Failed: out.Failed})
 	}()
 	return j
 }
@@ -1010,13 +1130,33 @@ func jobSnapshot() map[string]any {
 }
 
 // runCleanItem: تنفيذ بند واحد بالضبط — نفس المسار للوحة وللنسخة المرفوعة.
+// بيعمل معرّف عملية خاص بيه لو محدش مرّر واحد.
 func runCleanItem(it cleanItem) cleanRunOut {
+	return runCleanItemOwned(it, cleanOpToken())
+}
+
+// runCleanItemOwned: نفس التنفيذ بمعرّف العملية اللي جاي من الدفعة (عشان القفل
+// يفضل ممسوك على القرص من أول بند لآخر بند).
+func runCleanItemOwned(it cleanItem, owner string) cleanRunOut {
 	out := cleanRunOut{Item: it.ID, At: time.Now().Format(time.RFC3339), Fails: []string{}}
-	if !cleanMu.TryLock() {
-		out.Reason = "هناك عملية تنظيف جارية."
+	// 1.4.58: قفل واحد على المورد (reslock) بدل قفل التنظيف لوحده.
+	if owner == "" {
+		owner = cleanOpToken()
+	}
+	if err := resClaim("clean-apply", owner); err != nil {
+		out.Reason = err.Error()
 		return out
 	}
-	defer cleanMu.Unlock()
+	defer resRelease("clean-apply", owner)
+	// وفيه تسطيب/تنزيل نسخة شغال؟ التنظيف بيستنى — مش بيعدّي على ملفات مشغولة.
+	if st := isoSnapshot(); st.Active && !st.Done {
+		out.Reason = "فيه تنزيل نسخة ويندوز شغال — التنظيف بيستنى يخلص."
+		return out
+	}
+	if lcuRunning() {
+		out.Reason = "فيه تحديث ويندوز شغال — التنظيف بيستنى يخلص."
+		return out
+	}
 	progStart(it.ID)
 	defer progStop()
 	_, drive := sysVars()
@@ -1027,6 +1167,9 @@ func runCleanItem(it cleanItem) cleanRunOut {
 	resetCleanRows()
 	f, l, fl, e := runItemDetail(it)
 	out.OK, out.Freed, out.Left, out.Fails = e == nil, f, l, fl
+	// 1.4.58: عدد الملفات اللي اتخطت = طول قايمة الأسباب. كان بيفضل صفر دايمًا،
+	// فالمستخدم ماكانش يشوف «اتخطى كام» حتى لما الملفات تتخطى فعلًا.
+	out.Failed = len(fl)
 	if e != nil {
 		out.Reason = e.Error()
 	}
@@ -1047,7 +1190,11 @@ func runCleanItem(it cleanItem) cleanRunOut {
 	after, _, _ := freeBytes(drive + `\`)
 	out.FreeAfter = after
 	logEv("clean-done", map[string]any{"item": it.ID, "ok": out.OK, "freed": out.Freed, "left": out.Left, "freeAfter": after})
-	out.Table, out.Failed = lastRecycleTable()
+	// 1.4.58: جدول السلة بيخص بند السلة بس. قبل كده كان بيكتب out.Failed لكل
+	// بند، فعدد الملفات المتخطاة كان بيرجع صفر دايمًا.
+	if it.Special == "recycle" {
+		out.Table, out.Failed = lastRecycleTable()
+	}
 	out.Cancelled = progCancelStopped()
 	out.Skipped = lastRecycleSkipped()
 	// ملفات اتخطت ومفيش أي حاجة اتمسحت = مش نجاح، لازم تتقال.

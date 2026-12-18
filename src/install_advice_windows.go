@@ -58,7 +58,7 @@ func readOEMKey() string {
 
 // collectInstallAdvice: بيجمع اللي اتقاس ويطلّع التقرير. قراءة بس.
 func collectInstallAdvice() instAdvice {
-	data, errText := probeInstall()
+	data, errText := probeInstall(nil)
 	src := adviceSources{Probe: data, ProbeErr: errText}
 	src.BitLocker = readDiskCrypt()
 	src.OEMKey = readOEMKey()
