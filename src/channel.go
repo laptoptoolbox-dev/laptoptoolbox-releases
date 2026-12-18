@@ -92,6 +92,7 @@ var allowedCmds = map[string]string{
 	"update-diag":      "تشخيص رفض تحديث ويندوز: كود ونص آخر محاولة، آخر Servicing Stack مثبت، وآخر أخطاء سجل ويندوز (قراءة فقط)",
 	"speed-apply":   "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
 	"clean-apply":   "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
+	"clean-own":     "تنظيف المجلدات المقفولة جوه مجلد المؤقتات: أخذ ملكية ثم حذف، جوّه %TEMP% بس، مع تخطي أي حاجة اتعدّلت في آخر ساعة، ووقف كامل لو فيه تحديث شغال. بيقف على موافقة المستخدم على الشاشة",
 	"update":        "تحديث ذاتي: قراءة المانيفست والتحقق منه وتنزيل النسخة الجديدة وتجهيز المساعد",
 	// 1.4.32: لو اللوحة اتقفلت والبرنامج لسه شغال، أمر واحد يفتحها تاني على
 	// الشاشة. مابيغيّرش حاجة على الجهاز — بيفتح نافذة بس.
@@ -137,6 +138,7 @@ var cmdTitles = map[string]string{
 	"update-diag":      "تشخيص رفض التحديث",
 	"speed-apply":   "تنفيذ بنود التسريع",
 	"clean-apply":   "تنفيذ بنود التنظيف",
+	"clean-own":     "تنظيف المجلدات المقفولة في المؤقتات",
 	"update":        "تحديث البرنامج",
 	"panel":         "فتح اللوحة",
 }
@@ -198,6 +200,8 @@ var readOnly = map[string]bool{
 // approvalCmds: أوامر بتغيّر حاجة — كلها بتمر على مسار الموافقة على الشاشة.
 var approvalCmds = map[string]bool{
 	"restart": true, "speed-apply": true, "clean-apply": true, "update": true, "iso-start": true,
+	// 1.4.61: أخذ ملكية وحذف — موافقة على الشاشة إلزامية.
+	"clean-own": true,
 	"repair-apply": true,
 	// 1.4.26: النسخة الاحتياطية بتكتب ملفات — موافقة على الشاشة إلزامية.
 	"backup-start": true,
@@ -412,6 +416,8 @@ func pendingPreview(c *command) string {
 		return "بنود بدء التشغيل: " + strings.Join(pendingItemNames(c), "، ")
 	case "clean-apply":
 		return "حذف نهائي ومش بيرجع: " + strings.Join(pendingItemNames(c), "، ")
+	case "clean-own":
+		return "تنظيف المجلدات المقفولة في مجلد المؤقتات: أخذ ملكية ثم حذف، جوّه %TEMP% بس، وبلا أي حاجة اتعدّلت في آخر ساعة"
 	case "update":
 		return "تحديث البرنامج: قراءة المانيفست والتحقق من توقيعه، وتنزيل النسخة الجديدة، وتجهيز المساعد."
 	case "backup-start":
@@ -1782,6 +1788,8 @@ func runCommand(c *command) (map[string]any, error) {
 		return speedApply(c.Arg, time.Now())
 	case "clean-apply":
 		return cleanApply(c.Arg, time.Now())
+	case "clean-own":
+		return tempOwnClean(time.Now())
 	case "update":
 		return channelUpdate()
 	case "restart":
@@ -2246,6 +2254,18 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		return "قُرئت أرقام الجهاز"
 	case "clean-list":
 		return "قائمة التنظيف: " + strconv.Itoa(n("n")) + " بند، منها " + strconv.Itoa(n("applies")) + " قابل للتنفيذ، والفاضي " + strconv.Itoa(n("free_mb")) + " ميجابايت"
+	case "clean-own":
+		line := "تنظيف المجلدات المقفولة: " + strconv.Itoa(n("n")) + " مجلد، اتمسح " + strconv.Itoa(n("deleted")) +
+			"، وفشل " + strconv.Itoa(n("failed"))
+		// 1.4.61 (ملاحظة الجودة): «تحرّر 0» وهو مش مقاس = كدب. الرقم بيتقال
+		// بس لو فيه قياس، وغير كده بنقول فيه كام مجلد مش مقاس.
+		if _, ok := sum["freed_mb"]; ok {
+			line += "، وتحرّر " + strconv.Itoa(n("freed_mb")) + " ميجابايت"
+		}
+		if u := n("unmeasured"); u > 0 {
+			line += "، وفيه " + strconv.Itoa(u) + " مجلد مش مقاس"
+		}
+		return line + "، والفاضي " + strconv.Itoa(n("free_before_mb")) + " ← " + strconv.Itoa(n("free_after_mb")) + " ميجابايت"
 	case "clean-skips":
 		line := "الملفات اللي ما اتمسحتش: " + strconv.Itoa(n("n"))
 		// 1.4.60 (رفض الجودة): «إجمالي 0 ميجابايت» وهو مش مقاس = كدب.
@@ -2563,6 +2583,22 @@ func registerChannel(mux *http.ServeMux) {
 			return
 		}
 		js(w, map[string]any{"ok": true, "grant": grantStatus(time.Now())})
+	}))
+	// 1.4.61: مفتاح «نفّذ من غير ما تسألني» — قراءة الحالة وفتح/قفل.
+	// الفتح من هنا بس، وبضغطة المستخدم على شاشته.
+	mux.HandleFunc("/api/channel/autorun", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "GET" {
+			js(w, autoRunStatus(time.Now()))
+			return
+		}
+		if r.Method != "POST" {
+			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
+			return
+		}
+		var in struct{ On bool }
+		json.NewDecoder(http.MaxBytesReader(w, r.Body, 512)).Decode(&in)
+		autoRunSet(in.On)
+		js(w, map[string]any{"ok": true, "autorun": autoRunStatus(time.Now())})
 	}))
 	mux.HandleFunc("/api/channel/toggle", guard(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {

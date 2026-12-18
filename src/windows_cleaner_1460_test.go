@@ -12,9 +12,11 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // lockExclusive: بيفتح الملف بمقبض مشاركة صفر — نفس اللي بيحصل لما برنامج
@@ -104,4 +106,58 @@ func TestWindowsInstallReadersCleanerSkips(t *testing.T) {
 		t.Fatalf("اسم الملف فيه مسار: %q", s)
 	}
 	t.Logf("REAL-WINDOWS clean-skips n=%v name=%v mb=%v why=%q", out["n"], it["name"], it["mb"], it["why"])
+}
+
+// 1.4.61: أخذ الملكية ثم الحذف على ويندوز حقيقي — مجلد مقفول فعليًا، عمره
+// أكتر من ساعة، جوه مجلد المؤقتات. لازم يتمسح ويتسجل كـ«اتمسح».
+func TestWindowsInstallReadersOwnLockedTemp(t *testing.T) {
+	if os.Getenv("LTB_WIN_READERS") != "1" {
+		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
+	}
+	setDataDir(t.TempDir())
+	root, err := tempOwnRoot()
+	if err != nil {
+		t.Fatalf("جذر المؤقتات: %v", err)
+	}
+	locked := filepath.Join(root, "ltb-own-test-"+strconv.FormatInt(time.Now().UnixNano(), 10))
+	if err := os.MkdirAll(locked, 0o700); err != nil {
+		t.Fatalf("مش قادر أعمل المجلد: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(locked, "payload.bin"), make([]byte, 2*1024*1024), 0o600); err != nil {
+		t.Fatalf("مش قادر أكتب الملف: %v", err)
+	}
+	// عمره ٣ ساعات، عشان مايتخطاش بقاعدة «آخر ساعة».
+	old := time.Now().Add(-3 * time.Hour)
+	if err := os.Chtimes(locked, old, old); err != nil {
+		t.Fatalf("مش قادر أعدّل الوقت: %v", err)
+	}
+	// بنقفل القراءة على المجلد للمستخدم العادي — نفس حالة مجلدات المثبّتات.
+	// deny للمستخدم الحالي بس — زي مجلد مثبّت اتقفل في وش المستخدم، مش deny
+	// على Everyone (ده بيمنع المدير كمان، وده مش اللي بيحصل في الحقيقة).
+	user := os.Getenv("USERNAME")
+	if user == "" {
+		t.Fatal("مفيش اسم مستخدم")
+	}
+	hidden("icacls.exe", locked, "/deny", user+":(OI)(CI)RD")
+
+	resetCleanRows()
+	st := ownStat{}
+	ownLockedDir(root, locked, time.Now(), &st)
+	if st.Dirs != 1 {
+		t.Fatalf("عدد المجلدات %d", st.Dirs)
+	}
+	if st.Deleted != 1 {
+		t.Fatalf("المجلد المقفول مااتمسحش: %+v", st)
+	}
+	if _, err := os.Stat(locked); err == nil {
+		t.Fatal("المجلد لسه موجود بعد الحذف")
+	}
+	rows, _, _ := cleanRowsSnapshot()
+	if len(rows) != 1 || rows[0].Status != rowDeleted {
+		t.Fatalf("الصف مش مسجّل كحذف: %+v", rows)
+	}
+	if rows[0].Size < 2*1024*1024 {
+		t.Fatalf("الحجم المسجّل صغير: %d", rows[0].Size)
+	}
+	t.Logf("REAL-WINDOWS own-clean deleted=%d freed=%d size=%d", st.Deleted, st.Freed, rows[0].Size)
 }

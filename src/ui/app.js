@@ -1341,6 +1341,37 @@ async function setGrant(hours, off) {
     if (box) { box.hidden = false; box.textContent = 'لا أستطيع الوصول إلى البرنامج.'; }
   }
 }
+// —— مفتاح «نفّذ من غير ما تسألني» (1.4.61) ——
+const autoState = $('#autorunstate'), autoBtn = $('#bautorun');
+function drawAutoRun(a) {
+  if (!autoState || !autoBtn) return;
+  if (a && a.on) {
+    autoState.textContent = 'شغال. البرنامج بينفّذ التنظيف القابل للتراجع وبنود التسريع اللي ليها تراجع لوحده، وكل تنفيذ متسجل في السجل.' +
+      (a.last_line ? (' آخر تنفيذ: ' + a.last_line) : '');
+    autoBtn.textContent = 'اقفله الآن';
+  } else {
+    autoState.textContent = 'مقفول. كل حاجة بتقف على ضغطتك.';
+    autoBtn.textContent = 'افتح: نفّذ من غير ما تسألني';
+  }
+}
+async function loadAutoRun() {
+  try { drawAutoRun(await fetch('/api/channel/autorun').then((r) => r.json())); } catch (e) {}
+}
+async function setAutoRun(on) {
+  const box = $('#chanresult');
+  try {
+    const r = await fetch('/api/channel/autorun', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ On: on }),
+    }).then((x) => x.json());
+    drawAutoRun(r && r.autorun);
+    if (box) { box.hidden = false; box.textContent = r && r.ok ? (on ? 'المفتاح اتفتح.' : 'المفتاح اتقفل، ومفيش أي تنفيذ جديد من غير ضغطتك.') : 'ماحصلش.'; }
+  } catch (e) {
+    if (box) { box.hidden = false; box.textContent = 'لا أستطيع الوصول إلى البرنامج.'; }
+  }
+}
+if (autoBtn) autoBtn.addEventListener('click', () => setAutoRun(!(autoBtn.textContent || '').includes('اقفله')));
+if (autoState) loadAutoRun();
 if (gBtn4) gBtn4.addEventListener('click', () => setGrant(4, false));
 if (gBtn8) gBtn8.addEventListener('click', () => setGrant(8, false));
 if (gOff) gOff.addEventListener('click', () => setGrant(0, true));

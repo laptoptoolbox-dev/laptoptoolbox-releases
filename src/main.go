@@ -30,7 +30,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.60"
+const version = "1.4.61"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1463,6 +1463,11 @@ type config struct {
 	// AutoAgentOn: المساعد المستقل. مقفول افتراضيًا، والفتح بقرار المستخدم من الواجهة.
 	// وهو بيشخّص ويقترح بس: مفيش تنفيذ من غير موافقة المستخدم على البند نفسه.
 	AutoAgentOn bool `json:"autoAgentOn,omitempty"`
+	// 1.4.61: مفتاح «نفّذ من غير ما تسألني». مطفی افتراضيًا، بيفتحه المستخدم
+	// بنفسه ويقفله في أي وقت. بيسري على اللي بترجع بس.
+	AutoRunOn       bool   `json:"autoRunOn,omitempty"`
+	AutoRunLastAt   string `json:"autoRunLastAt,omitempty"`
+	AutoRunLastLine string `json:"autoRunLastLine,omitempty"`
 }
 
 // registerLog: تاب السجل — أول سطرين نسخة البرنامج وعنوان التحديث الحالي.
@@ -1969,6 +1974,8 @@ func main() {
 	go resumeWatch()
 	startAutoReport(true)
 	startUpdateChecker()
+	// 1.4.61: مفتاح «نفّذ من غير ما تسألني» — الحلقة بتنام لحد ما يفتحه.
+	startAutoRunLoop()
 	panelMux = mux
 	setPanelListener(ln)
 	go http.Serve(ln, recoverer(secHeaders(mux)))

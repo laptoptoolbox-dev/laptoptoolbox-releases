@@ -55,6 +55,8 @@ var pinnedApproval = []string{
 	"dism-repair",
 	// 1.4.51: مسار الإصلاح بيغيّر ملفات النظام — موافقة على الشاشة إلزامية.
 	"repair-flow",
+	// 1.4.61: أخذ ملكية وحذف جوه المؤقتات — موافقة على الشاشة إلزامية.
+	"clean-own",
 }
 
 func TestChannelCommandListsArePinned(t *testing.T) {
