@@ -425,11 +425,11 @@ func dumpState(t *testing.T, data string) {
 	}
 }
 
-// TestWindowsProcGoneForDeadProcess: procGone لازم تقول «خلصت» لعملية انتهت
+// TestWindowsInstallReadersProcGoneForDeadProcess: procGone لازم تقول «خلصت» لعملية انتهت
 // ومفيش حد ماسك مقبضها. كان بيرجّع «لسه شغالة» لأن ويندوز بيرجّع
 // ERROR_INVALID_PARAMETER (87) مش EINVAL — والنتيجة إن المساعد بيرفض التحديث
 // ويستنى ٣٠ ثانية على عملية ميتة.
-func TestWindowsProcGoneForDeadProcess(t *testing.T) {
+func TestWindowsInstallReadersProcGoneForDeadProcess(t *testing.T) {
 	if os.Getenv("LTB_WIN_READERS") != "1" {
 		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
 	}
