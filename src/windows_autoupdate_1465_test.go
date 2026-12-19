@@ -429,3 +429,23 @@ func dumpState(t *testing.T, data string) {
 		t.Logf("DUMP مفيش events.log: %v", err)
 	}
 }
+
+// TestWindowsProcGoneForDeadProcess: procGone لازم تقول «خلصت» لعملية انتهت
+// ومفيش حد ماسك مقبضها. كان بيرجّع «لسه شغالة» لأن ويندوز بيرجّع
+// ERROR_INVALID_PARAMETER (87) مش EINVAL — والنتيجة إن المساعد بيرفض التحديث
+// ويستنى ٣٠ ثانية على عملية ميتة.
+func TestWindowsProcGoneForDeadProcess(t *testing.T) {
+	if os.Getenv("LTB_WIN_READERS") != "1" {
+		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
+	}
+	c := exec.Command("cmd", "/c", "exit", "0")
+	if err := c.Run(); err != nil {
+		t.Fatalf("تشغيل عملية قصيرة: %v", err)
+	}
+	pid := c.Process.Pid
+	_ = c.Process.Release() // المقبض بيتقفل، فمفيش كائن عملية باقي
+	if !procGone(pid) {
+		t.Fatalf("procGone(%d) قالت لسه شغالة لعملية خلصت — ده بيمنع التحديث", pid)
+	}
+	t.Logf("REAL-WINDOWS proc-gone ok pid=%d", pid)
+}
