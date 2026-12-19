@@ -34,6 +34,10 @@ var pinnedReadOnly = []string{
 	"dism-repair-progress",
 	// 1.4.51: حالة مسار الإصلاح — قراءة حالة بس.
 	"repair-flow-progress",
+	// 1.4.54: نتيجة آخر إصلاح من السجل — قراءة بس.
+	"repair-last",
+	// 1.4.60: قايمة الملفات المتخطاة في آخر تنظيف — قراءة من الملف المحفوظ بس.
+	"clean-skips",
 }
 
 // القايمة المثبّتة بالاسم — بتغيّر حاجة، ولازم تقف على موافقة على الشاشة.
@@ -51,6 +55,8 @@ var pinnedApproval = []string{
 	"dism-repair",
 	// 1.4.51: مسار الإصلاح بيغيّر ملفات النظام — موافقة على الشاشة إلزامية.
 	"repair-flow",
+	// 1.4.61: أخذ ملكية وحذف جوه المؤقتات — موافقة على الشاشة إلزامية.
+	"clean-own",
 }
 
 func TestChannelCommandListsArePinned(t *testing.T) {

@@ -8,6 +8,8 @@ package main
 //   --sim=gate     يطبع حالة شرط نقطة الاستعادة ويسكت
 //   --sim=repair   يشغّل مسار الإصلاح كامل (نقطة استعادة وهمية + sfc + restorehealth)
 //   --sim=boot=N   يزوّر وقت تشغيل النظام كأن الجهاز اتشغّل من N ثانية (محاكاة ريستارت)
+//   --sim-adopt    (1.4.52) يزوّر نقطة استعادة موجودة على الجهاز — مسار «النقطة الموجودة»
+//   --sim-noexist  (1.4.52) يزوّر إن مفيش أي نقطة على الجهاز — مسار «نقطة جديدة»
 //
 // الفايدة: إثبات إن النقطة بتفضل صالحة بعد قفل البرنامج وفتحه، وإن إعادة تشغيل
 // الويندوز بتبطّلها — بدليل من عمليتين منفصلتين على نفس الملفات.
@@ -46,6 +48,8 @@ func fakeDism(step string) (int, string, string) {
 func simMain() bool {
 	sim := flag.String("sim", "", "gate|repair")
 	boot := flag.Int64("sim-boot", 0, "زوّر وقت التشغيل: الجهاز شغال من N ثانية")
+	adopt := flag.Bool("sim-adopt", false, "زوّر نقطة استعادة موجودة على الجهاز")
+	noexist := flag.Bool("sim-noexist", false, "زوّر إن مفيش أي نقطة على الجهاز")
 	flag.Parse()
 	if *sim == "" {
 		return false
@@ -54,9 +58,24 @@ func simMain() bool {
 	if dataDirPath() == "" {
 		setDataDir(os.TempDir() + "/ltb-sim")
 	}
+	// مجلد البيانات لازم يكون موجود، زي ما هو موجود في التشغيل الحقيقي.
+	_ = os.MkdirAll(dataDirPath(), 0o700)
 	if *boot > 0 {
 		bootRefFn = func() (time.Time, bool) {
 			return time.Now().Add(-time.Duration(*boot) * time.Second), true
+		}
+	}
+	if *adopt {
+		existingRestorePointFn = func(maxAge time.Duration) (restorePointInfo, bool) {
+			if maxAge != adoptMaxAge {
+				fmt.Printf("SIM_BAD_AGE %v\n", maxAge)
+			}
+			return restorePointInfo{Seq: 9, Name: "LaptopToolbox 1.4.45 — 2026-12-16 21:32", Created: "2026-12-16 21:32"}, true
+		}
+	}
+	if *noexist {
+		existingRestorePointFn = func(maxAge time.Duration) (restorePointInfo, bool) {
+			return restorePointInfo{}, false
 		}
 	}
 	switch *sim {
@@ -64,6 +83,15 @@ func simMain() bool {
 		ok, why := restoreGateForBoot()
 		fmt.Printf("SIM_GATE ok=%v why=%q\n", ok, why)
 		fmt.Printf("SIM_LINE %s\n", restoreGateLine())
+	case "lcu":
+		// هل أمر تحديث ويندوز هيعدي الشرط؟ بننده الأمر الحقيقي في حالة الرفض بس
+		// (الرفض مالوش أي أثر)، وفي حالة النجاح بنطبع إنه هيكمّل من غير ما نبدأ تنزيل.
+		if ok, why := restoreGateForBoot(); ok {
+			fmt.Printf("SIM_LCU would_start=true why=%q\n", why)
+		} else {
+			sum, _ := lcuStartCmd(&command{Cmd: "lcu-start", Arg: "kb=5143583"}, time.Now())
+			fmt.Printf("SIM_LCU would_start=false ok=%v why=%q\n", sum["ok"], sum["why"])
+		}
 	case "repair":
 		st := time.Now()
 		repairFlowWorker(nil, st)
