@@ -588,7 +588,9 @@ func cleanListPayload(now time.Time) map[string]any {
 			"why_unknown": whyUnknown,
 			"admin":       it.Admin,
 			"strong":      it.Strong,
-			"reversible":  !it.Strong,
+			// 1.4.61 (تصحيح لهجة): حذف ملفات التنظيف نهائي — مش «قابل للتراجع».
+			"reversible":  false,
+			"permanent":   true,
 			"detail":      detail,
 			"applies":     can,
 			"why_not":     why,

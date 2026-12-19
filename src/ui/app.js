@@ -1346,7 +1346,7 @@ const autoState = $('#autorunstate'), autoBtn = $('#bautorun');
 function drawAutoRun(a) {
   if (!autoState || !autoBtn) return;
   if (a && a.on) {
-    autoState.textContent = 'شغال. البرنامج بينفّذ التنظيف القابل للتراجع وبنود التسريع اللي ليها تراجع لوحده، وكل تنفيذ متسجل في السجل.' +
+    autoState.textContent = 'شغال. البرنامج بينفّذ التنظيف وبنود التسريع لوحده، وكل تنفيذ متسجل في السجل. التنظيف حذفه نهائي ومش بيرجع — والتفاصيل تحت.' +
       (a.last_line ? (' آخر تنفيذ: ' + a.last_line) : '');
     autoBtn.textContent = 'اقفله الآن';
   } else {

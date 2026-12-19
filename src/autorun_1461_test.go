@@ -69,12 +69,13 @@ func TestAutoRunDoesNotOpenIrreversibleItems(t *testing.T) {
 	}
 }
 
-func TestAutoRunPicksOnlyReversibleCleanItems(t *testing.T) {
+// 1.4.61 (تصحيح لهجة): التنظيف حذفه نهائي، فمفيش «قابل للتراجع» في الاختيار.
+// اللي بيتشغّل لوحده هو البنود القابلة للتنفيذ اللي مش محتاجة موافقة داخلية.
+func TestAutoRunPicksCleanItemsWithoutOwnApproval(t *testing.T) {
 	list := map[string]any{"items": []map[string]any{
-		{"id": "aaaaaaaaaa", "applies": true, "strong": false, "reversible": true},
-		{"id": "bbbbbbbbbb", "applies": true, "strong": true, "reversible": false},
-		{"id": "cccccccccc", "applies": false, "strong": false, "reversible": true},
-		{"id": "dddddddddd", "applies": true, "strong": false, "reversible": false},
+		{"id": "aaaaaaaaaa", "applies": true, "strong": false, "permanent": true},
+		{"id": "bbbbbbbbbb", "applies": true, "strong": true, "permanent": true},
+		{"id": "cccccccccc", "applies": false, "strong": false, "permanent": true},
 	}}
 	got := autoRunCleanIDs(list)
 	if len(got) != 1 || got[0] != "aaaaaaaaaa" {
@@ -175,5 +176,23 @@ func TestOwnUnmeasuredIsCountedNotZero(t *testing.T) {
 	// على غير ويندوز القياس بيفشل، فالمفروض يتحسب «مش مقاس» مش صفر مقاس.
 	if st.Unmeasured == 0 && st.Deleted == 0 && st.Failed == 0 {
 		t.Fatalf("مفيش أي تصنيف: %+v", st)
+	}
+}
+
+// 1.4.61 (تصحيح لهجة): بنود التنظيف بتتعرض في القناة كحذف نهائي — مش قابل
+// للتراجع. الكلمة دي ممنوعة على التنظيف، والاختبار بيمسكها لو رجعت.
+func TestCleanItemsAreMarkedPermanent(t *testing.T) {
+	list := cleanListPayload(time.Now())
+	items, _ := list["items"].([]map[string]any)
+	if len(items) == 0 {
+		t.Fatal("مفيش بنود تنظيف")
+	}
+	for _, it := range items {
+		if it["reversible"] == true {
+			t.Fatalf("بند تنظيف متعرض كقابل للتراجع: %v", it["name"])
+		}
+		if it["permanent"] != true {
+			t.Fatalf("بند تنظيف مش متعرض كنهائي: %v", it["name"])
+		}
 	}
 }

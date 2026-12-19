@@ -7,12 +7,13 @@ package main
 // القواعد الثابتة:
 //   - مطفی افتراضيًا في أي تثبيت، والفتح بضغطته هو من الواجهة.
 //   - حالته ظاهرة على الشاشة دايمًا، ومكتوب جنبها إيه اللي بيشتغل لوحده.
-//   - بيسري على التنظيف وبنود التسريع اللي بترجع بس. اللي مالهوش رجوع (السلة،
-//     Windows.old، $WINDOWS.~BT، MSOCache)، وتحديث البرنامج، وإعادة التشغيل،
-//     بيفضلوا على كارت الموافقة مهما كان المفتاح.
+//   - بيسري على التنظيف وبنود التسريع بس. الحذف نهائي ومش بيرجع، والكلام ده
+//     مكتوب على المفتاح نفسه. اللي مالهوش رجوع أصلًا (السلة، Windows.old،
+//     $WINDOWS.~BT، MSOCache)، وتحديث البرنامج، وإعادة التشغيل، بيفضلوا على
+//     كارت الموافقة مهما كان المفتاح.
 //   - كل تنفيذ تلقائي بيتسجل بنوعه ونتيجته وأرقامه، عشان سبكي يشوف اللي حصل
 //     من غير ما حد يقول له.
-//   - البرنامج بيبدأ بنفسه تنظيف البنود اللي بترجع كل autoRunEvery، مش بس لما
+//   - البرنامج بيبدأ بنفسه التنظيف كل autoRunEvery، مش بس لما
 //     أمر ييجي من القناة.
 
 import (
@@ -66,8 +67,8 @@ func autoRunStatus(now time.Time) map[string]any {
 
 var autoRunMu sync.Mutex
 
-// autoRunOnce: تنفيذ واحد تلقائي: تنظيف البنود اللي بترجع، وبعدين بنود
-// التسريع اللي بترجع. بيرجع سطر عربي يتحفظ ويتعرض.
+// autoRunOnce: تنفيذ واحد تلقائي: التنظيف، وبعدين بنود التسريع. بيرجع سطر
+// عربي يتحفظ ويتعرض.
 //
 // الترتيب مهم: كل قائمة بتصفّر المعرّفات الصادرة، فبناخد معرّفات التنظيف
 // ونستخدمها قبل ما نقرا قائمة التسريع.
@@ -102,14 +103,14 @@ func autoRunOnce(now time.Time) string {
 		}
 	}
 
-	// ٢) بنود التسريع اللي بترجع: البنود اللي بتتقفل بس (اللي شغالة دلوقتي)،
+	// ٢) بنود التسريع: البنود اللي بتتقفل بس (اللي شغالة دلوقتي)،
 	// ومش بنفتح حاجة كانت مقفولة — الفتح مش «تسريع».
 	if list, err := speedListPayload(now); err == nil {
 		ids := autoRunSpeedIDs(list)
 		if len(ids) > 0 {
 			if sum, err := speedApply(strings.Join(ids, ","), now); err == nil {
 				changed := numOr(sum["changed"])
-				line := "تسريع تلقائي: " + itoa(changed) + " بند اتقفل (وله تراجع من تاب التسريع)"
+				line := "تسريع تلقائي: " + itoa(changed) + " بند اتقفل (وينفع ترجّعه من تاب التسريع)"
 				parts = append(parts, line)
 				logEv("autorun-speed", map[string]any{"changed": changed, "n": numOr(sum["n"])})
 			} else {
@@ -126,7 +127,7 @@ func autoRunOnce(now time.Time) string {
 }
 
 // autoRunCleanIDs: بنود التنظيف اللي مسموح تتشغّل لوحدها — القابلة للتنفيذ،
-// واللي بترجع بس، ومش بنود مالهاش رجوع.
+// وبس — مش بنود الحذف اللي مالهاش رجوع.
 func autoRunCleanIDs(list map[string]any) []string {
 	items, _ := list["items"].([]map[string]any)
 	out := []string{}
@@ -134,7 +135,7 @@ func autoRunCleanIDs(list map[string]any) []string {
 		if it["applies"] != true {
 			continue
 		}
-		if it["strong"] == true || it["reversible"] == false {
+		if it["strong"] == true {
 			continue
 		}
 		id, _ := it["id"].(string)
