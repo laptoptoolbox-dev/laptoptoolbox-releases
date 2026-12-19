@@ -31,6 +31,7 @@ import (
 var uiFS embed.FS
 
 var version = "1.4.65"
+
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -1451,11 +1452,11 @@ type config struct {
 	// ChannelOff هو اللي بيتحفظ؛ ChannelOn فضل للقراءة بس عشان الإعدادات القديمة.
 	// 1.4.21: آخر نسخة اتعمل عليها فحص ذاتي تلقائي — عشان يتعمل مرة بعد كل تحديث.
 	LastSelftestVer string `json:"lastSelftestVer,omitempty"`
-	ChannelOff bool  `json:"channelOff,omitempty"`
+	ChannelOff      bool   `json:"channelOff,omitempty"`
 	// 1.4.48: «خليك شغال عشان الأوامر توصلك». الافتراضي مقفول = خروج تلقائي
 	// بعد ١٥ دقيقة من عدم الاستخدام. البرنامج المقفول مش بيستقبل أوامر عن بُعد.
-	KeepRunning bool `json:"keepRunning,omitempty"`
-	ChannelOn  *bool `json:"channelOn,omitempty"`
+	KeepRunning bool  `json:"keepRunning,omitempty"`
+	ChannelOn   *bool `json:"channelOn,omitempty"`
 	// ExecGrantOn/ExecGrantUntil (1.4.7): صلاحية تنفيذ مؤقتة. مقفولة افتراضيًا،
 	// ووقت الانتهاء مطلق ومحفوظ على القرص، والتحقق منه لحظة التنفيذ.
 	ExecGrantOn    bool   `json:"execGrantOn,omitempty"`
@@ -1871,7 +1872,8 @@ func main() {
 				logEv("handoff-lock-taken", nil)
 			}
 		}
-		act := planStartup(gotLock, reopenRunningInstance, elevBool)
+		// 1.4.65: بداية تحديث بتستلم اللوحة، مابتسلّمهاش للنسخة القديمة.
+		act := planStartupForUpdate(updateStartup(), gotLock, reopenRunningInstance, elevBool)
 		// المرفوعة ما تسلّمش لو البورت لسه مش بيرد: بنستنى ملف النسخة وبعدها ننهيها.
 		// 1.4.43: أي نسخة جديدة بتحاول تستلم — مفيش شرط صلاحية هنا. الإنهاء
 		// نفسه بيرفض لو مالوش حق، والرسالة بتقول الأمر اليدوي.
