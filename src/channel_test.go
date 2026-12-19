@@ -151,7 +151,8 @@ func TestCmdVerifyRejectsBadCommands(t *testing.T) {
 	tampered.Arg = "something"
 
 	longLife := base()
-	longLife.Issued = time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)
+	// 1.4.53: السقف ١٣ ساعة — الحالة دي أطول منه (١٥ ساعة).
+	longLife.Issued = time.Now().UTC().Add(-14 * time.Hour).Format(time.RFC3339)
 	longLife.Expires = time.Now().UTC().Add(time.Hour).Format(time.RFC3339)
 	longLife.Sig = base64.StdEncoding.EncodeToString(ed25519.Sign(useCmdKey(t), []byte(longLife.canonical())))
 
@@ -172,7 +173,7 @@ func TestCmdVerifyRejectsBadCommands(t *testing.T) {
 		{"توقيع مش مطابق", badSig, time.Now()},
 		{"أمر مش مسموح", notAllowed, time.Now()},
 		{"محتوى اتغيّر بعد التوقيع", tampered, time.Now()},
-		{"عمر أطول من ١٠ دقايق", longLife, time.Now()},
+		{"عمر أطول من السقف المسموح", longLife, time.Now()},
 		{"من المستقبل", future, time.Now()},
 		{"معرّف غلط", badID, time.Now()},
 		{"منتهي", base(), time.Now().Add(20 * time.Minute)},
@@ -446,11 +447,12 @@ func TestSignatureCoversEveryField(t *testing.T) {
 func TestMaxLifeLimit(t *testing.T) {
 	skipIfChannelClosed(t)
 	c := signedCmd(t, "ping", "", "", "", 0)
-	c.Issued = time.Now().UTC().Add(-2 * time.Hour).Format(time.RFC3339)
+	// 1.4.53: السقف بقى ١٣ ساعة (كارت ١٢ ساعة) — بنختبر السقف نفسه.
+	c.Issued = time.Now().UTC().Add(-time.Duration(cmdMaxAge.Minutes()+30) * time.Minute).Format(time.RFC3339)
 	c.Expires = time.Now().UTC().Add(2 * time.Hour).Format(time.RFC3339)
 	c.Sig = base64.StdEncoding.EncodeToString(ed25519.Sign(useCmdKey(t), []byte(c.canonical())))
 	if err := verifyCommand(c, time.Now()); err == nil {
-		t.Fatal("أمر عمره ٤ ساعات اتعمل")
+		t.Fatal("أمر أطول من السقف اتعمل")
 	}
 }
 

@@ -51,6 +51,9 @@ var updatePubKey = "lffwgTz7in659a6WolW0/9UFwUrhddU1H7mGWti0T0s="
 // spawnFn: نقطة تشغيل البرنامج — بتتبدل في الاختبارات.
 var spawnFn = spawnDetached
 
+// spawnHelper (1.4.64): تشغيل المساعد — نقطة قابلة للتبديل في الاختبارات.
+var spawnHelper = spawnDetached
+
 // مهل المساعد — متغيّرات عشان الاختبارات تقدر تقصّرها.
 var (
 	stageReleaseWait = 60 * time.Second
@@ -992,6 +995,8 @@ func copySelfVerified(cur, dst string) error {
 // تساوي بصمة النسخة الشغالة بالظبط. copySelfVerified بيتأكد من النسخ وقت
 // الكتابة؛ الدالة دي بتعيد الفحص لحظة التشغيل، فلو أي حاجة غيّرت الملف بعد
 // التحضير (أو حطت ملف تاني مكانه) مفيش تشغيل خالص.
+var stagedHelperOKFn = stagedHelperOK
+
 func stagedHelperOK(staged, cur string) error {
 	want, err := fileSHA256(cur)
 	if err != nil {
@@ -1069,12 +1074,17 @@ func selfUpdate(now time.Time) (string, error) {
 	if !updating.CompareAndSwap(false, true) {
 		return "", errors.New("فيه تحديث شغال بالفعل. استنى لحد ما يخلص؛ ولو البرنامج ما قفلش بعدها، جرّب تاني.")
 	}
-	v, err := selfUpdateLocked(now)
-	if err != nil {
-		updating.Store(false)
-	}
+	v, err := selfUpdateLockedFn(now)
+	// 1.4.64 (رفض الجودة): القفل بيتفك في كل الحالات، النجاح مش استثناء.
+	// قبل كده كان بيفضل مرفوع بعد النجاح، فزرار التحديث كان بيرفض لحد ما
+	// البرنامج يعيد التشغيل.
+	updating.Store(false)
 	return v, err
 }
+
+// selfUpdateLockedFn: نقطة قابلة للتبديل في الاختبارات عشان يتقاس سلوك القفل
+// في مسار النجاح كمان، مش الفشل بس.
+var selfUpdateLockedFn = selfUpdateLocked
 
 func selfUpdateLocked(now time.Time) (string, error) {
 	// 1.4.32: التحديث الذاتي مسموح والبرنامج مرفوع. الأمان بقى في مكان

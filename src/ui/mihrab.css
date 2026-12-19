@@ -383,3 +383,6 @@ table{border-collapse:collapse}
   .railfoot .btn{min-height:26px; font-size:12.5px}
   .devcard{padding:6px 8px}
 }
+
+/* 1.4.57: صف أمر مستني موافقة */
+.apprrow{border:1px solid rgba(0,0,0,.12);border-radius:10px;padding:8px 10px;margin:8px 0}
