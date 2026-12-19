@@ -157,6 +157,10 @@ func TestWindowsInstallReadersChromeAAC(t *testing.T) {
 			n = len(raw)
 		}
 		t.Logf("CHROME-RESULT أول %d بايت: % x", n, raw[:n])
+		// ffprobe مش موجود على الـrunner: بنقرا نوع الترميز من صندوق العيّنة نفسه
+		// (stsd) — mp4a يعني AAC، Opus يعني أوبس.
+		has := func(tag string) bool { return strings.Contains(string(raw), tag) }
+		t.Logf("CHROME-RESULT sample-entry mp4a=%v Opus=%v avc1=%v", has("mp4a"), has("Opus"), has("avc1"))
 		if pb, perr := exec.LookPath("ffprobe"); perr == nil {
 			o, ferr := exec.Command(pb, "-v", "error", "-show_entries", "stream=codec_name,codec_type",
 				"-of", "default=nw=1", out).CombinedOutput()
