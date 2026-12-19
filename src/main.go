@@ -30,7 +30,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.4.51"
+var version = "1.4.65"
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -66,6 +66,11 @@ func setDataDir(d string) {
 func logEv(ev string, extra map[string]any) {
 	m := map[string]any{"t": time.Now().Format(time.RFC3339), "ev": ev}
 	for k, v := range extra {
+		// 1.4.54 (مراجعة QA): التنقية بتحصل وقت الكتابة كمان مش على العرض بس،
+		// فأي مسار ويندوز باسم مستخدم مايتكتبش في السجل من الأصل.
+		if str, ok := v.(string); ok {
+			v = scrubOut(str)
+		}
 		m[k] = v
 	}
 	b, _ := json.Marshal(m)
@@ -1458,6 +1463,11 @@ type config struct {
 	// AutoAgentOn: المساعد المستقل. مقفول افتراضيًا، والفتح بقرار المستخدم من الواجهة.
 	// وهو بيشخّص ويقترح بس: مفيش تنفيذ من غير موافقة المستخدم على البند نفسه.
 	AutoAgentOn bool `json:"autoAgentOn,omitempty"`
+	// 1.4.61: مفتاح «نفّذ من غير ما تسألني». مطفی افتراضيًا، بيفتحه المستخدم
+	// بنفسه ويقفله في أي وقت. بيسري على اللي بترجع بس.
+	AutoRunOn       bool   `json:"autoRunOn,omitempty"`
+	AutoRunLastAt   string `json:"autoRunLastAt,omitempty"`
+	AutoRunLastLine string `json:"autoRunLastLine,omitempty"`
 }
 
 // registerLog: تاب السجل — أول سطرين نسخة البرنامج وعنوان التحديث الحالي.
@@ -1803,7 +1813,13 @@ func main() {
 	if cfg == "" {
 		cfg = os.TempDir()
 	}
-	setDataDir(filepath.Join(cfg, "LaptopToolbox"))
+	// 1.4.63: مسار بيانات بديل — بيستخدمه إثبات التحديث على ويندوز الحقيقي عشان
+	// يشغّل نسختين معزولتين من غير ما يلمس بيانات المستخدم. فاضي = المسار العادي.
+	if d := strings.TrimSpace(os.Getenv("LTB_DATA_DIR")); d != "" {
+		setDataDir(d)
+	} else {
+		setDataDir(filepath.Join(cfg, "LaptopToolbox"))
+	}
 	os.MkdirAll(dataDirPath(), 0o700)
 	rotateLog()
 	migrateOld()
@@ -1825,13 +1841,21 @@ func main() {
 	}
 	// 1.4.34 (انتقالية): علامة النجاح بدري + رفع الصلاحية مرة واحدة قبل القفل
 	// وقبل أي لوحة. الاتنين قبل cleanupUpdateBinaries عمدًا.
-	writeEarlyStartupMarker()
+	// 1.4.64 (رفض الجودة): مفيش علامة نجاح هنا. العلامة بتتكتب بعد ما اللوحة
+	// ترد على طلب فعلي (writeStartupMarker)، فالنجاح بيتقاس من الواقع مش من نية.
 	if maybeSelfElevate() {
 		return
 	}
 	// R5: نضّف ملفات المساعد من التشغيل اللي فات — من غير ما نلمس plan.json
 	// (النسخة الجديدة بتقراه عشان تكتب علامة النجاح) ولا helper-started.txt.
 	cleanupUpdateBinaries()
+	// 1.4.63: لو فيه تحديث اتنزّل في جلسة سابقة واتأجّل، بيتطبّق هنا قبل أي
+	// حاجة تانية — «على أول تشغيل جاي» — من غير أي ضغطة.
+	if autoUpdateStagedOnStart(time.Now()) {
+		time.Sleep(1500 * time.Millisecond)
+		opsExit()
+		return
+	}
 	// نسخة واحدة مفروضة من نظام التشغيل: قفل باسم واحد بيتمسك مع العملية.
 	// النسخة التانية مش بتخدم خالص — بتطلب من الشغالة تفتح تابها وتخرج.
 	// النسخة اللي فتحها زرار «اقفل وحدّث» بتستنى القفل يتحرر بدل ما تخرج.
@@ -1945,20 +1969,29 @@ func main() {
 	mux := newMux(port)
 	registerSelfTest(mux)
 	loadSelftestState()
+	// 1.4.56: أي حالة «جاري» من تشغيل سابق بتتحول «لم يكتمل» قبل أي عرض.
+	settleCyclesOnBoot(time.Now())
+	settleDiskProgressOnBoot(time.Now())
 	ensureChannelReady()
 	channelBootLog()
 	logEv("channel-state", map[string]any{"line": channelStateLine(time.Now())})
 	go startChannel()
-	// 1.4.48: عدّاد عدم الاستخدام + الخروج الكامل التلقائي.
+	// 1.4.56: القفل الذاتي اتشال بالكامل بطلب المستخدم — البرنامج مبيقفلش نفسه
+	// في أي حالة. عدّاد النشاط فضل للعرض بس (مفيش أي خروج).
 	touchActivity()
-	go idleExitLoop()
 	// 1.4.51: مفيش نوم ولا شاشة بتقفل وفيه مهمة شغالة.
 	sleepGuardOn()
 	// 1.4.22: الفحص بعد تجهيز القناة، عشان مايفشلش على رمز لسه ما اتعملش.
 	go selftestOnBoot()
 	startChannelWatchdog()
+	// 1.4.56: لو الجهاز نام وصحي، القناة بترجع من نفسها.
+	go resumeWatch()
 	startAutoReport(true)
 	startUpdateChecker()
+	// 1.4.63: التحديث في الخلفية وتطبيقه لوحده — من غير أي ضغطة.
+	startAutoUpdateLoop()
+	// 1.4.61: مفتاح «نفّذ من غير ما تسألني» — الحلقة بتنام لحد ما يفتحه.
+	startAutoRunLoop()
 	panelMux = mux
 	setPanelListener(ln)
 	go http.Serve(ln, recoverer(secHeaders(mux)))

@@ -188,7 +188,7 @@ func restoreEnableLine() string {
 	case "done":
 		return "حماية النظام اتفعّلت: مخصص " + itoa64(s.AllocMB) + " ميجابايت (الأقصى " + itoa64(s.MaxMB) + ")"
 	case "failed":
-		return "تفعيل حماية النظام فشل: " + s.Why
+		return "تفعيل حماية النظام فشل: " + scrubOut(s.Why)
 	}
 	return "حماية النظام ماتفعّلتش من البرنامج في الجلسة دي"
 }

@@ -72,23 +72,20 @@ func TestThisVersionManifestLevel(t *testing.T) {
 // 2-ب) ترتيب الخطوات في main: العلامة قبل محاولة الرفع، والاتنين قبل القفل.
 // الترتيب نفسه هو اللي بيمنع rollback من 1.4.31 — عكسه بيكسر المسار والتستات
 // التانية بتفضل خضراء، فبنقيسه على المصدر بالترتيب.
-func TestMarkerWrittenBeforeElevationAndBeforeLock(t *testing.T) {
+func TestNoEarlyMarkerCallInMain(t *testing.T) {
+	// 1.4.64 (رفض الجودة): العلامة كانت بتتكتب في main قبل القفل وقبل أي لوحة،
+	// فنسخة بتنسحب بعدها كانت بتخلي المساعد يقول «تم». الاختبار ده بيثبت إن
+	// النداء نفسه اتشال من المسار، وإن العلامة الوحيدة بقت بعد الخدمة.
 	b, err := os.ReadFile("main.go")
 	if err != nil {
 		t.Fatal(err)
 	}
 	src := string(b)
-	iMark := strings.Index(src, "writeEarlyStartupMarker()")
-	iElev := strings.Index(src, "maybeSelfElevate()")
-	iLock := strings.Index(src, "startupLock(os.Args")
-	if iMark < 0 || iElev < 0 || iLock < 0 {
-		t.Fatal("مش لاقي الخطوات التلاتة في main")
+	if strings.Contains(src, "writeEarlyStartupMarker()") {
+		t.Fatal("لسه فيه نداء للعلامة المبكرة في main — دي اللي بتقول «تم» قبل ما النسخة تشتغل")
 	}
-	if !(iMark < iElev) {
-		t.Fatalf("العلامة لازم تتكتب قبل محاولة الرفع: علامة=%d رفع=%d", iMark, iElev)
-	}
-	if !(iElev < iLock) {
-		t.Fatalf("محاولة الرفع لازم تبقى قبل أخذ القفل: رفع=%d قفل=%d", iElev, iLock)
+	if !strings.Contains(src, "writeStartupMarker(port)") {
+		t.Fatal("العلامة بعد الخدمة مش موجودة — ساعتها المساعد مش هيعرف يتحقق من الواقع")
 	}
 }
 
@@ -129,7 +126,9 @@ func TestElevationFailureKeepsProgramRunning(t *testing.T) {
 
 // 5) علامة «النسخة الجديدة قامت» بتتكتب بدري — من غيرها 1.4.31 بيعمل rollback
 // لأنها بتستنى العلامة ٣٠ ثانية وإحنا بنقوم ونخرج عشان نرفع نفسنا.
-func TestEarlyStartupMarkerWritten(t *testing.T) {
+func TestEarlyStartupMarkerWritesNothing(t *testing.T) {
+	// 1.4.64 (رفض الجودة): الدالة دي بقت لا تكتب أي علامة. العلامة بتتكتب في
+	// writeStartupMarker بعد ما اللوحة ترد فعلًا — يعني نجاح مقاس من الواقع.
 	dir := t.TempDir()
 	old := dataDirPath()
 	setDataDir(dir)
@@ -143,19 +142,8 @@ func TestEarlyStartupMarkerWritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeEarlyStartupMarker()
-	if _, err := os.Stat(markerPath(updateDir(), version)); err != nil {
-		t.Fatalf("العلامة مكتتبتش: %v", err)
-	}
-	// وخطة لإصدار تاني مش بتكتب علامة بالغلط.
-	_ = os.Remove(markerPath(updateDir(), version))
-	man2, _ := json.Marshal(Manifest{Version: "0.0.1"})
-	pl2, _ := json.Marshal(updatePlan{Manifest: man2, CurExe: "x", NewExe: "y"})
-	if err := os.WriteFile(planPath(), pl2, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	writeEarlyStartupMarker()
 	if _, err := os.Stat(markerPath(updateDir(), version)); err == nil {
-		t.Fatal("علامة اتكتبت لخطة إصدار مختلف")
+		t.Fatal("اتكتبت علامة قبل الخدمة — المساعد هيعتبر التحديث ناجح وهو مش ناجح")
 	}
 }
 

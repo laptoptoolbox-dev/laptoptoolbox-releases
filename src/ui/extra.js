@@ -365,12 +365,12 @@
     rfa.textContent = 'انسَ كل الأجهزة (إعادة اقتران)';
     forgetDev('', true);
   });
-  const rka = q('#rkeepalive');
+  const rka = null; // 1.4.56: مفيش مفتاح خروج تلقائي — البرنامج مبيقفلش نفسه.
   if (rka) rka.addEventListener('change', async () => {
     try {
       const st = await api('/api/r/keepalive', { on: !!rka.checked });
       drawRemote(st);
-      banner(rka.checked ? 'البرنامج هيفضل شغال عشان الأوامر عن بُعد توصلك.' : 'الخروج التلقائي شغال: البرنامج هيقفل لوحده بعد ١٥ دقيقة من غير استخدام.');
+      banner('البرنامج بيفضل شغال لحد ما تقفله إنت.');
     } catch (e) { banner(errText(e)); }
   });
   async function pullRemote() {

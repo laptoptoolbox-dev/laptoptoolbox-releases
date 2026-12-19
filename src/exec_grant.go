@@ -1,7 +1,8 @@
 package main
 
 // الصلاحية المؤقتة للتنفيذ (1.4.7): المستخدم بيفتح صلاحية بمدة، وفي خلالها
-// الأوامر اللي بترجع بتتنفّذ لوحدها من غير ما يسأل كل مرة.
+// أوامر التنظيف والتسريع بتتنفّذ لوحدها من غير ما يسأل كل مرة. التنظيف
+// حذفه نهائي — مفيش رجوع — والوصف في الواجهة بيقول ده صريح.
 //
 // القواعد الثابتة:
 //   - مقفولة افتراضيًا في أي تثبيت جديد، والفتح بضغطته هو.
@@ -88,6 +89,7 @@ func grantResetIfExpired(now time.Time) bool {
 func grantStatus(now time.Time) map[string]any {
 	u := grantUntil()
 	out := map[string]any{
+		"autorun":      autoRunOn(),
 		"on":           appCfg.ExecGrantOn,
 		"active":       grantActive(now),
 		"defaultHours": int(execGrantDefault.Hours()),
@@ -110,6 +112,11 @@ func grantAllows(c *command, now time.Time) (bool, string) {
 	if c == nil || !execGrantRunnable(c.Cmd) {
 		return false, ""
 	}
+	// 1.4.61: المفتاح الدائم «نفّذ من غير ما تسألني» بيسري بنفس القيود بالظبط
+	// (بنود التنظيف والتسريع بس، ومالهاش رجوع). من غيره، الصلاحية المؤقتة زي ما هي.
+	if autoRunOn() {
+		return grantItemChecks(c, now)
+	}
 	if !appCfg.ExecGrantOn {
 		return false, ""
 	}
@@ -125,6 +132,11 @@ func grantAllows(c *command, now time.Time) (bool, string) {
 		logEv("grant-expired", map[string]any{"until": u.UTC().Format(time.RFC3339)})
 		return false, "الصلاحية المؤقتة انتهت الساعة " + u.Local().Format("03:04 م") + "، فالأمر ده محتاج ضغطتك."
 	}
+	return grantItemChecks(c, now)
+}
+
+// grantItemChecks: نفس فحص البنود لأي تنفيذ تلقائي — مفتاح أو صلاحية.
+func grantItemChecks(c *command, now time.Time) (bool, string) {
 	ids, err := parseApplyIDs(c.Arg, reApplyID)
 	if err != nil || len(ids) == 0 {
 		return false, "الأمر من غير بنود معروفة، فمحتاج ضغطتك."
