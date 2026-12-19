@@ -133,9 +133,17 @@ func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
 			} else {
 				t.Logf("CI-NOTE البرنامج قفل لوحده قبل ما المساعد يخلص (بيئة من غير شاشة)")
 			}
-			// Kill العادي كان بيرجع من غير ما يقتل (العملية مرفوعة)، فالمساعد
-			// كان بيشوفها حيّة ويرفض التحديث بحق. هنا بنقتل بالأمر ونتأكد.
-			killPIDExact(t, app.Process.Pid)
+			// البرنامج بيرفع نفسه (نسخة تانية بنفس الاسم)، فقتل العملية اللي
+			// إحنا بدأناها مش كفاية. بنقفل كل نسخة بتحمل اسم البرنامج ونتأكد
+			// إن اللي في ملف النسخة اختفت — قبل كده المساعد كان بيرفض بحق
+			// ويفضل مستني للأبد.
+			killByName(t, filepath.Base(appExe))
+			for i := 0; i < 40; i++ {
+				if in2 := readInstance(); in2 == nil || procGone(in2.Pid) {
+					break
+				}
+				time.Sleep(250 * time.Millisecond)
+			}
 			_, _ = app.Process.Wait()
 			// استنى المساعد يكمّل بعد ما البرنامج قفل.
 			select {
