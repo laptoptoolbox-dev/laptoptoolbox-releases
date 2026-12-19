@@ -68,14 +68,6 @@ func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
 		if err := copySelfVerified(oldExe, appExe); err != nil {
 			t.Fatalf("نسخ البرنامج: %v", err)
 		}
-		os.MkdirAll(updateDir(), 0o700)
-		staged := filepath.Join(updateDir(), "LaptopToolbox-9.9.9.exe")
-		if err := copySelfVerified(newExe, staged); err != nil {
-			t.Fatalf("تجهيز النسخة الجديدة: %v", err)
-		}
-		if _, err := writePlan(&m, staged, appExe); err != nil {
-			t.Fatalf("كتابة الخطة: %v", err)
-		}
 		helper := filepath.Join(data, "helper.exe")
 		if err := copySelfVerified(oldExe, helper); err != nil {
 			t.Fatalf("نسخ المساعد: %v", err)
@@ -89,7 +81,33 @@ func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
 			if err := app.Start(); err != nil {
 				t.Fatalf("تشغيل البرنامج: %v", err)
 			}
-			time.Sleep(6 * time.Second)
+			// بنستنى البرنامج يقوم فعلًا ويسجّل نفسه قبل ما نجهّز الخطة —
+			// لو الخطة كانت موجودة قبل ما يقوم، هو اللي هيلقطها ويقفل.
+			up := false
+			for i := 0; i < 60; i++ {
+				if in := readInstance(); in != nil && in.Pid == app.Process.Pid && !procGone(in.Pid) {
+					up = true
+					break
+				}
+				time.Sleep(250 * time.Millisecond)
+			}
+			if !up {
+				app.Process.Kill()
+				app.Wait()
+				t.Fatal("البرنامج ما سجّلش نفسه في الوقت المتوقع")
+			}
+			time.Sleep(1 * time.Second)
+		}
+
+		// الخطة والنسخة الجديدة بتتجهّز بعد ما البرنامج يقوم (الحالة الحقيقية:
+		// البرنامج شغال، التحديث اتنزّل، والمساعد اتشغّل).
+		os.MkdirAll(updateDir(), 0o700)
+		staged := filepath.Join(updateDir(), "LaptopToolbox-9.9.9.exe")
+		if err := copySelfVerified(newExe, staged); err != nil {
+			t.Fatalf("تجهيز النسخة الجديدة: %v", err)
+		}
+		if _, err := writePlan(&m, staged, appExe); err != nil {
+			t.Fatalf("كتابة الخطة: %v", err)
 		}
 
 		h := exec.Command(helper, "--apply-update", appExe)
@@ -106,7 +124,8 @@ func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
 			if alive {
 				select {
 				case <-done:
-					t.Fatal("المساعد خلص والبرنامج لسه شغال — المفروض يستنى")
+					res, _ := readResult()
+					t.Fatalf("المساعد خلص والبرنامج لسه شغال — المفروض يستنى. النتيجة: %+v", res)
 				default:
 				}
 			} else {
