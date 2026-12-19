@@ -1,0 +1,73 @@
+=== RUN   TestWindowsInstallReadersAutoUpdate
+=== RUN   TestWindowsInstallReadersAutoUpdate/closed
+    windows_autoupdate_1463_test.go:157: REAL-WINDOWS auto-update ok locked=false version=9.9.9
+=== RUN   TestWindowsInstallReadersAutoUpdate/running
+    windows_autoupdate_1463_test.go:158: REAL-WINDOWS auto-update ok locked=true version=9.9.9
+--- PASS: TestWindowsInstallReadersAutoUpdate (11.31s)
+    --- PASS: TestWindowsInstallReadersAutoUpdate/closed (0.18s)
+    --- PASS: TestWindowsInstallReadersAutoUpdate/running (3.18s)
+=== RUN   TestWindowsInstallReadersAutoUpdateTwoProcesses
+=== RUN   TestWindowsInstallReadersAutoUpdateTwoProcesses/closed
+    windows_autoupdate_1465_test.go:208: REAL-WINDOWS two-process update ok appRunning=false
+=== RUN   TestWindowsInstallReadersAutoUpdateTwoProcesses/running
+    windows_autoupdate_1465_test.go:209: DIAG startedPid=6084 instancePid=6084 same=true
+    windows_autoupdate_1465_test.go:209: DIAG بعد القتل: startedGone=true instancePid=4416 instanceGone=true
+    windows_autoupdate_1465_test.go:209: taskkill app.exe: exit status 128 ERROR: The process "app.exe" not found.
+    windows_autoupdate_1465_test.go:209: REAL-WINDOWS two-process update ok appRunning=true
+--- PASS: TestWindowsInstallReadersAutoUpdateTwoProcesses (39.42s)
+    --- PASS: TestWindowsInstallReadersAutoUpdateTwoProcesses/closed (2.36s)
+    --- PASS: TestWindowsInstallReadersAutoUpdateTwoProcesses/running (29.55s)
+=== RUN   TestWindowsInstallReadersUpdateStartTakesOver
+=== RUN   TestWindowsInstallReadersUpdateStartTakesOver/old-answers
+    windows_autoupdate_1465_test.go:355: REAL-WINDOWS update-start took over ok oldAnswers=true
+=== RUN   TestWindowsInstallReadersUpdateStartTakesOver/old-silent
+    windows_autoupdate_1465_test.go:356: REAL-WINDOWS update-start took over ok oldAnswers=false
+--- PASS: TestWindowsInstallReadersUpdateStartTakesOver (11.06s)
+    --- PASS: TestWindowsInstallReadersUpdateStartTakesOver/old-answers (1.71s)
+    --- PASS: TestWindowsInstallReadersUpdateStartTakesOver/old-silent (1.77s)
+=== RUN   TestWindowsInstallReadersProcGoneForDeadProcess
+    windows_autoupdate_1465_test.go:445: REAL-WINDOWS proc-gone ok pid=6292
+--- PASS: TestWindowsInstallReadersProcGoneForDeadProcess (0.03s)
+=== RUN   TestWindowsInstallReadersCleanerSkips
+    windows_cleaner_1460_test.go:108: REAL-WINDOWS clean-skips n=1 name=locked.tmp mb=3 why="الملف مستخدم دلوقتي"
+--- PASS: TestWindowsInstallReadersCleanerSkips (0.01s)
+=== RUN   TestWindowsInstallReadersOwnLockedTemp
+    windows_cleaner_1460_test.go:162: REAL-WINDOWS own-clean deleted=1 freed=0 size=2097152
+--- PASS: TestWindowsInstallReadersOwnLockedTemp (0.21s)
+=== RUN   TestWindowsInstallReaders
+    windows_readers_test.go:38: نظام التشغيل: Windows/
+    windows_readers_test.go:41: READER readerOS raw="{\"Caption\":\"Microsoft Windows Server 2025 Datacenter\",\"Build\":\"26100\",\"Arch\":\"64-bit\",\"RAM\":17174360064,\"Cpu\":\"INTEL(R) XEON(R) PLATINUM 8573C\",\"CpuCores\":2,\"Free\":30020980736,\"Total\":160939618304,\"DisplayVersion\":\"24H2\"}" ok=true
+    windows_readers_test.go:55: READER readerFW raw="{\"Firmware\":\"\",\"SecureBoot\":null,\"Tpm\":\"\",\"TpmErr\":\"\",\"TpmEnabled\":false,\"TpmActivated\":false}" ok=true
+    windows_readers_test.go:56: FIRMWARE map[Firmware: SecureBoot:<nil> Tpm: TpmActivated:false TpmEnabled:false TpmErr:]
+    windows_readers_test.go:59: READER readerApps raw="{\"Apps\":58,\"Sized\":52}" ok=true
+    windows_readers_test.go:69: READER readerCrypt raw="{\"Status\":null}" ok=true
+    windows_readers_test.go:70: READER readerKey raw="{\"Key\":\"\"}" ok=true
+    windows_readers_test.go:71: CRYPT status="" OEMkeyLen=0
+    windows_readers_test.go:77: MERGED err="" keys=22
+    windows_readers_test.go:79: MERGED key Caption = Microsoft Windows Server 2025 Datacenter
+    windows_readers_test.go:79: MERGED key Build = 26100
+    windows_readers_test.go:79: MERGED key DisplayVersion = 24H2
+    windows_readers_test.go:79: MERGED key RAM = 1.7174360064e+10
+    windows_readers_test.go:79: MERGED key Free = 30020816896
+    windows_readers_test.go:79: MERGED key Total = 160939618304
+    windows_readers_test.go:79: MERGED key Apps = 58
+    windows_readers_test.go:79: MERGED key Sized = 52
+    windows_readers_test.go:79: MERGED key Firmware = 
+    windows_readers_test.go:79: MERGED key SecureBoot = <nil>
+    windows_readers_test.go:79: MERGED key Tpm = 
+    windows_readers_test.go:86: MEASURED build=26100 name="24H2" ram=17174360064 total=160939618304 free=30020816896 apps=58 sized=52 iswin11=false
+    windows_readers_test.go:96: LINE النسخة: جهازك 24H2 (بناء 26100) · أحدث إصدار عام: مش قادر أقرا من Release Health.
+    windows_readers_test.go:96: LINE قرص C: السعة 149.9 جيجا · الفاضي 28.0 جيجا
+    windows_readers_test.go:96: LINE الإقلاع: مش مقروء · Secure Boot مش مقروء (السبب: مفيش قيمة مقروءة) · TPM مش مقروء (السبب: مفيش قراءة للـTPM) · تشفير القرص مش مقروء
+    windows_readers_test.go:96: LINE المسار: الجهاز مش مطابق لمواصفات ويندوز 11: TPM 2.0 مش مقروء · الإقلاع مش مقروء
+    windows_readers_test.go:96: LINE الزرار مقفول. الناقص: الجهاز مش مطابق لمواصفات ويندوز 11: TPM 2.0 مش مقروء · الإقلاع مش مقروء · مفيش نسخة احتياطية متحققة مسجّلة في التطبيق
+=== RUN   TestWindowsInstallReaders/cleaner
+    cleaner_windows_test.go:81: MEASURED freed=6291456 deleted=3 skipped=2 left=2 fails=[مجلد البرنامج نفسه — مش بنلمسه الملف مستخدم دلوقتي]
+    cleaner_windows_test.go:102: REAL-WINDOWS freed=6291456 deleted=3 skipped=2 reasons=[مجلد البرنامج نفسه — مش بنلمسه الملف مستخدم دلوقتي]
+=== RUN   TestWindowsInstallReaders/download-waits-for-clean
+--- PASS: TestWindowsInstallReaders (9.11s)
+    --- PASS: TestWindowsInstallReaders/cleaner (0.02s)
+    --- PASS: TestWindowsInstallReaders/download-waits-for-clean (0.00s)
+PASS
+ok  	laptopbox	71.179s
+GO_TEST_EXIT=0
