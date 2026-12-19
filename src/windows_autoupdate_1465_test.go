@@ -137,12 +137,24 @@ func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
 			// إحنا بدأناها مش كفاية. بنقفل كل نسخة بتحمل اسم البرنامج ونتأكد
 			// إن اللي في ملف النسخة اختفت — قبل كده المساعد كان بيرفض بحق
 			// ويفضل مستني للأبد.
-			killByName(t, filepath.Base(appExe))
-			for i := 0; i < 40; i++ {
+			// الإغلاق الحقيقي: طلب خروج مهذّب للنسخة الشغالة بنفس سر ملف النسخة
+			// (نفس اللي البرنامج بيعمله)، وبعده تأكيد إنها اختفت. القتل المباشر
+			// مش مضمون مع نسخة مرفوعة، وكان بيخلّي المساعد يستنى للأبد.
+			if in2 := readInstance(); in2 != nil {
+				if err := requestExitRunning(in2.Port, in2.Secret); err != nil {
+					t.Logf("طلب الخروج: %v", err)
+				}
+			}
+			gone := false
+			for i := 0; i < 80; i++ {
 				if in2 := readInstance(); in2 == nil || procGone(in2.Pid) {
+					gone = true
 					break
 				}
 				time.Sleep(250 * time.Millisecond)
+			}
+			if !gone {
+				killByName(t, filepath.Base(appExe))
 			}
 			_, _ = app.Process.Wait()
 			// استنى المساعد يكمّل بعد ما البرنامج قفل.
