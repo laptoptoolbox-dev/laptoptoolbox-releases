@@ -95,9 +95,9 @@ func TestUnfinishedCommandIsRecorded(t *testing.T) {
 // ٤) كل رفض بيتسجل بسبب ثابت، ومفيش نص من برّه.
 func TestRejectionLogsFixedReasonCodes(t *testing.T) {
 	withDataDir(t)
-	oldOn := appCfg.ChannelOn
-	appCfg.ChannelOn = true
-	t.Cleanup(func() { appCfg.ChannelOn = oldOn })
+	oldOff := appCfg.ChannelOff
+	appCfg.ChannelOff = false
+	t.Cleanup(func() { appCfg.ChannelOff = oldOff })
 	handleChannelMessage("e1", "!!!not-base64!!!", time.Now())
 	handleChannelMessage("e2", "eyJub3QiOiJhIGNvbW1hbmQifQ==", time.Now()) // JSON مش أمر
 	b, _ := os.ReadFile(filepath.Join(dataDirPath(), "app.log"))
@@ -253,9 +253,9 @@ func TestPanelRejectsForeignHostAndOrigin(t *testing.T) {
 // ١٠) دورة السحب بتحط حد لعدد المغلفات، وبتقول في السجل إن فيه باقي.
 func TestChannelPollCapsEnvelopesPerCycle(t *testing.T) {
 	withDataDir(t)
-	oldOn := appCfg.ChannelOn
-	appCfg.ChannelOn = true
-	t.Cleanup(func() { appCfg.ChannelOn = oldOn })
+	oldOff := appCfg.ChannelOff
+	appCfg.ChannelOff = false
+	t.Cleanup(func() { appCfg.ChannelOff = oldOff })
 	rt := &capRT{}
 	oldClient := channelHTTPClient()
 	setChannelClient(&http.Client{Transport: rt})

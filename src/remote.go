@@ -427,6 +427,9 @@ func rState() map[string]any {
 		"certfp":   fp,
 		"shortfp":  sf,
 		"keepscrn": appCfg.KeepScreenOn,
+		// 1.4.48: مفتاح «خليك شغال» وحالة الخروج التلقائي.
+		"keepalive": appCfg.KeepRunning,
+		"idleexit":  idleExitState(),
 		"bindip":   rBindIP,
 		"why":      rStopWhy,
 		"quiet":    time.Since(time.Unix(0, lastPing.Load())) > 30*time.Second,
@@ -623,6 +626,15 @@ func registerRemotePanel(mux *http.ServeMux) {
 		appCfg.KeepScreenOn = in.On
 		saveConfig()
 		logEv("remote-keepscreen", map[string]any{"on": in.On})
+		js(w, rState())
+	}))
+	mux.HandleFunc("/api/r/keepalive", guard(func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ On bool }
+		json.NewDecoder(http.MaxBytesReader(w, r.Body, 128)).Decode(&in)
+		appCfg.KeepRunning = in.On
+		saveConfig()
+		touchActivity()
+		logEv("keepalive-set", map[string]any{"on": in.On})
 		js(w, rState())
 	}))
 	mux.HandleFunc("/api/r/enable", guard(func(w http.ResponseWriter, r *http.Request) {

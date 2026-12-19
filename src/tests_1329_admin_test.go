@@ -152,7 +152,9 @@ func TestElevateRetryWired(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"/api/clean/elevate-retry"`, `"/api/clean/lastfull"`, "saveCleanPending(it.ID)"} {
+	// 1.4.32: elevate-retry بقى بيرد بسبب واضح بدل ما يفتح نسخة مرفوعة تانية،
+	// فمفيش saveCleanPending ولا spawn.
+	for _, want := range []string{`"/api/clean/elevate-retry"`, `"/api/clean/lastfull"`, `"noSpawn": true`} {
 		if !strings.Contains(string(src), want) {
 			t.Fatalf("السيرفر ناقص «%s»", want)
 		}

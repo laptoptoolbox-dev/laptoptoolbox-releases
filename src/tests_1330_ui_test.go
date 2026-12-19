@@ -72,8 +72,9 @@ func TestElevateButtonAlwaysVisibleInClean(t *testing.T) {
 	if iOld >= 0 && (iStart < 0 || iOld < iStart) {
 		t.Fatal("الطريقة القديمة للرفع لسه المسار الأساسي")
 	}
-	if !strings.Contains(string(html), `id="belevold"`) || !strings.Contains(string(html), "الطريقة القديمة: شغّلني كمسؤول") {
-		t.Fatal("مفيش زرار احتياطي واضح للطريقة القديمة")
+	// 1.4.32: الزرار القديم اتشال خلاص — البرنامج بيفتح مسؤول من أول لحظة.
+	if strings.Contains(string(html), `id="belevold"`) || strings.Contains(string(js), "post('/api/elevate')") {
+		t.Fatal("لسه فيه مسار بيرفع نسخة تانية من الواجهة")
 	}
 	// وفي حالة «مرفوض رغم أخذ الملكية» ما يظهرش تاني.
 	if !strings.Contains(string(js), "er.hidden = afterTakeown") {

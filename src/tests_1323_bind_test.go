@@ -93,17 +93,45 @@ func TestBindPanelAfterTakeoverFallsBackToAnotherPort(t *testing.T) {
 	}
 }
 
-// TestBindPanelWithoutTakeoverKeepsTheFixedPort: من غير استيلاء، البورت ثابت
-// ومفيش انزياح صامت (ده كان مطلوب قبل كده).
-func TestBindPanelWithoutTakeoverKeepsTheFixedPort(t *testing.T) {
+// TestBindPanelFallsBackToFreePort: 1.4.36 — البورت ديناميكي. لو البورت
+// المفضّل ماسكاه برنامج تاني (مش نسختنا)، البرنامج بيفتح على أول بورت فاضي
+// بدل ما يقف برسالة «البورت مشغول». ده السيناريو اللي حصل على جهاز سبكي:
+// 8099 كان واخده برنامج تاني، واللوحة ما فتحتش خالص.
+func TestBindPanelFallsBackToFreePort(t *testing.T) {
 	port := freePort(t)
 	holder, err := net.Listen("tcp", "127.0.0.1:"+strconv.Itoa(port))
 	if err != nil {
 		t.Fatalf("مش قادر أمسك البورت: %v", err)
 	}
 	defer holder.Close()
-	if _, _, err := bindPanel(port, false); err == nil {
-		t.Fatal("نسخة عادية عملت انزياح لبورت تاني من غير استيلاء")
+
+	ln, got, err := bindPanel(port, false)
+	if err != nil {
+		t.Fatalf("وقف بدل ما ياخد بورت فاضي: %v", err)
+	}
+	defer ln.Close()
+	if got == port {
+		t.Fatal("قال إنه حجز البورت الماسكاه حد")
+	}
+	if got <= port || got > port+60 {
+		t.Fatalf("البورت البديل %d بره المدى المتوقع حول %d", got, port)
+	}
+	if !portAnswers(got) {
+		t.Fatalf("البورت البديل %d مش بيرد", got)
+	}
+}
+
+// ومفيش أي رسالة «البورت مشغول من برنامج تاني» في البرنامج — مفيش سيناريو
+// تظهر فيه بعد ما البورت بقى ديناميكي.
+func TestNoPortBusyMessageAnywhere(t *testing.T) {
+	for _, f := range []string{"main.go", "instance.go", "startup.go", "elevate_attempt.go"} {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(string(b), "مشغول من برنامج تاني") {
+			t.Fatalf("%s لسه فيه رسالة «البورت مشغول من برنامج تاني»", f)
+		}
 	}
 }
 
@@ -142,7 +170,7 @@ func TestMainUsesTakeoverBindPath(t *testing.T) {
 	if !strings.Contains(src, "bindPanel(prefPort, killedOther)") {
 		t.Fatal("main مش بيستخدم مسار الحجز بعد الاستيلاء")
 	}
-	if !strings.Contains(src, "portBusyAfterTakeoverMsg(prefPort, err)") {
+	if !strings.Contains(src, "noFreePortMsg(prefPort)") {
 		t.Fatal("رسالة الفشل بعد الاستيلاء مش موصولة")
 	}
 	if strings.Count(src, "killedOther = true") < 2 {

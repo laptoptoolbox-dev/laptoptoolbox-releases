@@ -29,8 +29,8 @@ import (
 
 func withResChannel(t *testing.T) (*capRT, *ecdh.PrivateKey) {
 	t.Helper()
-	oldOn := appCfg.ChannelOn
-	appCfg.ChannelOn = true
+	oldOff := appCfg.ChannelOff
+	appCfg.ChannelOff = false
 	resPriv, err := ecdh.X25519().GenerateKey(rand.Reader)
 	if err != nil {
 		t.Fatalf("توليد مفتاح النتايج: %v", err)
@@ -43,7 +43,7 @@ func withResChannel(t *testing.T) (*capRT, *ecdh.PrivateKey) {
 	oldClient := channelHTTPClient()
 	setChannelClient(&http.Client{Transport: rt})
 	t.Cleanup(func() {
-		appCfg.ChannelOn = oldOn
+		appCfg.ChannelOff = oldOff
 		setChannelClient(oldClient)
 		_ = os.Remove(chanIDPath())
 	})
@@ -180,7 +180,12 @@ func stubCleanRun(t *testing.T, freed int64, calls *int) {
 		*calls++
 		return freed, 0, nil
 	}
-	t.Cleanup(func() { opsCleanRun = old })
+	oldD := opsCleanRunDetail
+	opsCleanRunDetail = func(it cleanItem) (int64, int, []string, error) {
+		*calls++
+		return freed, 0, nil, nil
+	}
+	t.Cleanup(func() { opsCleanRun = old; opsCleanRunDetail = oldD })
 }
 
 

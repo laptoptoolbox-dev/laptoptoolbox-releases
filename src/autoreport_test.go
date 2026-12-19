@@ -47,12 +47,13 @@ func TestBuildAutoReportSaysUnknown(t *testing.T) {
 	}
 }
 
-// أول تشغيل: مفعّل وغير مقترن، والملف بيتكتب صريح. وبعدها القفل بيصمد.
+// 1.4.39: أول تشغيل = مقفول وغير مقترن، والملف بيتكتب صريح. والتشغيل بمحاولة
+// المستخدم الصريحة بيفضل شغال، والقفل بيفضل ماسك.
 func TestAutoReportFirstRunAndOffPersists(t *testing.T) {
 	withDataDir(t)
 	on, paired, broken := autoState()
-	if !on || paired || broken {
-		t.Fatalf("أول تشغيل: on=%v paired=%v broken=%v", on, paired, broken)
+	if on || paired || broken {
+		t.Fatalf("أول تشغيل لازم يكون مقفول: on=%v paired=%v broken=%v", on, paired, broken)
 	}
 	if _, err := os.Stat(autoSettingsPath()); err != nil {
 		t.Fatalf("الملف ما اتكتبش صريح أول تشغيل: %v", err)
@@ -171,6 +172,9 @@ func TestSecurityTexts(t *testing.T) {
 // والسجل مافيهوش أي قيمة مشتقة من السر.
 func TestAutoReportSerialNeverReused(t *testing.T) {
 	dir := withDataDir(t)
+	if err := setAutoReportEnabled(true); err != nil {
+		t.Fatal(err)
+	}
 	rt := &capRT{fail: true}
 	oldRT := http.DefaultTransport
 	http.DefaultTransport = rt

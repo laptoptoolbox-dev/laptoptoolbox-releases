@@ -120,6 +120,8 @@ nav {
 main { padding: 0 22px 32px; }
 section { padding: 4px 0 10px; max-width: 1040px; }
 section[hidden] { display: none; }
+section#health:not([hidden]) { display: flex; flex-direction: column; }
+section#health > .rolabel { order: 1; }
 
 h2 {
   font-size: 1.18rem;
@@ -222,6 +224,7 @@ p { margin: 8px 0; color: var(--text); }
 .it.info { border-inline-start-color: var(--line); }
 .a { margin: 10px 0; opacity: .65; }
 
+.summary:empty { display: none; }
 .summary {
   background: var(--surface);
   border: 1px solid var(--line-soft);
@@ -386,3 +389,127 @@ pre, .out {
 .tbl tr:hover td { background: rgba(255,255,255,.03); }
 #cleanlistbox { max-height: 420px; overflow: auto; }
 #cleanlistfilter .btn.on { border-color: rgba(255,255,255,.5); }
+
+/* 1.4.9: كارت الإغلاق — كل تنسيقه هنا، مفيش inline style (الصفحة فيها CSP style-src 'self') */
+.closedone { padding: 40px; font: 18px system-ui; text-align: center; }
+.closedone span { color: #9fb3c8; font-size: 15px; }
+.closeov {
+  position: fixed; inset: 0; z-index: 9999;
+  background: rgba(4, 10, 16, .72);
+  display: flex; align-items: center; justify-content: center;
+}
+.closecard {
+  max-width: 520px; margin: 0 16px;
+  background: #0e1a24; border: 1px solid #2b4256; border-radius: 16px;
+  padding: 22px 22px 18px;
+  font: 16px system-ui; color: #e8eef4; text-align: right;
+}
+.closecard b { font-size: 19px; }
+.closecard p { margin: 10px 0 0; line-height: 1.7; }
+.closecardrow { display: flex; gap: 10px; justify-content: flex-start; flex-wrap: wrap; margin-top: 16px; }
+
+/* 1.4.12: الشاشة الأولى محادثة — فقاعات + أوبشنز + كارت قرار في نفس المكان */
+.chat { margin: 14px 0 6px; }
+.chatlog { display: flex; flex-direction: column; gap: 10px; max-height: 46vh; overflow-y: auto; padding: 4px 2px; }
+.bub { max-width: 78%; padding: 10px 14px; border-radius: 16px; line-height: 1.7; font-size: 15px; }
+.bub.bot { align-self: flex-start; background: #14232f; border: 1px solid #26404f; color: #e8eef4; border-bottom-right-radius: 6px; }
+.bub.me { align-self: flex-end; background: #1d3a2c; border: 1px solid #2f5a44; color: #eaf5ee; border-bottom-left-radius: 6px; }
+.bub.decision { border-color: #3a5f78; background: #10202c; }
+.bub.decision b { display: block; font-size: 16px; margin-bottom: 6px; }
+.bub.decision p { margin: 0 0 10px; }
+.chatacts { display: flex; gap: 8px; flex-wrap: wrap; }
+.chatopts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.chatopts .opt {
+  font: 15px system-ui; padding: 9px 16px; border-radius: 999px; cursor: pointer;
+  background: #14232f; color: #e8eef4; border: 1px solid #2b4256;
+}
+.chatopts .opt:hover { background: #1b3040; }
+.chatopts .opt:disabled { opacity: .55; cursor: default; }
+
+/* 1.4.12: الأدوات المتقدمة مطوية تحت الشات */
+.adv { margin-top: 14px; border: 1px solid #22333f; border-radius: 14px; padding: 10px 14px; background: #0d1a22; }
+.adv > summary { cursor: pointer; font-size: 15px; color: #b8c8d6; }
+.adv[open] > summary { margin-bottom: 10px; }
+
+/* 1.4.12: وضع الشات — شاشة واحدة: أرقام في سطر + شات. مفيش تابات ظاهرة. */
+body.chatmode .rail { display: none; }
+body.chatmode.showrail .rail { display: flex; }
+body.chatmode .hdtext h1 { font-size: 17px; }
+body.chatmode .hdtext h1 .dm, body.chatmode .hdesc { display: none; }
+body.chatmode .hdrow { padding: 6px 0 2px; }
+.numstrip {
+  display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline;
+  margin: 10px 0 4px; padding: 10px 14px;
+  background: #0f1d27; border: 1px solid #22333f; border-radius: 12px;
+  font-size: 15px; color: #c8d6e2;
+}
+.numstrip span { white-space: nowrap; }
+.numstrip b { color: #f0f6fb; font-size: 16px; }
+.numstrip i { color: #8fa6b8; font-style: normal; font-size: 13px; }
+.railbtn { margin-left: 8px; }
+
+/* 1.4.12: الشات حي — وقت لكل رسالة، نقاط «بيشتغل»، شريط تقدّم حقيقي، فقاعة خطأ */
+.bub { position: relative; }
+.bubtime { display: block; margin-top: 4px; font-size: 11px; color: #7f95a6; text-align: left; }
+.bub.typing .dots::after { content: ''; animation: dots 1.2s steps(4, end) infinite; }
+@keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+.bub.err { border-color: #7a2b2b; background: #2a1414; color: #ffd9d9; }
+.pbar { display: block; width: 100%; height: 10px; margin-top: 8px; appearance: none; border: 1px solid #22333f; border-radius: 999px; background: #0a1620; }
+.pbar::-webkit-progress-bar { background: #0a1620; border-radius: 999px; }
+.pbar::-webkit-progress-value { background: linear-gradient(90deg, #3f7f5f, #6fd3a0); border-radius: 999px; }
+.pline { margin-top: 6px; font-size: 13px; color: #a8bccb; }
+
+/* 1.4.16: مفيش تابات — الشات هو الشاشة، والأقسام بتفتح تحته. */
+.chatin{display:flex;gap:8px;margin-top:12px}
+.chatin input{flex:1;padding:12px 14px;border-radius:var(--radius);border:1px solid var(--line);
+  background:rgba(255,255,255,.05);color:var(--ink);font:inherit}
+.chatin input::placeholder{color:#8fa8a0}
+.chatfoot{margin-top:10px;font-size:12px;color:var(--muted);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chatopts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chatopts .opt{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--ink);
+  border-radius:12px;padding:9px 14px;font:inherit;font-size:14px;cursor:pointer}
+.chatopts .opt:hover{border-color:var(--gold-dim)}
+.chatopts .opt.on{border-color:var(--gold);color:var(--gold)}
+#panels section{margin-top:22px}
+/* 1.4.16: صناديق الشرح الطويلة اتشالت من الشاشة — التحذير المهم بس اللي يفضل. */
+#unsignnote, #pathbanner, .rolabel { display: none !important; }
+/* الشات بيسيب مربع الكتابة والأزرار ظاهرين من غير تمرير. */
+.chatlog { max-height: 42vh; overflow: auto; }
+.netline{font-size:12px;color:var(--muted)}
+.netline.off{color:var(--mid)}
+
+/* 1.4.19: نظام عرض واحد لكل الأقسام. قبل كده كل قسم اتبني في وقت مختلف
+   بشكل مختلف: عناوين بأحجام مختلفة، أزرار بأشكال مختلفة، ومسافات مش واحدة. */
+#panels section{max-width:840px;margin:26px auto 0}
+#panels h2{font-size:18px;line-height:1.4;margin:0 0 10px;color:var(--gold);
+  padding-bottom:8px;border-bottom:1px solid var(--line-soft)}
+#panels h3{font-size:15px;margin:14px 0 6px;color:var(--ink)}
+#panels .note{font-size:13px;line-height:1.65;color:var(--muted);margin:6px 0}
+#panels .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+#panels .btn,#panels .btn.ghost{font-size:14px;padding:9px 15px;border-radius:11px}
+#panels .card,#panels .panel{background:var(--surface);border:1px solid var(--line-soft);
+  border-radius:var(--radius);padding:14px 16px;margin:12px 0}
+#panels table{width:100%;border-collapse:collapse;font-size:13.5px}
+#panels th,#panels td{text-align:right;padding:7px 6px;border-bottom:1px solid var(--line-soft)}
+#panels pre{font-size:12.5px;line-height:1.5;overflow:auto;max-height:260px;
+  background:rgba(0,0,0,.25);border-radius:10px;padding:10px}
+#panels input[type=text],#panels select{font:inherit;font-size:14px;padding:9px 12px;
+  border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ink)}
+/* 1.4.19: زرار أساسي واحد بس في كل صف — أي زرار بعد الأول يبقى ثانوي،
+   عشان الصفوف مايبقاش فيها زرارين ذهبيين جانب بعض. */
+#panels .row .btn ~ .btn,
+#panels .chatacts .btn ~ .btn{
+  background:transparent;color:var(--ink);border-color:var(--line);
+}
+#panels .row .btn ~ .btn:hover{border-color:var(--gold-dim)}
+
+/* 1.4.20: في أي صف جوه أي قسم، الزرار الأول بس هو الأساسي.
+   القاعدة القديمة كانت بتغطي جزء من الصفوف؛ دي بتغطي كل صف في اللوحة. */
+#panels .row > .btn:not(:first-child),
+#panels .row > button.btn:not(:first-child){
+  background:transparent !important;
+  color:var(--ink) !important;
+  border-color:var(--line) !important;
+}
+#panels .row > .btn:not(:first-child):hover,
+#panels .row > button.btn:not(:first-child):hover{border-color:var(--gold-dim) !important}
