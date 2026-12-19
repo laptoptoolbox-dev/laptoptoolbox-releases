@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -146,6 +147,7 @@ func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
 		case <-done:
 		case <-time.After(120 * time.Second):
 			h.Process.Kill()
+			dumpState(t, data)
 			t.Fatal("المساعد ما خلصش في الوقت المتوقع")
 		}
 
@@ -318,4 +320,41 @@ func TestWindowsInstallReadersUpdateStartTakesOver(t *testing.T) {
 
 	t.Run("old-answers", func(t *testing.T) { run(t, true) })
 	t.Run("old-silent", func(t *testing.T) { run(t, false) })
+}
+
+// dumpState: دليل من جوه الحالة الفاشلة بدل التخمين — نتيجة المساعد، وملفات
+// مجلد البيانات والتحديث، وأحداث البرنامج لو موجودة.
+func dumpState(t *testing.T, data string) {
+	t.Helper()
+	if res, ok := readResult(); ok {
+		t.Logf("DUMP result ok=%v why=%q state=%q version=%q", res.OK, res.Why, res.State, res.Version)
+	} else {
+		t.Logf("DUMP مفيش ملف نتيجة")
+	}
+	for _, d := range []string{data, updateDir()} {
+		ents, err := os.ReadDir(d)
+		if err != nil {
+			t.Logf("DUMP قراءة %s: %v", d, err)
+			continue
+		}
+		for _, e := range ents {
+			info, _ := e.Info()
+			sz := int64(-1)
+			if info != nil {
+				sz = info.Size()
+			}
+			t.Logf("DUMP %s/%s size=%d", filepath.Base(d), e.Name(), sz)
+		}
+	}
+	if b, err := os.ReadFile(filepath.Join(data, "events.log")); err == nil {
+		lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+		if len(lines) > 25 {
+			lines = lines[len(lines)-25:]
+		}
+		for _, ln := range lines {
+			t.Logf("DUMP ev %s", firstN(ln, 200))
+		}
+	} else {
+		t.Logf("DUMP مفيش events.log: %v", err)
+	}
 }
