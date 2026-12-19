@@ -51,8 +51,9 @@ func TestCleanSafety(t *testing.T) {
 	if exists(filepath.Join(tmp, "old.tmp")) || exists(filepath.Join(tmp, "sub")) || exists(filepath.Join(tmp, "keep", "old4.tmp")) {
 		t.Error("old files should be gone")
 	}
-	if !exists(filepath.Join(tmp, "new.tmp")) || !exists(filepath.Join(tmp, "keep", "new3.tmp")) {
-		t.Error("new files must stay")
+	// 1.4.58 (طلب المستخدم): مفيش شرط عمر — الجديد بيتمسح كمان.
+	if exists(filepath.Join(tmp, "new.tmp")) || exists(filepath.Join(tmp, "keep", "new3.tmp")) {
+		t.Error("الملفات الجديدة لازم تتمسح كمان — شرط العمر اتشال")
 	}
 	if !exists(victim) || !exists(doc) {
 		t.Fatal("DATA OUTSIDE ROOT WAS TOUCHED")
@@ -60,8 +61,8 @@ func TestCleanSafety(t *testing.T) {
 	if linkOK && !exists(filepath.Join(tmp, "link")) {
 		t.Error("symlink must be left alone")
 	}
-	if f != 24 {
-		t.Errorf("freed=%d want 24", f)
+	if f != 40 {
+		t.Errorf("freed=%d want 40 (كل الملفات ماعدا الرابط والمجلدات المشغولة)", f)
 	}
 	t.Logf("freed=%d left=%d", f, left)
 	// rejections
@@ -114,14 +115,14 @@ func TestRunItemUserTemp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if freed != 8 {
-		t.Errorf("freed=%d want 8", freed)
+	if freed != 16 {
+		t.Errorf("freed=%d want 16 (الملف القديم والجديد)", freed)
 	}
 	if _, e := os.Stat(filepath.Join(tmp, "a", "old.bin")); e == nil {
 		t.Error("old file should be gone")
 	}
-	if _, e := os.Stat(filepath.Join(tmp, "fresh.bin")); e != nil {
-		t.Error("fresh file must stay")
+	if _, e := os.Stat(filepath.Join(tmp, "fresh.bin")); e == nil {
+		t.Error("الملف الجديد المفروض يتمسح كمان — مفيش شرط عمر")
 	}
 	if _, e := os.Stat(outside); e != nil {
 		t.Fatal("file outside TEMP was deleted")
