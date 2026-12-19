@@ -82,13 +82,20 @@ func undoAddSpeed(name, hive, before string) string {
 // القديمة بالظبط (أو "absent" لو القيمة ما كانتش موجودة).
 func undoAddRepair(id, prior string) string {
 	title := id
+	hive := "HKCU"
 	if d, ok := repairByID(id); ok {
 		title = d.Title
+	}
+	if d, ok := repair2ByID(id); ok {
+		title = d.Title
+		if d.Admin {
+			hive = "HKLM"
+		}
 	}
 	undoMu.Lock()
 	defer undoMu.Unlock()
 	e := undoEntry{
-		ID: newTicket(), Kind: id, Name: title, Hive: "HKCU", Prior: prior, At: time.Now(),
+		ID: newTicket(), Kind: id, Name: title, Hive: hive, Prior: prior, At: time.Now(),
 	}
 	undoList = append(undoList, e)
 	saveUndoLocked()
@@ -132,6 +139,8 @@ func undoRun(id string, confirmed bool) (undoEntry, error) {
 		err = opsStartupSet(e.Hive, e.Name, e.BackTo)
 	case "bgapps", "fx":
 		err = opsRepairRestore(e.Kind, e.Prior)
+	case "hibernate", "powerplan", "menudelay", "taskbaranim":
+		err = opsRepair2Restore(e.Kind, e.Prior)
 	default:
 		return undoEntry{}, errUndoKind
 	}

@@ -1,0 +1,164 @@
+//go:build windows
+
+package main
+
+// 1.4.65 (رفض الجودة): التحديث لازم يتثبت بعمليتين حقيقيتين، مش باستدعاء دالة.
+
+import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/base64"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
+	if os.Getenv("LTB_WIN_READERS") != "1" {
+		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
+	}
+	// مجلد بإيدينا مش t.TempDir(): النسخة الجديدة بتفضل شغالة بعد التحديث
+	// وماسكة الملف، فتنظيف TempDir التلقائي بيفشل بـAccess is denied.
+	work, err0 := os.MkdirTemp("", "ltb-autoupd-")
+	if err0 != nil {
+		t.Fatal(err0)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(work) })
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pubB64 := base64.StdEncoding.EncodeToString(pub)
+	build := func(out, v string) {
+		cmd := exec.Command("go", "build", "-ldflags",
+			"-X main.version="+v+" -X main.updatePubKey="+pubB64, "-o", out, ".")
+		wd, _ := os.Getwd()
+		cmd.Dir = wd
+		if b, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("بناء %s: %v\n%s", v, err, firstN(string(b), 600))
+		}
+	}
+	oldExe := filepath.Join(work, "old.exe")
+	newExe := filepath.Join(work, "new.exe")
+	build(oldExe, "1.4.0")
+	build(newExe, "9.9.9")
+
+	sha, err := fileSHA256(newExe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, _ := os.Stat(newExe)
+	now := time.Now().UTC()
+	m := Manifest{Version: "9.9.9", URL: "https://raw.githubusercontent.com/x/y/main/a.exe",
+		SHA256: sha, Size: st.Size(), Issued: now.Format(time.RFC3339), Expires: now.Add(time.Hour).Format(time.RFC3339)}
+	m.Sig = base64.StdEncoding.EncodeToString(ed25519.Sign(priv, []byte(m.canonical())))
+
+	run := func(t *testing.T, appRunning bool) {
+		t.Helper()
+		tag := "closed"
+		if appRunning {
+			tag = "running"
+		}
+		data := filepath.Join(work, "data-"+tag)
+		os.MkdirAll(data, 0o700)
+		setDataDir(data)
+		appExe := filepath.Join(data, "app.exe")
+		if err := copySelfVerified(oldExe, appExe); err != nil {
+			t.Fatalf("نسخ البرنامج: %v", err)
+		}
+		os.MkdirAll(updateDir(), 0o700)
+		staged := filepath.Join(updateDir(), "LaptopToolbox-9.9.9.exe")
+		if err := copySelfVerified(newExe, staged); err != nil {
+			t.Fatalf("تجهيز النسخة الجديدة: %v", err)
+		}
+		if _, err := writePlan(&m, staged, appExe); err != nil {
+			t.Fatalf("كتابة الخطة: %v", err)
+		}
+		helper := filepath.Join(data, "helper.exe")
+		if err := copySelfVerified(oldExe, helper); err != nil {
+			t.Fatalf("نسخ المساعد: %v", err)
+		}
+
+		env := append(os.Environ(), "LTB_DATA_DIR="+data)
+		var app *exec.Cmd
+		if appRunning {
+			app = exec.Command(appExe)
+			app.Env = env
+			if err := app.Start(); err != nil {
+				t.Fatalf("تشغيل البرنامج: %v", err)
+			}
+			time.Sleep(6 * time.Second)
+		}
+
+		h := exec.Command(helper, "--apply-update", appExe)
+		h.Env = env
+		if err := h.Start(); err != nil {
+			t.Fatalf("تشغيل المساعد: %v", err)
+		}
+		done := make(chan error, 1)
+		go func() { done <- h.Wait() }()
+
+		if appRunning {
+			time.Sleep(6 * time.Second)
+			alive := !procGone(app.Process.Pid)
+			if alive {
+				select {
+				case <-done:
+					t.Fatal("المساعد خلص والبرنامج لسه شغال — المفروض يستنى")
+				default:
+				}
+			} else {
+				t.Logf("CI-NOTE البرنامج قفل لوحده قبل ما المساعد يخلص (بيئة من غير شاشة)")
+			}
+			app.Process.Kill()
+			app.Wait()
+			// استنى المساعد يكمّل بعد ما البرنامج قفل.
+			select {
+			case <-done:
+			case <-time.After(90 * time.Second):
+				h.Process.Kill()
+				t.Fatal("المساعد ما كمّلش بعد ما البرنامج قفل")
+			}
+		}
+		select {
+		case <-done:
+		case <-time.After(120 * time.Second):
+			h.Process.Kill()
+			t.Fatal("المساعد ما خلصش في الوقت المتوقع")
+		}
+
+		got, err := fileSHA256(appExe)
+		if err != nil {
+			t.Fatalf("قراءة البرنامج: %v", err)
+		}
+		if got != sha {
+			res, _ := readResult()
+			t.Fatalf("النسخة ما اتحدّثتش (%s). النتيجة: %+v", firstN(got, 12), res)
+		}
+		if _, err := os.Stat(markerPath(updateDir(), "9.9.9")); err != nil {
+			res, _ := readResult()
+			t.Fatalf("مفيش علامة إن النسخة الجديدة خدمت. النتيجة: %+v", res)
+		}
+		if res, ok := readResult(); !ok || !res.OK || res.Version != "9.9.9" {
+			t.Fatalf("النتيجة مش installed: %+v", res)
+		}
+		time.Sleep(1500 * time.Millisecond)
+		killByName(t, filepath.Base(appExe))
+		t.Logf("REAL-WINDOWS two-process update ok appRunning=%v", appRunning)
+	}
+
+	t.Run("closed", func(t *testing.T) { run(t, false) })
+	t.Run("running", func(t *testing.T) { run(t, true) })
+}
+
+// killByName: بيقفل أي عملية من نفس اسم الملف — النسخة الجديدة اللي المساعد
+// شغّلها بتفضل شغالة، ولازم تتحرر قبل تنظيف المجلد.
+func killByName(t *testing.T, name string) {
+	t.Helper()
+	out, err := exec.Command("taskkill", "/F", "/IM", name).CombinedOutput()
+	if err != nil {
+		t.Logf("taskkill %s: %v %s", name, err, firstN(string(out), 200))
+	}
+}
