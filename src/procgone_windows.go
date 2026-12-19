@@ -23,9 +23,23 @@ func procGone(pid int) bool {
 	if err != nil {
 		// خطأ «PID غير موجود» = خلصت خلاص. أي خطأ تاني (صلاحية مثلًا) مش دليل
 		// على إنها قفلت، فبنقول لسه موجودة.
+		//
+		// 1.4.65 (رفض الجودة): ويندوز بيرجّع ERROR_INVALID_PARAMETER (87) لما
+		// الـPID ما بقاش له عملية خالص، مش EINVAL. الكود القديم كان بيعدّي الـ87
+		// على إنه «لسه شغالة»، فالمساعد كان بيستنى القديمة ٣٠ ثانية ويرفض
+		// التحديث ويرجعها — يعني التحديث مستحيل على أي جهاز البرنامج فيه بيقفل
+		// عادي. اتأكدنا من ده على ويندوز حقيقي: العملية خلصت (Wait رجع وملف
+		// النسخة اتشال) وprocGone لسه بتقول حيّة.
+		const (
+			errInvalidParameter = syscall.Errno(87)   // ERROR_INVALID_PARAMETER
+			errNotFound         = syscall.Errno(1168) // ERROR_NOT_FOUND
+		)
 		var errno syscall.Errno
-		if errors.As(err, &errno) && errno == syscall.EINVAL {
-			return true
+		if errors.As(err, &errno) {
+			switch errno {
+			case syscall.EINVAL, errInvalidParameter, errNotFound:
+				return true
+			}
 		}
 		return false
 	}
