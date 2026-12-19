@@ -8,6 +8,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -180,4 +181,141 @@ func killByName(t *testing.T, name string) {
 	if err != nil {
 		t.Logf("taskkill %s: %v %s", name, err, firstN(string(out), 200))
 	}
+}
+
+// TestWindowsInstallReadersUpdateStartTakesOver: النسخة الجديدة اللي بتقوم
+// والتحديث شغال لازم تستلم اللوحة من القديمة، سواء القديمة بترد على اللوحة
+// (الحالة الطبيعية على جهاز فيه متصفح) أو ما بتردش. قبل الإصلاح كانت بتسلّم
+// وتنسحب، فالعلامة ما بتتكتبش والمساعد يرجّع القديمة.
+func TestWindowsInstallReadersUpdateStartTakesOver(t *testing.T) {
+	if os.Getenv("LTB_WIN_READERS") != "1" {
+		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
+	}
+	work, err := os.MkdirTemp("", "ltb-takeover-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(work) })
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pubB64 := base64.StdEncoding.EncodeToString(pub)
+	build := func(out, v string) {
+		cmd := exec.Command("go", "build", "-ldflags",
+			"-X main.version="+v+" -X main.updatePubKey="+pubB64, "-o", out, ".")
+		wd, _ := os.Getwd()
+		cmd.Dir = wd
+		if b, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("بناء %s: %v\n%s", v, err, firstN(string(b), 600))
+		}
+	}
+	oldExe := filepath.Join(work, "old.exe")
+	newExe := filepath.Join(work, "new.exe")
+	build(oldExe, "1.4.0")
+	build(newExe, "9.9.9")
+
+	sha, err := fileSHA256(newExe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, _ := os.Stat(newExe)
+	now := time.Now().UTC()
+	m := Manifest{Version: "9.9.9", URL: "https://raw.githubusercontent.com/x/y/main/a.exe",
+		SHA256: sha, Size: st.Size(), Issued: now.Format(time.RFC3339), Expires: now.Add(time.Hour).Format(time.RFC3339)}
+	m.Sig = base64.StdEncoding.EncodeToString(ed25519.Sign(priv, []byte(m.canonical())))
+
+	run := func(t *testing.T, oldAnswers bool) {
+		t.Helper()
+		tag := "silent"
+		if oldAnswers {
+			tag = "answers"
+		}
+		data := filepath.Join(work, "data-"+tag)
+		os.MkdirAll(data, 0o700)
+		setDataDir(data)
+		appExe := filepath.Join(data, "app.exe")
+		if err := copySelfVerified(oldExe, appExe); err != nil {
+			t.Fatalf("نسخ البرنامج: %v", err)
+		}
+		env := append(os.Environ(), "LTB_DATA_DIR="+data)
+		app := exec.Command(appExe)
+		app.Env = env
+		if err := app.Start(); err != nil {
+			t.Fatalf("تشغيل النسخة القديمة: %v", err)
+		}
+		defer func() { _ = app.Process.Kill(); _, _ = app.Process.Wait() }()
+		var in *instInfo
+		for i := 0; i < 80; i++ {
+			if got := readInstance(); got != nil && got.Pid == app.Process.Pid {
+				in = got
+				break
+			}
+			time.Sleep(250 * time.Millisecond)
+		}
+		if in == nil {
+			t.Fatal("النسخة القديمة ما سجّلتش نفسها في الوقت المتوقع")
+		}
+		for i := 0; i < 60 && !portAnswers(in.Port); i++ {
+			time.Sleep(250 * time.Millisecond)
+		}
+		if !portAnswers(in.Port) {
+			t.Fatal("النسخة القديمة ما بقتش ترد على لوحتها")
+		}
+
+		os.MkdirAll(updateDir(), 0o700)
+		staged := filepath.Join(updateDir(), "LaptopToolbox-9.9.9.exe")
+		if err := copySelfVerified(newExe, staged); err != nil {
+			t.Fatalf("تجهيز النسخة الجديدة: %v", err)
+		}
+		if _, err := writePlan(&m, staged, appExe); err != nil {
+			t.Fatalf("كتابة الخطة: %v", err)
+		}
+		// المساعد على ويندوز بيسمّي البرنامج الشغال ويحط الجديدة مكانه.
+		if err := os.Rename(appExe, appExe+".old"); err != nil {
+			t.Fatalf("تسمية البرنامج الشغال: %v", err)
+		}
+		if err := copySelfVerified(newExe, appExe); err != nil {
+			t.Fatalf("حط النسخة الجديدة: %v", err)
+		}
+		if !oldAnswers {
+			// القديمة حيّة بس مش بترد: ملف النسخة بيشاور على بورت مقفول.
+			b, _ := json.Marshal(instInfo{Port: 1, Pid: app.Process.Pid, Exe: appExe})
+			if err := os.WriteFile(instPath(), b, 0o600); err != nil {
+				t.Fatalf("كتابة ملف النسخة: %v", err)
+			}
+		}
+
+		nw := exec.Command(appExe)
+		nw.Env = env
+		if err := nw.Start(); err != nil {
+			t.Fatalf("تشغيل النسخة الجديدة: %v", err)
+		}
+		defer func() { _ = nw.Process.Kill(); _, _ = nw.Process.Wait() }()
+
+		mk := markerPath(updateDir(), "9.9.9")
+		okMarker := false
+		for i := 0; i < 180; i++ {
+			if _, err := os.Stat(mk); err == nil {
+				okMarker = true
+				break
+			}
+			time.Sleep(500 * time.Millisecond)
+		}
+		if !okMarker {
+			t.Fatalf("مفيش علامة إن النسخة الجديدة خدمت (القديمة ردّت=%v) — النسخة الجديدة سلّمت اللوحة وانسحبت", oldAnswers)
+		}
+		if !procGone(app.Process.Pid) {
+			t.Fatalf("العلامة اتكتبت والنسخة القديمة لسه شغالة — نسختين بيخدموا")
+		}
+		if procGone(nw.Process.Pid) {
+			t.Fatalf("النسخة الجديدة قفلت بعد ما كتبت العلامة")
+		}
+		t.Logf("REAL-WINDOWS update-start took over ok oldAnswers=%v", oldAnswers)
+		time.Sleep(500 * time.Millisecond)
+		killByName(t, filepath.Base(appExe))
+	}
+
+	t.Run("old-answers", func(t *testing.T) { run(t, true) })
+	t.Run("old-silent", func(t *testing.T) { run(t, false) })
 }

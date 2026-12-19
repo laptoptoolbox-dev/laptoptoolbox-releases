@@ -147,6 +147,20 @@ func planBroughtUsHere(pl updatePlan, cur string) bool {
 	return m.Version == cur
 }
 
+// updateStartup: إحنا بداية تحديث؟ الخطة اللي في مجلد التحديث نسختها = نسختنا،
+// يعني النسخة دي هي اللي المساعد حطّها والخطة لسه موجودة عشان تكتب العلامة.
+func updateStartup() bool {
+	b, err := os.ReadFile(planPath())
+	if err != nil {
+		return false
+	}
+	var pl updatePlan
+	if json.Unmarshal(b, &pl) != nil {
+		return false
+	}
+	return planBroughtUsHere(pl, version)
+}
+
 // startAutoUpdateLoop: الحلقة الدورية. مابتلمسش حاجة لو مفيش تحديث.
 func startAutoUpdateLoop() {
 	go func() {
