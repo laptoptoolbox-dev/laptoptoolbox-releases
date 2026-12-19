@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path/filepath"
 	"regexp"
 	"sort"
 	"strconv"
@@ -35,6 +36,8 @@ const (
 var (
 	opsPS2Why     = runPS2Why
 	opsCleanRun   = func(it cleanItem) (int64, int, error) { return runItem(it) }
+	// 1.4.60: مسار القناة بياخد التفصيل كمان (أسباب التخطي)، مش الأرقام بس.
+	opsCleanRunDetail = func(it cleanItem) (int64, int, []string, error) { return runItemDetail(it) }
 	opsFree       = freeBytes
 	opsElevated   = isElevated
 	opsDirSize    = dirSize
@@ -436,7 +439,7 @@ func folderWhy(folder bool) string {
 
 // channelBlockedClean: بنود مابتخرجش على القناة أبدًا، حتى لو اتشال عنها Strong
 // يومًا في المستقبل. هي اللي بتستخدم takeown وicacls وrd /s /q.
-var channelBlockedClean = map[string]bool{"windowsold": true, "bt": true}
+var channelBlockedClean = map[string]bool{"windowsold": true, "bt": true, "msocache": true}
 
 // cleanCanApply: هل البند ده ينفع يتنفّذ فعلًا؟ السبب بيرجع مع الرفض.
 // 1.3.32: قبل كده كان بيقول «قابل للتنفيذ» لبند مساره مش المسار القياسي،
@@ -457,6 +460,64 @@ func cleanCanApply(it cleanItem, elev bool) (bool, string) {
 	return true, ""
 }
 
+// pendingItemSize: قياس حجم بند واحد للعرض في كارت الموافقة. مآخذ للاختبار.
+var pendingItemSize = func(ci cleanItem) (int64, bool) {
+	switch {
+	case ci.Special == "recycle":
+		b := int64(0)
+		known := false
+		for _, r := range recycleRoots() {
+			d := recycleDriveScan(r)
+			b += d.Bytes
+			if d.Err == "" {
+				known = true
+			}
+		}
+		return b, known
+	case ci.Special == "delivopt":
+		return delivoptSize()
+	}
+	if rootAllowed(ci.Root) {
+		b, partial, known := opsDirSize(ci.Root, 8*time.Second)
+		if partial {
+			known = true // الرقم على الأقل، والملاحظة في البند بتقول كده
+		}
+		return b, known
+	}
+	return 0, false
+}
+
+// pendingSizes: أحجام بنود الأمر المعلّق، عشان كارت الموافقة الواحد يعرض
+// «البند وحجمه» والمجموع. قراءة بس — مفيش أي تغيير على الجهاز.
+func pendingSizes(c *command, now time.Time) ([]map[string]any, int64, bool) {
+	items := pendingItems(c)
+	total := int64(0)
+	allKnown := true
+	for _, it := range items {
+		if str(it, "kind") != "clean" {
+			continue
+		}
+		t, ok := issueGet(str(it, "id"), now)
+		if !ok {
+			continue
+		}
+		ci, ok := findItem(t.Key)
+		if !ok {
+			continue
+		}
+		b, known := pendingItemSize(ci)
+		it["bytes"] = b
+		it["known"] = known
+		if known {
+			total += b
+		} else {
+			allKnown = false
+		}
+	}
+	return items, total, allKnown
+}
+
+// batchCmd: أوامر بتتنفّذ على مجموعة بنود، فكارت الموافقة بيعرضهم في جدول واحد.
 func cleanListPayload(now time.Time) map[string]any {
 	issueReset()
 	_, drive := sysVars()
@@ -527,7 +588,9 @@ func cleanListPayload(now time.Time) map[string]any {
 			"why_unknown": whyUnknown,
 			"admin":       it.Admin,
 			"strong":      it.Strong,
-			"reversible":  !it.Strong,
+			// 1.4.61 (تصحيح لهجة): حذف ملفات التنظيف نهائي — مش «قابل للتراجع».
+			"reversible":  false,
+			"permanent":   true,
 			"detail":      detail,
 			"applies":     can,
 			"why_not":     why,
@@ -578,6 +641,60 @@ func parseApplyIDs(arg string, re *regexp.Regexp) ([]string, error) {
 	return out, nil
 }
 
+// topFoldersPayload (1.3.57): أكبر المجلدات على قرص النظام، أحجام بس.
+// السبب: السؤال «فين راحت الـ٥٨ جيجا» ما كانش ليه أي جواب من القناة، ولا من
+// اللوحة، لأن تبويب المساحة بيقيس عشر مجلدات معروفة بس. ده بيمشي على
+// المستوى الأول من القرص كله + ملفات النظام الكبيرة، ومفيش أي مسار جوه أي
+// مجلد بيطلع بره الجهاز: أسماء المجلدات اللي المستخدم شايفها بنفسه.
+func topFoldersPayload() map[string]any {
+	root := os.Getenv("SystemDrive")
+	if root == "" {
+		root = "C:"
+	}
+	root += `\`
+	type row struct {
+		name    string
+		bytes   int64
+		partial bool
+	}
+	rows := []row{}
+	deadline := time.Now().Add(80 * time.Second)
+	if ents, err := os.ReadDir(root); err == nil {
+		for _, e := range ents {
+			if !e.IsDir() {
+				continue
+			}
+			left := time.Until(deadline)
+			if left <= 0 {
+				break
+			}
+			lim := 12 * time.Second
+			if left < lim {
+				lim = left
+			}
+			n, partial, ok := dirSize(filepath.Join(root, e.Name()), lim)
+			if ok {
+				rows = append(rows, row{e.Name(), n, partial})
+			}
+		}
+	}
+	for _, f := range []string{"hiberfil.sys", "pagefile.sys", "swapfile.sys"} {
+		if st, err := os.Stat(filepath.Join(root, f)); err == nil {
+			rows = append(rows, row{f, st.Size(), false})
+		}
+	}
+	sort.Slice(rows, func(i, j int) bool { return rows[i].bytes > rows[j].bytes })
+	out := []map[string]any{}
+	for i, r := range rows {
+		if i >= 20 {
+			break
+		}
+		out = append(out, map[string]any{"name": r.name, "bytes": r.bytes, "partial": r.partial})
+	}
+	free, total, ok := freeBytes(root)
+	return map[string]any{"items": out, "n": len(rows), "free": free, "total": total, "free_ok": ok}
+}
+
 // cleanApply: تنفيذ بنود تنظيف صادرة من قائمة، بلا بنود نهائية وبلا بنود محتاجة مدير.
 func cleanApply(arg string, now time.Time) (map[string]any, error) {
 	ids, err := parseApplyIDs(arg, reApplyID)
@@ -609,23 +726,39 @@ func cleanApply(arg string, now time.Time) (map[string]any, error) {
 		}
 		targets = append(targets, t)
 	}
-	if !cleanMu.TryLock() {
-		return nil, errors.New("هناك عملية تنظيف جارية")
+	// 1.4.58: قفل واحد على المورد — نفس اللي التنظيف بياخده.
+	if err := resClaim("clean-apply", "clean-op"); err != nil {
+		return nil, err
 	}
-	defer cleanMu.Unlock()
+	defer resRelease("clean-apply", "clean-op")
 
 	_, drive := sysVars()
 	before, _, _ := opsFree(drive + `\`)
+	// 1.4.60: قايمة الملفات بتبدأ من أول الدفعة، فآخر قايمة بتخص الدفعة دي بالظبط.
+	resetCleanRows()
 	results := []map[string]any{}
+	batch := []cleanLastItem{}
 	changed := 0
+	skipped := 0
+	var allFails []string
 	var freed int64
 	for _, t := range targets {
 		if _, ok := issueTake(issueID(t.Kind, t.Key), now); !ok {
 			return nil, errors.New("المعرّف استُعمل بالفعل")
 		}
 		it, _ := findItem(t.Key)
-		f, left, err := opsCleanRun(it)
+		// 1.4.60: نفس مسار البرنامج بالتفصيل — أسباب التخطي بتتجمّع وتتحفظ،
+		// بدل ما دفعة القناة تفضل تقول «اتخطى» من غير سبب.
+		f, left, fails, err := opsCleanRunDetail(it)
 		r := map[string]any{"id": issueID(t.Kind, t.Key), "name": it.Name, "freed_mb": int(f / MB)}
+		if left > 0 {
+			skipped += left
+			r["skipped"] = left
+		}
+		if len(fails) > 0 {
+			r["why_skipped"] = topReasons(reasonsFrom(fails), 3)
+			allFails = append(allFails, fails...)
+		}
 		if err != nil {
 			r["ok"] = false
 			r["why"] = firstN(errWhy(err), 120)
@@ -636,17 +769,40 @@ func cleanApply(arg string, now time.Time) (map[string]any, error) {
 			freed += f
 		}
 		logEv("chan-clean-apply", map[string]any{"id": r["id"], "ok": r["ok"], "freed_mb": r["freed_mb"]})
+		batch = append(batch, cleanLastItem{Item: it.ID, Name: it.Name, Freed: f, OK: err == nil, Deleted: 0})
 		results = append(results, r)
 	}
 	after, _, _ := opsFree(drive + `\`)
-	return map[string]any{
+	// 1.4.60: القايمة بتتحفظ على القرص، فـclean-skips بيقراها بعد كده.
+	rowsPath, rowsTotal, rowsLogged, rowsTrunc := saveCleanRows("batch", "دفعة تنظيف")
+	_ = rowsPath
+	// السجل بيتكتب هنا كمان، مش في اللوحة بس: دفعة القناة بتتسجل بالبند والرقم.
+	saveCleanLast(cleanLast{
+		OK:      changed == len(results),
+		Item:    "batch",
+		Freed:   freed,
+		Deleted: 0,
+		Failed:  len(results) - changed,
+		Fails:   len(allFails),
+		Reasons: reasonsFrom(allFails),
+		Batch:   batch,
+	})
+	out := map[string]any{
 		"items":          results,
 		"n":              len(results),
 		"changed":        changed,
 		"freed_mb":       int(freed / MB),
 		"free_before_mb": int(before / MB),
 		"free_after_mb":  int(after / MB),
-	}, nil
+	}
+	if skipped > 0 {
+		out["skipped"] = skipped
+		out["why_skipped"] = topReasons(reasonsFrom(allFails), 5)
+	}
+	out["rows"] = rowsTotal
+	out["rows_logged"] = rowsLogged
+	out["rows_truncated"] = rowsTrunc
+	return out, nil
 }
 
 // speedApply: إيقاف/تشغيل بنود بدء تشغيل صادرة من قائمة. قابل للتراجع بالكامل.
@@ -794,6 +950,36 @@ func detailLine(sum map[string]any) string {
 	return "تفاصيل: " + strings.Join(parts, "، ")
 }
 
+// topReasons: أهم أسباب التخطي في سطر واحد — بالعدد، من غير أي مسار ولا اسم ملف.
+// 1.4.60: دفعة القناة كانت بتحفظ Reasons فاضية، فالتقرير يقول «اتخطى» من غير سبب.
+func topReasons(m map[string]int, n int) string {
+	if len(m) == 0 || n <= 0 {
+		return ""
+	}
+	type kv struct {
+		k string
+		v int
+	}
+	list := make([]kv, 0, len(m))
+	for k, v := range m {
+		list = append(list, kv{k, v})
+	}
+	sort.Slice(list, func(i, j int) bool {
+		if list[i].v != list[j].v {
+			return list[i].v > list[j].v
+		}
+		return list[i].k < list[j].k
+	})
+	if len(list) > n {
+		list = list[:n]
+	}
+	parts := make([]string, 0, len(list))
+	for _, e := range list {
+		parts = append(parts, e.k+" ×"+strconv.Itoa(e.v))
+	}
+	return strings.Join(parts, " · ")
+}
+
 func applyLine(cmd string, sum map[string]any) string {
 	n := func(k string) int {
 		if sum == nil {
@@ -809,9 +995,17 @@ func applyLine(cmd string, sum map[string]any) string {
 	}
 	switch cmd {
 	case "clean-apply":
-		return "نُفِّذ تنظيف " + strconv.Itoa(n("changed")) + " من " + strconv.Itoa(n("n")) + " بند، تحرّر " +
+		line := "نُفِّذ تنظيف " + strconv.Itoa(n("changed")) + " من " + strconv.Itoa(n("n")) + " بند، تحرّر " +
 			strconv.Itoa(n("freed_mb")) + " ميجابايت، والفاضي " + strconv.Itoa(n("free_before_mb")) + " ← " +
 			strconv.Itoa(n("free_after_mb")) + " ميجابايت"
+		// 1.4.60: العدد من غير سبب كان نص الحكاية.
+		if sk := n("skipped"); sk > 0 {
+			line += "، واتخطى " + strconv.Itoa(sk)
+			if why, _ := sum["why_skipped"].(string); why != "" {
+				line += " (" + why + ")"
+			}
+		}
+		return line
 	case "speed-apply":
 		return "تعديل بدء التشغيل: " + strconv.Itoa(n("changed")) + " من " + strconv.Itoa(n("n")) +
 			"، وتأكدت الحالة الجديدة في " + strconv.Itoa(n("verified"))
