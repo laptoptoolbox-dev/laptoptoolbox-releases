@@ -153,8 +153,15 @@ func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
 				}
 				time.Sleep(250 * time.Millisecond)
 			}
-			if !gone {
-				killByName(t, filepath.Base(appExe))
+			// وبعد كده نقفل أي نسخة تانية بنفس الاسم: البرنامج ممكن يقوم بنسخة
+			// مرفوعة، وساعتها اللي في ملف النسخة مش هو العملية اللي إحنا بدأناها.
+			_ = gone
+			killByName(t, filepath.Base(appExe))
+			for i := 0; i < 40; i++ {
+				if in3 := readInstance(); in3 == nil || procGone(in3.Pid) {
+					break
+				}
+				time.Sleep(250 * time.Millisecond)
 			}
 			_, _ = app.Process.Wait()
 			// استنى المساعد يكمّل بعد ما البرنامج قفل.
