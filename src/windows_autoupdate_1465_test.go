@@ -174,13 +174,6 @@ func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
 			} else {
 				t.Logf("DIAG بعد القتل: startedGone=%v ومفيش instance.json", procGone(app.Process.Pid))
 			}
-			// استنى المساعد يكمّل بعد ما البرنامج قفل.
-			select {
-			case <-done:
-			case <-time.After(90 * time.Second):
-				h.Process.Kill()
-				t.Fatal("المساعد ما كمّلش بعد ما البرنامج قفل")
-			}
 		}
 		select {
 		case <-done:
@@ -202,7 +195,9 @@ func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
 			res, _ := readResult()
 			t.Fatalf("مفيش علامة إن النسخة الجديدة خدمت. النتيجة: %+v", res)
 		}
-		if res, ok := readResult(); !ok || !res.OK || res.Version != "9.9.9" {
+		// ملف النتيجة ممكن يكون اتقرا واتمسح من النسخة الجديدة نفسها (اللوحة
+		// بتقراه مرة وتمسحه)، فالحكم النهائي هو العلامة اللي اتكتبت بعد رد فعلي.
+		if res, ok := readResult(); ok && (!res.OK || res.Version != "9.9.9") {
 			t.Fatalf("النتيجة مش installed: %+v", res)
 		}
 		time.Sleep(1500 * time.Millisecond)
