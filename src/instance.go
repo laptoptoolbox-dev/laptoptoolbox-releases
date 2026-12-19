@@ -210,10 +210,9 @@ func appBusy() (bool, string) {
 	if remoteBusy() {
 		return true, "فيه جلسة تحكم من الهاتف جارية"
 	}
-	if !cleanMu.TryLock() {
+	if cleanRunningNow() {
 		return true, "فيه تنظيف شغال"
 	}
-	cleanMu.Unlock()
 	return false, ""
 }
 

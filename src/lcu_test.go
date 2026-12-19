@@ -50,6 +50,11 @@ func TestParseCatalogRowsRealShape(t *testing.T) {
 }
 
 func TestPickCatalogRowChooses22H2x64(t *testing.T) {
+	// 1.4.53: الاختيار بيقارن بناء الجهاز — الاختبار بيزوّده.
+	oldB := windowsBuildFn
+	defer func() { windowsBuildFn = oldB }()
+	windowsBuildFn = func() (winBuildInfo, bool) { return winBuildInfo{Family: 19045, UBR: 2965}, true }
+
 	row, ok := pickCatalogRow(parseCatalogRows(catFixture), "5143583")
 	if !ok {
 		t.Fatal("مالقاش صف 22H2 x64")
