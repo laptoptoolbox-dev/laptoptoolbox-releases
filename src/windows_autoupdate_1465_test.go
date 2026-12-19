@@ -346,6 +346,25 @@ func dumpState(t *testing.T, data string) {
 			t.Logf("DUMP %s/%s size=%d", filepath.Base(d), e.Name(), sz)
 		}
 	}
+	if b, err := os.ReadFile(filepath.Join(data, "app.log")); err == nil {
+		lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+		if len(lines) > 40 {
+			lines = lines[len(lines)-40:]
+		}
+		for _, ln := range lines {
+			t.Logf("DUMP app.log %s", firstN(ln, 240))
+		}
+	} else {
+		t.Logf("DUMP مفيش app.log: %v", err)
+	}
+	if b, err := os.ReadFile(instPath()); err == nil {
+		t.Logf("DUMP instance %s", firstN(string(b), 240))
+	} else {
+		t.Logf("DUMP مفيش instance.json: %v", err)
+	}
+	if out, err := exec.Command("tasklist", "/FI", "IMAGENAME eq app.exe", "/FO", "CSV").CombinedOutput(); err == nil {
+		t.Logf("DUMP tasklist app.exe %s", firstN(strings.TrimSpace(string(out)), 400))
+	}
 	if b, err := os.ReadFile(filepath.Join(data, "events.log")); err == nil {
 		lines := strings.Split(strings.TrimSpace(string(b)), "\n")
 		if len(lines) > 25 {
