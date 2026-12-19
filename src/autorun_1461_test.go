@@ -26,7 +26,11 @@ func TestAutoRunOffByDefault(t *testing.T) {
 func TestAutoRunSetPersistsAndLogs(t *testing.T) {
 	old := appCfg
 	appCfg = config{}
-	setDataDir(t.TempDir())
+	{
+		oldDir := dataDirPath()
+		setDataDir(t.TempDir())
+		t.Cleanup(func() { setDataDir(oldDir) })
+	}
 	t.Cleanup(func() { appCfg = old })
 	autoRunSet(true)
 	if !autoRunOn() {
@@ -98,7 +102,11 @@ func TestAutoRunPicksOnlyEnabledSpeedItems(t *testing.T) {
 // تنظيف المجلدات المقفولة: أي مجلد اتعدّل في آخر ساعة بيتخطى.
 func TestOwnLockedDirSkipsRecent(t *testing.T) {
 	dir := t.TempDir()
-	setDataDir(t.TempDir())
+	{
+		oldDir := dataDirPath()
+		setDataDir(t.TempDir())
+		t.Cleanup(func() { setDataDir(oldDir) })
+	}
 	root := filepath.Join(dir, "temp")
 	if err := os.MkdirAll(root, 0o700); err != nil {
 		t.Fatal(err)
@@ -129,7 +137,11 @@ func TestOwnLockedDirSkipsRecent(t *testing.T) {
 func TestOwnLockedDirRefusesOutsideRoot(t *testing.T) {
 	root := t.TempDir()
 	outside := t.TempDir()
-	setDataDir(t.TempDir())
+	{
+		oldDir := dataDirPath()
+		setDataDir(t.TempDir())
+		t.Cleanup(func() { setDataDir(oldDir) })
+	}
 	st := ownStat{}
 	resetCleanRows()
 	old := time.Now().Add(-3 * time.Hour)
@@ -159,7 +171,11 @@ func TestTempOwnRootRejectsUnsafe(t *testing.T) {
 // 1.4.61 (ملاحظة الجودة): مجلد مش مقاس مايتحولش لـ«تحرّر 0».
 func TestOwnUnmeasuredIsCountedNotZero(t *testing.T) {
 	dir := t.TempDir()
-	setDataDir(t.TempDir())
+	{
+		oldDir := dataDirPath()
+		setDataDir(t.TempDir())
+		t.Cleanup(func() { setDataDir(oldDir) })
+	}
 	root := filepath.Join(dir, "temp")
 	os.MkdirAll(root, 0o700)
 	locked := filepath.Join(root, "locked")

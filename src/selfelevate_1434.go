@@ -1,9 +1,7 @@
 package main
 
 import (
-	"encoding/json"
 	"os"
-	"time"
 )
 
 // 1.4.34 (نسخة انتقالية): الغرض الوحيد منها إصلاح مسار التحديث نفسه.
@@ -55,23 +53,8 @@ func maybeSelfElevate() bool {
 // وبعدها بترجع للنسخة القديمة؛ وإحنا بنقوم ونخرج على طول عشان نرفع نفسنا، فلو
 // ما كتبناهاش بدري التحديث يتحسب فاشل والقديمة ترجع وهي شغالة.
 func writeEarlyStartupMarker() {
-	b, err := os.ReadFile(planPath())
-	if err != nil {
-		return
-	}
-	var pl updatePlan
-	if json.Unmarshal(b, &pl) != nil {
-		return
-	}
-	var m Manifest
-	if json.Unmarshal(pl.Manifest, &m) != nil || m.Version != version {
-		return
-	}
-	if err := os.MkdirAll(updateDir(), 0o700); err != nil {
-		return
-	}
-	if err := os.WriteFile(markerPath(updateDir(), version), []byte(time.Now().UTC().Format(time.RFC3339)), 0o600); err != nil {
-		return
-	}
-	logEv("startup-marker-early", map[string]any{"version": version})
+	// 1.4.64 (رفض الجودة): كانت بتكتب علامة «النسخة الجديدة قامت» قبل القفل
+	// وقبل أي لوحة، فنسخة بتنسحب بعدها (فيه نسخة قديمة شغالة) كانت تخلّي
+	// المساعد يقول «تم» ويرفع أرضية منع الرجوع. دلوقتي مفيش علامة هنا خالص؛
+	// العلامة الوحيدة بتتكتب في writeStartupMarker بعد ما اللوحة ترد فعليًا.
 }
