@@ -133,8 +133,10 @@ func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
 			} else {
 				t.Logf("CI-NOTE البرنامج قفل لوحده قبل ما المساعد يخلص (بيئة من غير شاشة)")
 			}
-			app.Process.Kill()
-			app.Wait()
+			// Kill العادي كان بيرجع من غير ما يقتل (العملية مرفوعة)، فالمساعد
+			// كان بيشوفها حيّة ويرفض التحديث بحق. هنا بنقتل بالأمر ونتأكد.
+			killPIDExact(t, app.Process.Pid)
+			_, _ = app.Process.Wait()
 			// استنى المساعد يكمّل بعد ما البرنامج قفل.
 			select {
 			case <-done:
@@ -320,6 +322,19 @@ func TestWindowsInstallReadersUpdateStartTakesOver(t *testing.T) {
 
 	t.Run("old-answers", func(t *testing.T) { run(t, true) })
 	t.Run("old-silent", func(t *testing.T) { run(t, false) })
+}
+
+// killPIDExact: قتل مضمون بالـPID مع تأكيد إن العملية اختفت فعلًا.
+func killPIDExact(t *testing.T, pid int) {
+	t.Helper()
+	_ = exec.Command("taskkill", "/F", "/PID", itoa(pid)).Run()
+	for i := 0; i < 40; i++ {
+		if procGone(pid) {
+			return
+		}
+		time.Sleep(250 * time.Millisecond)
+	}
+	t.Fatalf("العملية %d ما قتلتش", pid)
 }
 
 // dumpState: دليل من جوه الحالة الفاشلة بدل التخمين — نتيجة المساعد، وملفات
