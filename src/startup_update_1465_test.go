@@ -15,16 +15,24 @@ func TestUpdateStartupTakesPanelInsteadOfHandingOff(t *testing.T) {
 	notElevated := func() bool { return false }
 
 	// تشغيل عادي والنسخة القديمة بترد: بنسلّم ونقفل (السلوك الصح، مالوش تغيير).
-	if act := planStartupForUpdate(false, false, answers, notElevated); act != actExitFocused {
+	if act := planStartupForUpdate(false, false, true, answers, notElevated); act != actExitFocused {
 		t.Fatalf("التشغيل العادي بقى %v بدل ما يسلّم اللوحة", act)
 	}
 	// بداية تحديث والنسخة القديمة بترد: بنستلم.
-	if act := planStartupForUpdate(true, false, answers, notElevated); act != actTakeOver {
+	if act := planStartupForUpdate(true, false, true, answers, notElevated); act != actTakeOver {
 		t.Fatalf("بداية التحديث %v — سلّمت اللوحة للنسخة القديمة، وده اللي بيرجّع التحديث كل مرة", act)
 	}
 	// بداية تحديث والقفل معانا أصلًا: بنخدم عادي.
-	if act := planStartupForUpdate(true, true, answers, notElevated); act != actServe {
+	if act := planStartupForUpdate(true, true, true, answers, notElevated); act != actServe {
 		t.Fatalf("بداية تحديث والقفل معانا رجّعت %v بدل actServe", act)
+	}
+}
+
+func TestUpdateStartupServesWhenOldIsGone(t *testing.T) {
+	// بداية تحديث والنسخة القديمة خلصت: بنخدم على طول، مش بنحاول نستلم من ميت.
+	answers := func() (bool, string, bool) { return false, "", false }
+	if act := planStartupForUpdate(true, false, false, answers, func() bool { return false }); act != actServe {
+		t.Fatalf("بداية تحديث من غير نسخة قديمة رجّعت %v بدل actServe", act)
 	}
 }
 

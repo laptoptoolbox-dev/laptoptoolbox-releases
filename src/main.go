@@ -1873,7 +1873,11 @@ func main() {
 			}
 		}
 		// 1.4.65: بداية تحديث بتستلم اللوحة، مابتسلّمهاش للنسخة القديمة.
-		act := planStartupForUpdate(updateStartup(), gotLock, reopenRunningInstance, elevBool)
+		otherAlive := false
+		if in := readInstance(); in != nil && !procGone(in.Pid) {
+			otherAlive = true
+		}
+		act := planStartupForUpdate(updateStartup(), gotLock, otherAlive, reopenRunningInstance, elevBool)
 		// المرفوعة ما تسلّمش لو البورت لسه مش بيرد: بنستنى ملف النسخة وبعدها ننهيها.
 		// 1.4.43: أي نسخة جديدة بتحاول تستلم — مفيش شرط صلاحية هنا. الإنهاء
 		// نفسه بيرفض لو مالوش حق، والرسالة بتقول الأمر اليدوي.

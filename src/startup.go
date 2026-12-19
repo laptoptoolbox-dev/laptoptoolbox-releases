@@ -46,9 +46,14 @@ func planStartup(gotLock bool, reopen func() (bool, string, bool), weElevated fu
 // الجديدة كانت بتفتح لوحة القديمة وتنسحب، فالعلامة ما بتتكتبش والمساعد يرجّع
 // القديمة بعد ٣٠ ثانية — يعني التحديث مستحيل على أي جهاز فيه متصفح.
 // القاعدة: لو إحنا بداية تحديث (فيه خطة نسختها = نسختنا) بنستلم، مش بنسلّم.
-func planStartupForUpdate(updateStart, gotLock bool, reopen func() (bool, string, bool), weElevated func() bool) startAction {
+// otherAlive: فيه نسخة تانية حيّة دلوقتي؟ بداية التحديث اللي مفيش حد قدامها
+// بتخدم على طول — مش بتحاول تستلم من عملية ميتة وتقف على رسالة.
+func planStartupForUpdate(updateStart, gotLock, otherAlive bool, reopen func() (bool, string, bool), weElevated func() bool) startAction {
 	if updateStart && !gotLock {
-		return actTakeOver
+		if otherAlive {
+			return actTakeOver
+		}
+		return actServe
 	}
 	return planStartup(gotLock, reopen, weElevated)
 }
