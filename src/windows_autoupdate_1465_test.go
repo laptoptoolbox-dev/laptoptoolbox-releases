@@ -137,6 +137,11 @@ func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
 			// إحنا بدأناها مش كفاية. بنقفل كل نسخة بتحمل اسم البرنامج ونتأكد
 			// إن اللي في ملف النسخة اختفت — قبل كده المساعد كان بيرفض بحق
 			// ويفضل مستني للأبد.
+			if inD := readInstance(); inD != nil {
+				t.Logf("DIAG startedPid=%d instancePid=%d same=%v", app.Process.Pid, inD.Pid, inD.Pid == app.Process.Pid)
+			} else {
+				t.Logf("DIAG startedPid=%d مفيش instance.json", app.Process.Pid)
+			}
 			// الإغلاق الحقيقي: طلب خروج مهذّب للنسخة الشغالة بنفس سر ملف النسخة
 			// (نفس اللي البرنامج بيعمله)، وبعده تأكيد إنها اختفت. القتل المباشر
 			// مش مضمون مع نسخة مرفوعة، وكان بيخلّي المساعد يستنى للأبد.
@@ -164,6 +169,11 @@ func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
 				time.Sleep(250 * time.Millisecond)
 			}
 			_, _ = app.Process.Wait()
+			if inD := readInstance(); inD != nil {
+				t.Logf("DIAG بعد القتل: startedGone=%v instancePid=%d instanceGone=%v", procGone(app.Process.Pid), inD.Pid, procGone(inD.Pid))
+			} else {
+				t.Logf("DIAG بعد القتل: startedGone=%v ومفيش instance.json", procGone(app.Process.Pid))
+			}
 			// استنى المساعد يكمّل بعد ما البرنامج قفل.
 			select {
 			case <-done:
