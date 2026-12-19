@@ -3,11 +3,15 @@
 package main
 
 // تشخيص منفصل تمامًا: هل كروم على ويندوز عنده مُرمّز AAC (mp4a.40.2)؟
-// بيتشغّل مع نفس الووركفلو (LTB_WIN_READERS=1) على windows-latest.
+// الصفحة بترفع نتيجتها للسيرفر المحلي، فالاختبار بيستنى النتيجة بدل ما يخمّن من الـDOM.
 
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,13 +22,12 @@ import (
 
 func findChrome(t *testing.T) string {
 	t.Helper()
-	cands := []string{
+	for _, c := range []string{
 		`C:\Program Files\Google\Chrome\Application\chrome.exe`,
 		`C:\Program Files (x86)\Google\Chrome\Application\chrome.exe`,
 		`C:\Program Files\Microsoft\Edge\Application\msedge.exe`,
 		`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`,
-	}
-	for _, c := range cands {
+	} {
 		if _, err := os.Stat(c); err == nil {
 			return c
 		}
@@ -33,37 +36,19 @@ func findChrome(t *testing.T) string {
 	return ""
 }
 
-func TestWindowsInstallReadersChromeAAC(t *testing.T) {
-	if os.Getenv("LTB_WIN_READERS") != "1" {
-		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
-	}
-	chrome := findChrome(t)
-	if b, err := exec.Command(chrome, "--version").CombinedOutput(); err == nil {
-		t.Logf("CHROME-EXE %s", chrome)
-		t.Logf("CHROME-VERSION %s", strings.TrimSpace(string(b)))
-	} else {
-		t.Logf("CHROME-VERSION فشل: %v %s", err, firstN(string(b), 200))
-	}
-
-	page := `<!doctype html><html><body><pre id="out">pending</pre><script>
+const probePage = `<!doctype html><html><body><h1>probe</h1><script>
 (async () => {
-  const out = [];
-  let aac = false;
+  const out = {ua: navigator.userAgent};
   try {
     const r = await AudioEncoder.isConfigSupported({codec:'mp4a.40.2', sampleRate:48000, numberOfChannels:1});
-    aac = !!r.supported;
-  } catch (e) { out.push('ERR1=' + e); }
-  out.push('AAC_SUPPORTED=' + aac);
-  let mrMp4 = false;
-  try { mrMp4 = MediaRecorder.isTypeSupported('video/mp4;codecs=avc1.42E01E,mp4a.40.2'); } catch (e) { out.push('ERR2=' + e); }
-  out.push('MR_MP4=' + mrMp4);
-  let mrAudio = false;
-  try { mrAudio = MediaRecorder.isTypeSupported('audio/mp4'); } catch (e) { out.push('ERR3=' + e); }
-  out.push('MR_AUDIO_MP4=' + mrAudio);
-  if (mrAudio || aac) {
+    out.aac = !!r.supported;
+  } catch (e) { out.aac = 'err:' + e; }
+  try { out.mrMp4 = MediaRecorder.isTypeSupported('video/mp4;codecs=avc1.42E01E,mp4a.40.2'); } catch (e) { out.mrMp4 = 'err:' + e; }
+  try { out.mrAudioMp4 = MediaRecorder.isTypeSupported('audio/mp4'); } catch (e) { out.mrAudioMp4 = 'err:' + e; }
+  if (out.mrAudioMp4 === true || out.aac === true) {
     try {
       const st = await navigator.mediaDevices.getUserMedia({audio:true});
-      const mime = mrAudio ? 'audio/mp4' : 'audio/webm';
+      const mime = out.mrAudioMp4 ? 'audio/mp4' : 'audio/webm';
       const rec = new MediaRecorder(st, {mimeType: mime});
       const chunks = [];
       rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
@@ -76,69 +61,113 @@ func TestWindowsInstallReadersChromeAAC(t *testing.T) {
       const buf = new Uint8Array(await blob.arrayBuffer());
       let s = '';
       for (let i = 0; i < buf.length; i++) s += String.fromCharCode(buf[i]);
-      out.push('MIME=' + rec.mimeType);
-      out.push('SIZE=' + buf.length);
-      out.push('B64=' + btoa(s));
-    } catch (e) { out.push('ERRREC=' + e); }
+      out.mime = rec.mimeType;
+      out.size = buf.length;
+      out.b64 = btoa(s);
+    } catch (e) { out.recErr = String(e); }
   }
-  document.getElementById('out').textContent = out.join('\n');
+  try { await fetch('/result', {method:'POST', body: JSON.stringify(out)}); } catch (e) {}
+  document.title = 'done';
 })();
 </script></body></html>`
+
+func TestWindowsInstallReadersChromeAAC(t *testing.T) {
+	if os.Getenv("LTB_WIN_READERS") != "1" {
+		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
+	}
+	chrome := findChrome(t)
+	if b, err := exec.Command(chrome, "--version").CombinedOutput(); err == nil {
+		t.Logf("CHROME-VERSION %s", strings.TrimSpace(string(b)))
+	}
+	resCh := make(chan string, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/result" {
+			b, _ := io.ReadAll(r.Body)
+			select {
+			case resCh <- string(b):
+			default:
+			}
+			w.Write([]byte("ok"))
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Write([]byte(probePage))
+	}))
+	defer srv.Close()
 
 	dir, err := os.MkdirTemp("", "ltb-chrome-")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer os.RemoveAll(dir)
-	html := filepath.Join(dir, "probe.html")
-	if err := os.WriteFile(html, []byte(page), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	url := "file:///" + strings.ReplaceAll(filepath.ToSlash(html), " ", "%20")
-	args := []string{
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, chrome,
 		"--headless=new", "--disable-gpu", "--no-sandbox", "--no-first-run",
 		"--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream",
 		"--autoplay-policy=no-user-gesture-required",
-		"--user-data-dir=" + filepath.Join(dir, "profile"),
-		"--virtual-time-budget=20000",
-		"--dump-dom", url,
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, chrome, args...)
+		"--user-data-dir="+filepath.Join(dir, "profile"),
+		srv.URL+"/")
 	cmd.Dir = dir
-	b, err := cmd.CombinedOutput()
-	dom := string(b)
-	if err != nil {
-		t.Logf("CHROME-ERR %v", err)
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("تشغيل كروم: %v", err)
 	}
-	for _, line := range strings.Split(dom, "\n") {
-		l := strings.TrimSpace(line)
-		switch {
-		case strings.HasPrefix(l, "AAC_SUPPORTED="), strings.HasPrefix(l, "MR_MP4="),
-			strings.HasPrefix(l, "MR_AUDIO_MP4="), strings.HasPrefix(l, "MIME="),
-			strings.HasPrefix(l, "SIZE="), strings.HasPrefix(l, "ERR"):
-			t.Logf("CHROME-RESULT %s", l)
-		case strings.HasPrefix(l, "B64="):
-			raw, derr := base64.StdEncoding.DecodeString(strings.TrimPrefix(l, "B64="))
-			if derr != nil {
-				t.Logf("CHROME-RESULT فك الترميز فشل: %v", derr)
-				continue
-			}
-			out := filepath.Join(dir, "rec.bin")
-			if werr := os.WriteFile(out, raw, 0o600); werr != nil {
-				t.Logf("CHROME-RESULT كتابة الملف فشلت: %v", werr)
-				continue
-			}
-			t.Logf("CHROME-RESULT حُفظ %d بايت", len(raw))
-			t.Logf("CHROME-RESULT أول 16 بايت: % x", raw[:min(16, len(raw))])
-			if pb, perr := exec.LookPath("ffprobe"); perr == nil {
-				o, ferr := exec.Command(pb, "-v", "error", "-show_entries", "stream=codec_name,codec_type",
-					"-of", "default=nw=1", out).CombinedOutput()
-				t.Logf("CHROME-RESULT ffprobe err=%v %s", ferr, firstN(string(o), 400))
-			} else {
-				t.Logf("CHROME-RESULT مفيش ffprobe على الـrunner (%v)", perr)
-			}
+	defer func() { _ = cmd.Process.Kill(); _, _ = cmd.Process.Wait() }()
+
+	var body string
+	select {
+	case body = <-resCh:
+	case <-time.After(100 * time.Second):
+		t.Fatalf("كروم ما رفعش نتيجة في ١٠٠ ثانية. stderr: %s", firstN(stderr.String(), 500))
+	}
+	var res struct {
+		UA         string `json:"ua"`
+		AAC        any    `json:"aac"`
+		MRMp4      any    `json:"mrMp4"`
+		MRAudioMp4 any    `json:"mrAudioMp4"`
+		Mime       string `json:"mime"`
+		Size       int    `json:"size"`
+		B64        string `json:"b64"`
+		RecErr     string `json:"recErr"`
+	}
+	if err := json.Unmarshal([]byte(body), &res); err != nil {
+		t.Fatalf("نتيجة مش مفهومة: %v — %s", err, firstN(body, 300))
+	}
+	t.Logf("CHROME-RESULT aac=%v mrMp4=%v mrAudioMp4=%v", res.AAC, res.MRMp4, res.MRAudioMp4)
+	t.Logf("CHROME-RESULT ua=%s", res.UA)
+	if res.RecErr != "" {
+		t.Logf("CHROME-RESULT recErr=%s", res.RecErr)
+	}
+	if res.B64 != "" {
+		t.Logf("CHROME-RESULT mime=%s size=%d", res.Mime, res.Size)
+		raw, derr := base64Decode(res.B64)
+		if derr != nil {
+			t.Logf("CHROME-RESULT فك الترميز فشل: %v", derr)
+			return
+		}
+		out := filepath.Join(dir, "rec.bin")
+		if werr := os.WriteFile(out, raw, 0o600); werr != nil {
+			t.Logf("CHROME-RESULT كتابة الملف فشلت: %v", werr)
+			return
+		}
+		n := 16
+		if len(raw) < n {
+			n = len(raw)
+		}
+		t.Logf("CHROME-RESULT أول %d بايت: % x", n, raw[:n])
+		if pb, perr := exec.LookPath("ffprobe"); perr == nil {
+			o, ferr := exec.Command(pb, "-v", "error", "-show_entries", "stream=codec_name,codec_type",
+				"-of", "default=nw=1", out).CombinedOutput()
+			t.Logf("CHROME-RESULT ffprobe err=%v %s", ferr, strings.ReplaceAll(firstN(string(o), 400), "\n", " "))
+		} else {
+			t.Logf("CHROME-RESULT مفيش ffprobe على الـrunner")
 		}
 	}
 }
+
+func base64Decode(s string) ([]byte, error) {
+	return base64.StdEncoding.DecodeString(s)
+}
+
