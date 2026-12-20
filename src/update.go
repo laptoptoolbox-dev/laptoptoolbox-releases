@@ -23,7 +23,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -259,7 +258,7 @@ func verifyManifest(m *Manifest, now time.Time, current string) error {
 	if m.Size <= 0 || m.Size > 200<<20 {
 		return fmt.Errorf("حجم الملف غير مقبول (%d بايت)", m.Size)
 	}
-	if !updateURLAllowed(m.URL) {
+	if !strings.HasPrefix(m.URL, "https://") {
 		return errors.New("رابط التحديث لازم يكون https")
 	}
 	if err := manifestHostAllowed(m.URL); err != nil {
@@ -388,30 +387,8 @@ func netErrArabic(err error) string {
 	}
 }
 
-// updateURLAllowed: https دايمًا. استثناء واحد للاختبار الآلي: http على
-// loopback لو LTB_UPDATE_ALLOW_HTTP=1 — التوقيع هو الحاجز الحقيقي، والاستثناء
-// ده مايوسّعش أي حاجة على الشبكة.
-func updateURLAllowed(u string) bool {
-	if strings.HasPrefix(u, "https://") {
-		return true
-	}
-	if os.Getenv("LTB_UPDATE_ALLOW_HTTP") != "1" || !strings.HasPrefix(u, "http://") {
-		return false
-	}
-	rest := strings.TrimPrefix(u, "http://")
-	host := rest
-	if i := strings.IndexByte(rest, '/'); i >= 0 {
-		host = rest[:i]
-	}
-	if h, _, err := net.SplitHostPort(host); err == nil {
-		host = h
-	}
-	host = strings.Trim(host, "[]")
-	return host == "127.0.0.1" || host == "::1" || host == "localhost"
-}
-
 func fetchManifest(url string) (*Manifest, error) {
-	if !updateURLAllowed(url) {
+	if !strings.HasPrefix(url, "https://") {
 		return nil, fmt.Errorf("%w: عنوان المانيفست لازم يكون https", errManifestUnavailable)
 	}
 	resp, err := updateHTTP().Get(url)
