@@ -46,6 +46,10 @@ func isoStartCmd(arg string, now time.Time) (map[string]any, error) {
 	if st := isoSnapshot(); st.Active && !st.Done {
 		return map[string]any{"ok": false, "why": "في تنزيل شغال دلوقتي — استنى يخلص"}, nil
 	}
+	// 1.4.58 (مراجعة QA): التنزيل بيكتب على القرص، والتنظيف بيمسح ملفات عليه.
+	if cleanRunningNow() {
+		return map[string]any{"ok": false, "why": "فيه تنظيف شغال على القرص — التنزيل بيستنى يخلص"}, nil
+	}
 	page := msWin11Page
 	ed := msWin11Edition
 	if edition == "10" {

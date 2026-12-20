@@ -73,7 +73,7 @@ func flowLine() string {
 	case "done":
 		return "الإصلاح خلص: " + flowStepsLine(s.Steps)
 	case "failed":
-		return "الإصلاح وقف: " + s.Why
+		return "الإصلاح وقف: " + scrubOut(s.Why)
 	}
 	return "مفيش إصلاح اتعمل من البرنامج في الجلسة دي"
 }
@@ -95,12 +95,12 @@ func flowStepsLine(steps []flowStepResult) string {
 			name = "restorehealth"
 		}
 		if st.Note != "" {
-			out += name + " (" + st.Note + ")"
+			out += name + " (" + scrubOut(st.Note) + ")"
 			continue
 		}
 		out += name + " كود " + itoa64(int64(st.Code))
 	}
-	return out
+	return scrubOut(out)
 }
 
 func flowProgressPayload() map[string]any {
@@ -108,10 +108,18 @@ func flowProgressPayload() map[string]any {
 	out := map[string]any{"ok": true, "phase": s.Phase, "step": s.Step,
 		"running": s.Phase == "running", "line": flowLine(), "gate": restoreGateLine()}
 	if s.Why != "" {
-		out["why"] = s.Why
+		out["why"] = scrubOut(s.Why)
 	}
 	if len(s.Steps) > 0 {
-		out["steps"] = s.Steps
+		// 1.4.54 (مراجعة QA): أي نص من الخطوات بيتنقّى قبل ما يطلع.
+		clean := make([]flowStepResult, 0, len(s.Steps))
+		for _, st := range s.Steps {
+			st.Why = scrubOut(st.Why)
+			st.Note = scrubOut(st.Note)
+			st.Verdict = scrubOut(st.Verdict)
+			clean = append(clean, st)
+		}
+		out["steps"] = clean
 	}
 	if !s.Started.IsZero() {
 		out["started"] = s.Started.UTC().Format(time.RFC3339)
@@ -167,7 +175,11 @@ func repairFlowWorker(c *command, started time.Time) {
 	stepStart(flowPhaseRestore)
 	t0 := time.Now()
 	if ok, _ := restoreGateForBoot(); ok {
-		steps = append(steps, flowStepResult{Step: flowPhaseRestore, OK: true, Note: "موجودة في التشغيل الحالي", Took: int(time.Since(t0).Seconds())})
+		note := "موجودة ومتحققة"
+		if w := restoreRecordWhen(); w != "" {
+			note = "موجودة ومتحققة: " + scrubOut(w)
+		}
+		steps = append(steps, flowStepResult{Step: flowPhaseRestore, OK: true, Note: note, Took: int(time.Since(t0).Seconds())})
 	} else {
 		desc := restoreDesc(time.Now())
 		res, err := createRestorePointFn(desc, time.Now())

@@ -135,6 +135,97 @@ func advDiskType(s string) string {
 	return ""
 }
 
+// advNumAny: زي advNum بس الصفر قياس حقيقي (قرص فاضي تمامًا) — بيستخدم
+// للحقول اللي جاية من قراءة ويندوز مباشرة ومعاها علم OK.
+func advNumAny(d map[string]any, k string) (int64, bool) {
+	if d == nil {
+		return 0, false
+	}
+	switch v := d[k].(type) {
+	case float64:
+		return int64(v), true
+	case int64:
+		return v, true
+	case int:
+		return int64(v), true
+	}
+	return 0, false
+}
+
+// advDrivesLine (1.4.56): كل الأقراص بأحرفها ونوعها ومساحتها — قراءة Win32 مباشرة.
+func advDrivesLine(d map[string]any) string {
+	var raw []any
+	switch v := d["Drives"].(type) {
+	case []any:
+		raw = v
+	case []map[string]any:
+		for _, m := range v {
+			raw = append(raw, m)
+		}
+	default:
+		return ""
+	}
+	if len(raw) == 0 {
+		return ""
+	}
+	parts := []string{}
+	for _, it := range raw {
+		m, ok := it.(map[string]any)
+		if !ok {
+			continue
+		}
+		letter := advStr(m, "Letter")
+		if letter == "" {
+			continue
+		}
+		s := letter
+		if k := advStr(m, "Kind"); k != "" {
+			s += " " + k
+		}
+		if okv, has := m["OK"].(bool); has && !okv {
+			parts = append(parts, s+": المساحة مش مقروءة")
+			continue
+		}
+		total, tok := advNumAny(m, "Total")
+		free, fok := advNumAny(m, "Free")
+		switch {
+		case tok && fok:
+			s += ": فاضي " + advBytes(free) + " من " + advBytes(total)
+		case fok:
+			s += ": فاضي " + advBytes(free)
+		default:
+			s += ": المساحة مش مقروءة"
+		}
+		parts = append(parts, s)
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "الأقراص: " + strings.Join(parts, " · ")
+}
+
+// advUnread: الحاجة اللي ما اتقاستش. في نتيجة جزئية بنقول «لسه بيتقري» —
+// «مش مقروء» معناها إن القياس فشل، وده مش صحيح وهي لسه بتتقري (مراجعة QA).
+func advUnread(d map[string]any) string {
+	if d != nil {
+		if p, ok := d["partial"].(bool); ok && p {
+			return "لسه بيتقري"
+		}
+	}
+	return "مش مقروء"
+}
+
+// advDiskStates: حالات الأقراص الخمس من الملف المحفوظ — وقتها هو وقت القراءة،
+// مش وقت العرض. أي قرص مالوش سطر = «لم يبدأ».
+func advDiskStates() map[string]string {
+	p := loadDiskProgress()
+	out := map[string]string{}
+	for k, v := range p.Drives {
+		out[k] = v.State
+	}
+	return out
+}
+
 func installAdviceLine(d map[string]any, why string) string {
 	if why != "" {
 		return "قراءة جهاز التسطيب فشلت: " + firstN(errWhy(errors.New(why)), 160)
@@ -155,7 +246,7 @@ func installAdviceLine(d map[string]any, why string) string {
 	if n, ok := advNum(d, "RAM"); ok {
 		b = append(b, "الرام: "+advBytes(n))
 	} else {
-		b = append(b, "الرام: مش مقروء")
+		b = append(b, "الرام: "+advUnread(d))
 	}
 	free, freeOK := advNum(d, "Free")
 	total, totalOK := advNum(d, "Total")
@@ -165,7 +256,7 @@ func installAdviceLine(d map[string]any, why string) string {
 	case freeOK:
 		b = append(b, "C: فاضي "+advBytes(free))
 	default:
-		b = append(b, "C: مش مقروء")
+		b = append(b, "C: "+advUnread(d))
 	}
 	if v := advStr(d, "Firmware"); v != "" {
 		b = append(b, "الإقلاع: "+v)
@@ -176,7 +267,7 @@ func installAdviceLine(d map[string]any, why string) string {
 	case "0":
 		b = append(b, "Secure Boot: مغلق")
 	default:
-		b = append(b, "Secure Boot: مش مقروء")
+		b = append(b, "Secure Boot: "+advUnread(d))
 	}
 	if v := advStr(d, "Tpm"); v != "" {
 		s := "TPM: " + v
@@ -190,7 +281,7 @@ func installAdviceLine(d map[string]any, why string) string {
 	} else if e := advStr(d, "TpmErr"); e != "" {
 		b = append(b, "TPM: مش مقروء — "+firstN(errWhy(errors.New(e)), 90))
 	} else {
-		b = append(b, "TPM: مش مقروء")
+		b = append(b, "TPM: "+advUnread(d))
 	}
 	if disks, ok := d["Disks"].([]any); ok && len(disks) > 0 {
 		var ds []string
@@ -215,6 +306,32 @@ func installAdviceLine(d map[string]any, why string) string {
 		if len(ds) > 0 {
 			b = append(b, "الأقراص: "+strings.Join(ds, " · "))
 		}
+	}
+	if line := advDrivesLine(d); line != "" {
+		b = append(b, line)
+	}
+	// 1.4.56 (مراجعة أنيسة): حالة كل قرص بالاسم — اتقاس / فشل القياس /
+	// لم يكتمل / جاري — من الملف المحفوظ، عشان اللي اتقاس يفضل ظاهر.
+	if states := advDiskStates(); len(states) > 0 {
+		keys := make([]string, 0, len(states))
+		for k := range states {
+			keys = append(keys, k)
+		}
+		sortStrings(keys)
+		var parts []string
+		partial := false
+		for _, k := range keys {
+			parts = append(parts, k+" "+states[k])
+			if states[k] != stMeasured {
+				partial = true
+			}
+		}
+		if partial {
+			b = append(b, "حالة القراءة ("+diskProgressOverall(loadDiskProgress())+"): "+strings.Join(parts, " · "))
+		}
+	}
+	if h, ok := d["DiskHang"].([]string); ok && len(h) > 0 {
+		b = append(b, "قرص بطيء/معلّق: "+strings.Join(h, "، ")+" — القراءة اتوقفت عند السقف (مؤشر قرص متعب)")
 	}
 	if len(b) == 0 {
 		return "قراءة جهاز التسطيب رجعت فاضية"

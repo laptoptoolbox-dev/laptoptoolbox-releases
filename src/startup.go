@@ -39,6 +39,25 @@ func planStartup(gotLock bool, reopen func() (bool, string, bool), weElevated fu
 	return actTakeOver
 }
 
+// planStartupForUpdate: 1.4.65 (رفض الجودة) — بداية التحديث مابتسلّمش اللوحة.
+//
+// القديم كان بيسلّم اللوحة لأي نسخة قديمة بترد، وده صح لتشغيل عادي (المستخدم
+// دقّ على الأيقونة والبرنامج شغال) لكنه غلط تمامًا لبداية تحديث: النسخة
+// الجديدة كانت بتفتح لوحة القديمة وتنسحب، فالعلامة ما بتتكتبش والمساعد يرجّع
+// القديمة بعد ٣٠ ثانية — يعني التحديث مستحيل على أي جهاز فيه متصفح.
+// القاعدة: لو إحنا بداية تحديث (فيه خطة نسختها = نسختنا) بنستلم، مش بنسلّم.
+// otherAlive: فيه نسخة تانية حيّة دلوقتي؟ بداية التحديث اللي مفيش حد قدامها
+// بتخدم على طول — مش بتحاول تستلم من عملية ميتة وتقف على رسالة.
+func planStartupForUpdate(updateStart, gotLock, otherAlive bool, reopen func() (bool, string, bool), weElevated func() bool) startAction {
+	if updateStart && !gotLock {
+		if otherAlive {
+			return actTakeOver
+		}
+		return actServe
+	}
+	return planStartup(gotLock, reopen, weElevated)
+}
+
 // openPanel: نقطة الاستبدال في الاختبار — الفتح الحقيقي هو openWindow.
 var openPanel = openWindow
 

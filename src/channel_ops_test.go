@@ -180,7 +180,12 @@ func stubCleanRun(t *testing.T, freed int64, calls *int) {
 		*calls++
 		return freed, 0, nil
 	}
-	t.Cleanup(func() { opsCleanRun = old })
+	oldD := opsCleanRunDetail
+	opsCleanRunDetail = func(it cleanItem) (int64, int, []string, error) {
+		*calls++
+		return freed, 0, nil, nil
+	}
+	t.Cleanup(func() { opsCleanRun = old; opsCleanRunDetail = oldD })
 }
 
 

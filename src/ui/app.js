@@ -716,7 +716,7 @@ async function showSpeed() {
 // 1.4.16: مفيش تابات ولا شريط جانبي. كل قسم بقى زرار عادي في الشات،
 // والضغط عليه بيفتح القسم تحت الشات. «صحة الجهاز» هي الشاشة الافتراضية
 // (الشات نفسه جواها)، فبتفضل ظاهرة دايمًا.
-const PANELS = ['health', 'advisor', 'autoagent', 'accel', 'clean', 'space', 'sec', 'tools', 'update', 'install', 'remote', 'ai', 'log'];
+const PANELS = ['health', 'advisor', 'autoagent', 'accel', 'clean', 'space', 'sec', 'tools', 'update', 'install', 'remote', 'ai', 'log', 'approvals'];
 
 function openPanel(id) {
   PANELS.forEach((pid) => {
@@ -777,6 +777,7 @@ document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click
   if (id === 'clean') cleanListLoad();
   if (id === 'autoagent') aaLoad();
   if (id === 'install') isoRamNote();
+  if (id === 'approvals') apprLoad();
   if (id === 'log') {
     try {
       const arr = await fetch('/api/log').then((r) => r.json());
@@ -853,13 +854,25 @@ async function netLine() {
   if (!elx) return;
   elx.textContent = 'شغال محليًا';
   elx.classList.remove('off');
+  let why = '';
   try {
     const r = await post('/api/update/check');
-    if (r && r.ok === false) throw new Error('x');
+    if (r && r.ok === false) why = (r.why || 'السيرفر مش رادّ');
   } catch (e) {
-    elx.textContent = 'مفيش اتصال — الأوامر المحلية شغالة، والتنزيل والتحديث محتاجين نت';
-    elx.classList.add('off');
+    why = errText(e);
   }
+  if (!why) return;
+  // 1.4.57: «مفيش اتصال» كانت كذبة لما القناة شغالة والمانيفست بس هو اللي فشل.
+  // بنسأل القناة الأول، وبنقول الحقيقة: القناة شغالة، وفحص التحديث هو اللي فشل.
+  let chanOn = false;
+  try {
+    const c = await fetch('/api/channel').then((x) => x.json());
+    chanOn = !!(c && c.on);
+  } catch (e) { chanOn = false; }
+  elx.textContent = chanOn
+    ? 'القناة شغالة والأوامر بتوصل. فحص التحديث هو اللي مش رادّ: ' + why
+    : 'مفيش اتصال — الأوامر المحلية شغالة، والتنزيل والتحديث محتاجين نت';
+  elx.classList.add('off');
 }
 setTimeout(netLine, 1200);
 
@@ -1021,7 +1034,7 @@ function chanRejectLine(rj) {
   const why = rj.why || 'سبب غير معروف';
   return 'آخر أمر اترفض' + when + ': ' + why + '. الأمر اللي بيتبعت لازم يبقى بنفس نسخة البرنامج الشغال، ومفيش أي أمر بيترفض في صمت.';
 }
-function chanLine(on, last, lastErr, stale, reject) {
+function chanLine(on, last, lastErr, stale, reject, expired) {
   const box = $('#chanstate');
   if (!box) return;
   if (!on) { box.textContent = 'قناة أوامر أنيس: مغلقة. لا يحدث أي اتصال خارجي.'; return; }
@@ -1033,12 +1046,14 @@ function chanLine(on, last, lastErr, stale, reject) {
   if (stale) s += ' لو فضلت متوقفة، اقفل القناة وافتحها من الزر.';
   const rl = chanRejectLine(reject);
   if (rl) s += ' ' + rl;
+  // 1.4.53: الأمر المنتهي بيفضل ظاهر — «منتهي، مش منفّذ».
+  if (expired) s += ' ' + expired;
   box.textContent = s;
 }
 async function loadChan() {
   try {
     const c = await fetch('/api/channel').then((r) => r.json());
-    chanLine(c.on, c.last, c.lastErr, c.stale, c.reject);
+    chanLine(c.on, c.last, c.lastErr, c.stale, c.reject, c.expired);
     const b = $('#bchantoggle');
     if (b) b.textContent = c.on ? 'أغلق قناة أنيس' : 'افتح قناة أنيس';
     const cm = $('#chancmds');
@@ -1150,6 +1165,8 @@ function pendLeft(it) {
   if (!isFinite(ms)) return '';
   if (ms <= 0) return 'انتهى وقته';
   const m = Math.floor(ms / 60000);
+  // 1.4.53: الكارت بقى صالح ١٢ ساعة، فالساعات أوضح من ٧٢٠ دقيقة.
+  if (m >= 120) return 'صالح ' + Math.floor(m / 60) + ' ساعة';
   return m >= 1 ? ('صالح ' + m + ' دقيقة') : 'أقل من دقيقة';
 }
 
@@ -1324,6 +1341,37 @@ async function setGrant(hours, off) {
     if (box) { box.hidden = false; box.textContent = 'لا أستطيع الوصول إلى البرنامج.'; }
   }
 }
+// —— مفتاح «نفّذ من غير ما تسألني» (1.4.61) ——
+const autoState = $('#autorunstate'), autoBtn = $('#bautorun');
+function drawAutoRun(a) {
+  if (!autoState || !autoBtn) return;
+  if (a && a.on) {
+    autoState.textContent = 'شغال. البرنامج بينفّذ التنظيف وبنود التسريع لوحده، وكل تنفيذ متسجل في السجل. التنظيف حذفه نهائي ومش بيرجع — والتفاصيل تحت.' +
+      (a.last_line ? (' آخر تنفيذ: ' + a.last_line) : '');
+    autoBtn.textContent = 'اقفله الآن';
+  } else {
+    autoState.textContent = 'مقفول. كل حاجة بتقف على ضغطتك.';
+    autoBtn.textContent = 'افتح: نفّذ من غير ما تسألني';
+  }
+}
+async function loadAutoRun() {
+  try { drawAutoRun(await fetch('/api/channel/autorun').then((r) => r.json())); } catch (e) {}
+}
+async function setAutoRun(on) {
+  const box = $('#chanresult');
+  try {
+    const r = await fetch('/api/channel/autorun', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ On: on }),
+    }).then((x) => x.json());
+    drawAutoRun(r && r.autorun);
+    if (box) { box.hidden = false; box.textContent = r && r.ok ? (on ? 'المفتاح اتفتح.' : 'المفتاح اتقفل، ومفيش أي تنفيذ جديد من غير ضغطتك.') : 'ماحصلش.'; }
+  } catch (e) {
+    if (box) { box.hidden = false; box.textContent = 'لا أستطيع الوصول إلى البرنامج.'; }
+  }
+}
+if (autoBtn) autoBtn.addEventListener('click', () => setAutoRun(!(autoBtn.textContent || '').includes('اقفله')));
+if (autoState) loadAutoRun();
 if (gBtn4) gBtn4.addEventListener('click', () => setGrant(4, false));
 if (gBtn8) gBtn8.addEventListener('click', () => setGrant(8, false));
 if (gOff) gOff.addEventListener('click', () => setGrant(0, true));
@@ -1480,10 +1528,8 @@ function sendActivity() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sendActivity(); });
 
 beat();
-{
-  const br = $('#bdeadretry');
-  if (br) br.addEventListener('click', beat);
-}
+// 1.4.56: زر «جرّب الاتصال تاني» و بانر «النسخة دي مقفولة» اتشالوا — مفيش قفل
+// ذاتي، فمفيش حالة «النسخة مقفولة» تتعرض للمستخدم.
 
 // 1.3.15: البورت وحالة الصلاحية والنسخة، من السيرفر الحي نفسه.
 (async () => {
@@ -1512,17 +1558,10 @@ function netWhy(e) {
   }
   return 'البرنامج نفسه مش شغال دلوقتي، فاللوحة مش قادرة تكلّمه. شغّل LaptopToolbox.exe من أيقونته، واللوحة دي هتوصل تاني لوحدها أول ما يرجع.';
 }
-function showDead(msg) {
-  const b = $('#deadbanner');
-  if (!b) return;
-  const t = $('#deadtext');
-  if (t && msg) t.textContent = msg;
-  b.hidden = false;
-}
-function hideDead() {
-  const b = $('#deadbanner');
-  if (b) b.hidden = true;
-}
+// 1.4.56: مفيش بانر قفل في الواجهة. البرنامج مبيقفلش نفسه، والفشل بيظهر
+// كرسالة عادية في مكانه، مش كإعلان إن «النسخة مقفولة».
+function showDead(msg) { if (msg) banner(msg); }
+function hideDead() {}
 
 // 1.3.47: مهلة لكل مسار على قد شغله. سقف واحد للكل (٢٠ ثانية) كان بيخلي
 // اللوحة تقول «البرنامج ما ردّش» والسيرفر بيكمّل وينجح — رسالة كاذبة.
@@ -2855,6 +2894,7 @@ const MIH = {
   ai: { k: 'الأدوات', t: 'المحرك المحلي', d: 'موديل مفتوح على جهازك: البرنامج بيدوّر على سيرفر شغال، بيعرض موديلاته، وبيكلّمه من هنا. مفيش حاجة بتطلع من الجهاز.' },
   update: { k: 'الأدوات', t: 'تحديث البرنامج', d: 'النسخة اللي عندك، والنسخة الجديدة لما تبقى موجودة، والتثبيت بضغطة منك.' },
   log: { k: 'الأدوات', t: 'السجل', d: 'كل حدث: إمتى، إيه، والنتيجة. والفلترة فوق الجدول.' },
+  approvals: { k: 'الأدوات', t: 'الموافقات', d: 'كل أمر مستني ضغطتك في مكان واحد: نفّذ أو الغِ. البند بيختفي أول ما تخلص منه.' },
 };
 
 function mihrabHeader(tab) {
@@ -3108,3 +3148,81 @@ const bisoprep = $('#bisoprep'); if (bisoprep) bisoprep.addEventListener('click'
 const bisorun = $('#bisorun'); if (bisorun) bisorun.addEventListener('click', isoRun);
 
 // 1.4.16: مفيش قائمة جانبية ولا زرار يفتحها — كل الأقسام أزرار في الشات.
+
+// 1.4.57: تاب «الموافقات» — كل أمر مستني ضغطة في مكان واحد.
+// البند بيختفي أول ما يتنفّذ أو يتلغي، والقايمة بتتحدّث كل ٥ ثواني وهي مفتوحة.
+let apprTimer = null;
+
+async function apprDecide(id, hash, approve) {
+  try {
+    const r = await fetch('/api/channel/decide', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ID: id, Hash: hash, Approve: !!approve }),
+    }).then((x) => x.json());
+    if (!r || r.ok !== true) {
+      chatBubble((approve ? 'مقدرتش أنفّذ: ' : 'مقدرتش ألغي: ') + ((r && r.why) || 'رد غير متوقع من البرنامج'), 'bot');
+    } else {
+      chatBubble(approve ? 'اتنفّذ الأمر.' : 'اتلغى الأمر.', 'bot');
+    }
+  } catch (e) {
+    chatBubble('مقدرتش أوصل للبرنامج: ' + errText(e), 'bot');
+  }
+  apprLoad();
+}
+
+async function apprLoad() {
+  const box = $('#apprlist');
+  if (!box) return;
+  let items = [];
+  try {
+    const r = await fetch('/api/channel/pending').then((x) => x.json());
+    items = (r && r.items) || [];
+  } catch (e) {
+    box.textContent = 'مش قادر أقرا الأوامر المستنية: ' + errText(e);
+    return;
+  }
+  if (!items.length) {
+    box.textContent = 'مفيش أوامر مستنية.';
+    return;
+  }
+  box.textContent = '';
+  items.forEach((it) => {
+    const row = document.createElement('div');
+    row.className = 'apprrow';
+    const name = document.createElement('div');
+    name.className = 'note';
+    name.textContent = (it.title || it.cmd || 'أمر') + (it.preview ? ' — ' + it.preview : '');
+    row.appendChild(name);
+    if (it.content) {
+      const det = document.createElement('div');
+      det.className = 'note';
+      det.textContent = it.content;
+      row.appendChild(det);
+    }
+    const btns = document.createElement('div');
+    btns.className = 'row';
+    const ok = document.createElement('button');
+    ok.className = 'btn';
+    ok.textContent = 'نفّذ';
+    ok.addEventListener('click', () => apprDecide(it.id, it.hash, true));
+    const no = document.createElement('button');
+    no.className = 'btn ghost';
+    no.textContent = 'إلغاء';
+    no.addEventListener('click', () => apprDecide(it.id, it.hash, false));
+    btns.appendChild(ok);
+    btns.appendChild(no);
+    row.appendChild(btns);
+    box.appendChild(row);
+  });
+}
+
+(function apprWire() {
+  const b = $('#bapprrefresh');
+  if (b) b.addEventListener('click', apprLoad);
+  // تحديث دوري بس والتاب مفتوح — مفيش نداءات في الخلفية.
+  setInterval(() => {
+    const sec = $('#approvals');
+    if (sec && !sec.hidden) apprLoad();
+  }, 5000);
+})();
