@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -21,7 +22,6 @@ func TestWindowsInstallReadersUpdateCLI(t *testing.T) {
 	if os.Getenv("LTB_WIN_READERS") != "1" {
 		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
 	}
-	const liveSHA = "a54ee350103cce1b90e44be872c5d9ebac37f935b8e5b1439ff5b94636859ab5"
 	const liveManifest = "https://raw.githubusercontent.com/laptoptoolbox-dev/laptoptoolbox-releases/main/manifest.json"
 	work, err := os.MkdirTemp("", "ltb-cliupd-")
 	if err != nil {
@@ -71,15 +71,21 @@ func TestWindowsInstallReadersUpdateCLI(t *testing.T) {
 	}
 
 	first := runCLI("install")
-	if !strings.Contains(first, "UPDATE-CLI found version=1.4.65") {
-		t.Fatalf("الأمر ما لقاش التحديث الحي 1.4.65. المخرجات: %s", firstN(first, 400))
+	// البصمة والإصدار من المانيفست الحي نفسه (مش ثابت في الاختبار)
+	re := regexp.MustCompile(`UPDATE-CLI found version=([0-9.]+) size=(\d+) sha256=([0-9a-f]{64})`)
+	mm := re.FindStringSubmatch(first)
+	if mm == nil {
+		t.Fatalf("الأمر ما لقاش تحديث حي. المخرجات: %s", firstN(first, 400))
 	}
+	wantVer, wantSHA := mm[1], mm[3]
+	t.Logf("CLI-TARGET version=%s sha256=%s", wantVer, wantSHA)
+	wantMarker := "started-" + strings.ReplaceAll(wantVer, ".", "_") + ".txt"
 
 	var finalSHA, marker, ver string
 	okPort := false
 	deadline := time.Now().Add(5 * time.Minute)
 	for time.Now().Before(deadline) {
-		if h, err := fileSHA256(appExe); err == nil && strings.EqualFold(h, liveSHA) {
+		if h, err := fileSHA256(appExe); err == nil && strings.EqualFold(h, wantSHA) {
 			finalSHA = h
 		}
 		filepath.Walk(filepath.Join(data, "update"), func(p string, info os.FileInfo, err error) error {
@@ -90,12 +96,12 @@ func TestWindowsInstallReadersUpdateCLI(t *testing.T) {
 		})
 		if b, err := os.ReadFile(filepath.Join(data, "app.log")); err == nil {
 			for _, ln := range strings.Split(string(b), "\n") {
-				if strings.Contains(ln, `"ev":"app-start"`) && strings.Contains(ln, `"version":"1.4.65"`) {
-					ver = "1.4.65"
+				if strings.Contains(ln, `"ev":"app-start"`) && strings.Contains(ln, `"version":"`+wantVer+`"`) {
+					ver = wantVer
 				}
 			}
 		}
-		if finalSHA != "" && marker != "" && ver == "1.4.65" {
+		if finalSHA != "" && marker != "" && ver == wantVer {
 			if b, err := os.ReadFile(filepath.Join(data, "instance.json")); err == nil {
 				var in instInfo
 				if json.Unmarshal(b, &in) == nil && portAnswers(in.Port) {
@@ -103,7 +109,7 @@ func TestWindowsInstallReadersUpdateCLI(t *testing.T) {
 				}
 			}
 		}
-		if finalSHA != "" && marker != "" && okPort && ver == "1.4.65" {
+		if finalSHA != "" && marker != "" && okPort && ver == wantVer {
 			break
 		}
 		time.Sleep(2 * time.Second)
@@ -113,12 +119,12 @@ func TestWindowsInstallReadersUpdateCLI(t *testing.T) {
 		killByName(t, "LaptopToolbox.exe")
 		t.Fatalf("مسار الـCLI ما كملش: sha=%q marker=%q ver=%q port=%v", finalSHA, marker, ver, okPort)
 	}
-	t.Logf("REAL-WINDOWS cli-update ok from=1.4.60 to=%s marker=%s port=%v", ver, filepath.Base(marker), okPort)
+	t.Logf("REAL-WINDOWS cli-update ok from=1.4.60 to=%s marker=%s (want %s) port=%v", ver, filepath.Base(marker), wantMarker, okPort)
 
 	// وبعد التحديث: نفس الأمر لازم يقول «على أحدث إصدار» وميعملش حاجة.
 	killByName(t, "LaptopToolbox.exe")
 	second := runCLI("uptodate")
-	if !strings.Contains(second, "UPDATE-CLI up-to-date version=1.4.65") {
-		t.Fatalf("بعد التحديث الأمر ما قالش up-to-date. المخرجات: %s", firstN(second, 400))
+	if !strings.Contains(second, "UPDATE-CLI up-to-date version="+wantVer) {
+		t.Fatalf("بعد التحديث الأمر ما قالش up-to-date %s. المخرجات: %s", wantVer, firstN(second, 400))
 	}
 }

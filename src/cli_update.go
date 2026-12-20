@@ -17,6 +17,29 @@ const (
 	updateCLIYesFlag = "--yes"
 )
 
+// waitHelperStartOrOutcome: المساعد بيكتب إشارة البدء في أول سطر، بس على جهاز
+// سريع ممكن يخلص وينضّف المجلد قبل ما نشوفها — فالحكم بالفشل لمجرد إن الإشارة
+// مش موجودة كان بيطلع «المساعد ما قامش» والتحديث ناجح فعلًا. قبل الفشل بنبص على
+// نتيجة مقيسة: نتيجة المساعد، أو علامة النسخة الجديدة.
+func waitHelperStartOrOutcome(d time.Duration, ver string) bool {
+	deadline := time.Now().Add(d)
+	for {
+		if _, err := os.Stat(helperBeatPath()); err == nil {
+			return true
+		}
+		if res, ok := readResult(); ok && res.OK && res.Version == ver {
+			return true
+		}
+		if _, err := os.Stat(markerPath(updateDir(), ver)); err == nil {
+			return true
+		}
+		if !time.Now().Before(deadline) {
+			return false
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
 // runUpdateCLI: بيرجّع كود خروج، وبيطبع سطور UPDATE-CLI عشان تتقرا من لوج.
 func runUpdateCLI(now time.Time, install bool) int {
 	u := updateManifestURL()
@@ -83,7 +106,7 @@ func runUpdateCLI(now time.Time, install bool) int {
 		fmt.Printf("UPDATE-CLI fail: تشغيل المساعد: %s\n", err.Error())
 		return 9
 	}
-	if !waitHelperBeat(stageBeatWait) {
+	if !waitHelperStartOrOutcome(stageBeatWait, m.Version) {
 		fmt.Println("UPDATE-CLI fail: المساعد ما قامش في الوقت المتوقع")
 		return 10
 	}
