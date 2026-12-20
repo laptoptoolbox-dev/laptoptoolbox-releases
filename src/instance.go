@@ -134,11 +134,16 @@ func registerQuit(mux *http.ServeMux) {
 			jerr(w, http.StatusForbidden, "الطلب مرفوض: مش من الجهاز نفسه")
 			return
 		}
-		if busy, why := appBusy(); busy {
-			logEv("exit-refused-busy", nil)
+		// 1.4.43: الخروج مبقى بيتعقّد غير وقت التحديث نفسه — ده اللي كان بيسيب
+		// نسخة معلقة في الخلفية وماسكة الملف.
+		if updating.Load() {
+			logEv("exit-refused-updating", nil)
 			w.WriteHeader(http.StatusConflict)
-			js(w, map[string]any{"ok": false, "why": why})
+			js(w, map[string]any{"ok": false, "why": "فيه تحديث جاري"})
 			return
+		}
+		if busy, why := appBusy(); busy {
+			logEv("exit-busy-but-leaving", map[string]any{"why": why})
 		}
 		exe, _ := os.Executable()
 		logEv("exit-accepted", nil)
@@ -205,27 +210,10 @@ func appBusy() (bool, string) {
 	if remoteBusy() {
 		return true, "فيه جلسة تحكم من الهاتف جارية"
 	}
-	if !cleanMu.TryLock() {
+	if cleanRunningNow() {
 		return true, "فيه تنظيف شغال"
 	}
-	cleanMu.Unlock()
 	return false, ""
-}
-
-// mismatchPlan: قاعدة ثابتة — المرفوعة هي اللي تكسب دايمًا. العادية عمرها ما
-// بتطلب خروج من مرفوعة ولا بتحاول تنهيها.
-type mismatchPlan int
-
-const (
-	planTerminateNormal mismatchPlan = iota // إحنا مرفوعين: ننهي العادية وناخد المكان
-	planTellUser                            // إحنا عادية: نقول للمستخدم يستخدم الزرار في اللوحة
-)
-
-func mismatchPlanFor(weElevated bool) mismatchPlan {
-	if weElevated {
-		return planTerminateNormal
-	}
-	return planTellUser
 }
 
 // handoffOps: خطوات تسليم التحديث من النسخة المرفوعة للعادية.
@@ -320,10 +308,23 @@ func hasTakeoverFlag(args []string) bool {
 	return false
 }
 
+// exitNow: نقطة استبدال لـos.Exit عشان الاختبارات تقدر تقيس الخروج من غير ما تموت.
+var exitNow = os.Exit
+
+// exitFull: الخروج الكامل — القناة والمراقب والمستمع والقفل وملف النسخة،
+// وبعدها العملية نفسها. مفيش نسخة تفضل في الخلفية.
+func exitFull(reason string) {
+	logEv("app-exit", map[string]any{"why": reason})
+	rStop(reason)
+	closePanelListener()
+	releaseSingle()
+	_ = os.Remove(instPath())
+	exitNow(0)
+}
+
 // exitByRequest: الخروج الفعلي لطلب /api/exit. نقطة استبدال للاختبار.
 var exitByRequest = func() {
-	rStop("exit-request")
-	os.Exit(0)
+	exitFull("exit-request")
 }
 
 var panelMu sync.Mutex
@@ -414,17 +415,42 @@ func bindLocalFallback(pref int, n int) (net.Listener, int, error) {
 // بدل ما نسيب المستخدم من غير لوحة.
 func bindPanel(pref int, afterTakeover bool) (net.Listener, int, error) {
 	ln, port, err := bindLocal(pref)
-	if err == nil || !afterTakeover {
-		return ln, port, err
-	}
-	if ln, port, err = bindLocalRetry(pref, 3*time.Second); err == nil {
+	if err == nil {
 		return ln, port, nil
 	}
-	if ln, port, err2 := bindLocalFallback(pref, 8); err2 == nil {
+	// 1.4.36: البورت المفضّل مش متاح — بناخد أول بورت فاضي من مدى معروف.
+	// قبل كده كان البرنامج بيقف برسالة «البورت مشغول» لما برنامج تاني ياخد
+	// 8099، وده اللي منع اللوحة إنها تفتح خالص على جهاز فيه 8099 محجوز.
+	if afterTakeover {
+		if ln, port, err = bindLocalRetry(pref, 3*time.Second); err == nil {
+			return ln, port, nil
+		}
+	}
+	// قبل ما ننزاح لبورت تاني: لو اللي ماسكه نسخة من برنامجنا (زي الحالة اللي
+	// حصلت: العملية 13656 ماسكة 8099 ومش بترد على طلب الفتح)، بنقفلها وناخد
+	// البورت. ولو برنامج تاني، البورت بتاعه وبناخد بورت فاضي.
+	if portTakeover(pref, func(pid int) error { return killPIDFn(pid) }, portFree) {
+		if ln, port, err2 := bindLocal(pref); err2 == nil {
+			logEv("port-taken-over", map[string]any{"port": pref})
+			return ln, port, nil
+		}
+	}
+	if ln, port, err2 := bindLocalFallback(pref, 60); err2 == nil {
 		logEv("port-fallback", map[string]any{"pref": pref, "port": port})
 		return ln, port, nil
 	}
 	return nil, 0, err
+}
+
+// portTakeover: نقطة استبدال للاختبار — الاختبار بيمسك بورت بنفسه، وممنوع
+// أي استيلاء يقتل عملية الاختبار.
+var portTakeover = takeOverPortFromOurs
+
+// noFreePortMsg: الحالة النادرة إن المدى كله مشغول. مش بنقول للمستخدم إن
+// «البورت 8099 مشغول» لأن البورت بقى ديناميكي — بنقول الحقيقة.
+func noFreePortMsg(pref int) string {
+	return fmt.Sprintf("مش لاقي بورت فاضي على الجهاز (جرّبت من %d لـ%d).\n\n"+
+		"ده معناه إن فيه برامج كتير واخدة البورتات المحلية. اعمل ريستارت للجهاز وشغّل LaptopToolbox تاني.", pref, pref+60)
 }
 
 // portBusyAfterTakeoverMsg: الرسالة الصادقة لما البورت يرفض بعد الاستيلاء.
