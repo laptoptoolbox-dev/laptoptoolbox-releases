@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -17,26 +18,53 @@ const (
 	updateCLIYesFlag = "--yes"
 )
 
-// waitHelperStartOrOutcome: المساعد بيكتب إشارة البدء في أول سطر، بس على جهاز
-// سريع ممكن يخلص وينضّف المجلد قبل ما نشوفها — فالحكم بالفشل لمجرد إن الإشارة
-// مش موجودة كان بيطلع «المساعد ما قامش» والتحديث ناجح فعلًا. قبل الفشل بنبص على
-// نتيجة مقيسة: نتيجة المساعد، أو علامة النسخة الجديدة.
-func waitHelperStartOrOutcome(d time.Duration, ver string) bool {
+// helperOutcome: نتيجة انتظار المساعد. الحكم بيتاخد على دليل مقيس، مش على
+// توقيت إشارة: على جهاز سريع المساعد بيخلص وينضّف المجلد قبل ما نشوف الإشارة،
+// فالحكم بالفشل لمجرد غيابها كان بيطلع «المساعد ما قامش» والتحديث ناجح، وكان
+// بيطلّع نفس الكلام لما المساعد يرجع النسخة القديمة فعلًا.
+type helperOutcome int
+
+const (
+	helperRunning helperOutcome = iota // إشارة البدء ظهرت والتحديث ماشي
+	helperDone                         // المساعد خلص ورجّع نجاح للنسخة الجديدة
+	helperFailed                       // المساعد رجّع نتيجة فاشلة بسبب مقروء
+	helperSilent                       // مفيش إشارة ومفيش نتيجة
+)
+
+// awaitHelper: أول فحص فورًا بعد الإطلاق (مش بعد أول فترة)، والنتيجة المقيسة
+// بتتغلب على الإشارة، والفشل ما بيتقالش غير لما النتيجة تكون ناقصة فعلًا.
+func awaitHelper(d time.Duration, ver string) (helperOutcome, updateResult) {
 	deadline := time.Now().Add(d)
 	for {
-		if _, err := os.Stat(helperBeatPath()); err == nil {
-			return true
+		if res, ok := readResult(); ok {
+			if res.OK && res.Version == ver {
+				return helperDone, res
+			}
+			return helperFailed, res
 		}
-		if res, ok := readResult(); ok && res.OK && res.Version == ver {
-			return true
+		if _, err := os.Stat(helperBeatPath()); err == nil {
+			return helperRunning, updateResult{}
 		}
 		if _, err := os.Stat(markerPath(updateDir(), ver)); err == nil {
-			return true
+			return helperDone, updateResult{OK: true, Version: ver}
 		}
 		if !time.Now().Before(deadline) {
-			return false
+			return helperSilent, updateResult{}
 		}
 		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// cliManifestVerdict: يحوّل نتيجة التحقق من المانيفست لكود خروج وسطر واحد.
+// -1 معناه «المانيفست سليم وأحدث، كمّل».
+func cliManifestVerdict(err error) (int, string) {
+	switch {
+	case err == nil:
+		return -1, ""
+	case errors.Is(err, errNotNewer):
+		return 0, fmt.Sprintf("UPDATE-CLI up-to-date version=%s", version)
+	default:
+		return 4, fmt.Sprintf("UPDATE-CLI fail: المانيفست مرفوض: %s", err.Error())
 	}
 }
 
@@ -57,13 +85,9 @@ func runUpdateCLI(now time.Time, install bool) int {
 		fmt.Printf("UPDATE-CLI fail: المانيفست مش متاح: %s\n", err.Error())
 		return 3
 	}
-	if err := verifyManifest(m, now, version); err != nil {
-		if errors.Is(err, errNotNewer) {
-			fmt.Printf("UPDATE-CLI up-to-date version=%s\n", version)
-			return 0
-		}
-		fmt.Printf("UPDATE-CLI fail: المانيفست مرفوض: %s\n", err.Error())
-		return 4
+	if code, line := cliManifestVerdict(verifyManifest(m, now, version)); code >= 0 {
+		fmt.Println(line)
+		return code
 	}
 	fmt.Printf("UPDATE-CLI found version=%s size=%d sha256=%s\n", m.Version, m.Size, m.SHA256)
 	if !install {
@@ -106,9 +130,21 @@ func runUpdateCLI(now time.Time, install bool) int {
 		fmt.Printf("UPDATE-CLI fail: تشغيل المساعد: %s\n", err.Error())
 		return 9
 	}
-	if !waitHelperStartOrOutcome(stageBeatWait, m.Version) {
+	switch out, res := awaitHelper(stageBeatWait, m.Version); out {
+	case helperFailed:
+		// المساعد قام ورجّع نتيجة — الفشل سببه مقروء ولازم يتقال، مش «ما قامش».
+		why := strings.TrimSpace(res.Why)
+		if why == "" {
+			why = "المساعد ما كتبش السبب"
+		}
+		fmt.Printf("UPDATE-CLI fail: المساعد رجّع فشل: %s (version=%q state=%q)\n", why, res.Version, res.State)
+		return 11
+	case helperSilent:
 		fmt.Println("UPDATE-CLI fail: المساعد ما قامش في الوقت المتوقع")
 		return 10
+	case helperDone:
+		fmt.Printf("UPDATE-CLI installed version=%s\n", m.Version)
+		return 0
 	}
 	fmt.Printf("UPDATE-CLI installing version=%s\n", m.Version)
 	return 0
