@@ -22,6 +22,7 @@ func TestWindowsInstallReadersUpdateCLI(t *testing.T) {
 		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
 	}
 	const liveSHA = "a54ee350103cce1b90e44be872c5d9ebac37f935b8e5b1439ff5b94636859ab5"
+	const liveManifest = "https://raw.githubusercontent.com/laptoptoolbox-dev/laptoptoolbox-releases/main/manifest.json"
 	work, err := os.MkdirTemp("", "ltb-cliupd-")
 	if err != nil {
 		t.Fatal(err)
@@ -38,7 +39,8 @@ func TestWindowsInstallReadersUpdateCLI(t *testing.T) {
 	}
 	// بناء «قديم» من نفس السورس برقم 1.4.60 (المانيفست الحي 1.4.65 أحدث منه)
 	oldBuild := filepath.Join(work, "old.exe")
-	cmd := exec.Command("go", "build", "-ldflags", "-X main.version=1.4.60", "-o", oldBuild, ".")
+	cmd := exec.Command("go", "build", "-ldflags",
+		"-X main.version=1.4.60 -X main.defaultUpdateManifest="+liveManifest, "-o", oldBuild, ".")
 	wd, _ := os.Getwd()
 	cmd.Dir = wd
 	if b, err := cmd.CombinedOutput(); err != nil {
