@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -258,7 +259,7 @@ func verifyManifest(m *Manifest, now time.Time, current string) error {
 	if m.Size <= 0 || m.Size > 200<<20 {
 		return fmt.Errorf("حجم الملف غير مقبول (%d بايت)", m.Size)
 	}
-	if !strings.HasPrefix(m.URL, "https://") {
+	if !updateURLAllowed(m.URL) {
 		return errors.New("رابط التحديث لازم يكون https")
 	}
 	if err := manifestHostAllowed(m.URL); err != nil {
@@ -387,8 +388,30 @@ func netErrArabic(err error) string {
 	}
 }
 
+// updateURLAllowed: https دايمًا. استثناء واحد للاختبار الآلي: http على
+// loopback لو LTB_UPDATE_ALLOW_HTTP=1 — التوقيع هو الحاجز الحقيقي، والاستثناء
+// ده مايوسّعش أي حاجة على الشبكة.
+func updateURLAllowed(u string) bool {
+	if strings.HasPrefix(u, "https://") {
+		return true
+	}
+	if os.Getenv("LTB_UPDATE_ALLOW_HTTP") != "1" || !strings.HasPrefix(u, "http://") {
+		return false
+	}
+	rest := strings.TrimPrefix(u, "http://")
+	host := rest
+	if i := strings.IndexByte(rest, '/'); i >= 0 {
+		host = rest[:i]
+	}
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	host = strings.Trim(host, "[]")
+	return host == "127.0.0.1" || host == "::1" || host == "localhost"
+}
+
 func fetchManifest(url string) (*Manifest, error) {
-	if !strings.HasPrefix(url, "https://") {
+	if !updateURLAllowed(url) {
 		return nil, fmt.Errorf("%w: عنوان المانيفست لازم يكون https", errManifestUnavailable)
 	}
 	resp, err := updateHTTP().Get(url)
@@ -512,7 +535,7 @@ type updatePlan struct {
 	CurExe   string          `json:"curExe"`
 }
 
-func updateDir() string  { return filepath.Join(dataDirPath(), "update") }
+func updateDir() string { return filepath.Join(dataDirPath(), "update") }
 
 // stageDir: 1.4.32 — مجلد المساعد بقى في ProgramData (مجلد الإداريين بس).
 // ليه: المساعد نسخة من البرنامج بيتشغّل مرفوع. لو اتحضّر في مجلد المستخدم،
@@ -529,8 +552,8 @@ func stageDir() string {
 
 // stageHelperPath: مسار المساعد اللي بيتشغّل مرفوع.
 func stageHelperPath() string { return filepath.Join(stageDir(), "updater.exe") }
-func planPath() string   { return filepath.Join(updateDir(), "plan.json") }
-func resultPath() string { return filepath.Join(updateDir(), updateResultName) }
+func planPath() string        { return filepath.Join(updateDir(), "plan.json") }
+func resultPath() string      { return filepath.Join(updateDir(), updateResultName) }
 
 func writePlan(m *Manifest, newExe, curExe string) (string, error) {
 	raw, err := json.Marshal(m)
