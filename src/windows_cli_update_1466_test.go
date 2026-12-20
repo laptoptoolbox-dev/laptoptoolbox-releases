@@ -103,7 +103,7 @@ func TestWindowsInstallReadersUpdateCLI(t *testing.T) {
 		t.Fatalf("تحضير 1.4.66: %v", err)
 	}
 
-	env := append(os.Environ(), "APPDATA="+appdata, "LOCALAPPDATA="+local, "USERPROFILE="+home)
+	env := append(os.Environ(), "APPDATA="+appdata, "LOCALAPPDATA="+local, "USERPROFILE="+home, "LTB_UPDATE_ALLOW_HTTP=1")
 	outPath := filepath.Join(work, "cli.txt")
 	of, _ := os.Create(outPath)
 	c := exec.Command(appExe, "--check-update", "--yes")
