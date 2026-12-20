@@ -77,6 +77,9 @@ func TestWindowsInstallReadersUpdateCLI(t *testing.T) {
 	if mm == nil {
 		t.Fatalf("الأمر ما لقاش تحديث حي. المخرجات: %s", firstN(first, 400))
 	}
+	if strings.Contains(first, "UPDATE-CLI fail") {
+		t.Fatalf("الأمر رجّع فشل قبل التحديث: %s", firstN(first, 500))
+	}
 	wantVer, wantSHA := mm[1], mm[3]
 	t.Logf("CLI-TARGET version=%s sha256=%s", wantVer, wantSHA)
 	wantMarker := "started-" + strings.ReplaceAll(wantVer, ".", "_") + ".txt"
@@ -115,16 +118,14 @@ func TestWindowsInstallReadersUpdateCLI(t *testing.T) {
 		time.Sleep(2 * time.Second)
 	}
 	t.Logf("CLI-RESULT sha=%s marker=%s log_version=%s port_ok=%v", finalSHA, marker, ver, okPort)
-	if finalSHA == "" || marker == "" || ver != "1.4.65" || !okPort {
+	if finalSHA == "" || marker == "" || ver != wantVer || !okPort {
 		killByName(t, "LaptopToolbox.exe")
 		t.Fatalf("مسار الـCLI ما كملش: sha=%q marker=%q ver=%q port=%v", finalSHA, marker, ver, okPort)
 	}
 	t.Logf("REAL-WINDOWS cli-update ok from=1.4.60 to=%s marker=%s (want %s) port=%v", ver, filepath.Base(marker), wantMarker, okPort)
 
-	// وبعد التحديث: نفس الأمر لازم يقول «على أحدث إصدار» وميعملش حاجة.
+	// فرع «على أحدث إصدار» مش بيتقاس هنا: النسخة اللي بتتركّب هي آخر إصدار
+	// منشور (1.4.65)، ودي ماعندهاش الفلاج، فإعادة الأمر عليها بتفتح البرنامج
+	// عادي ومابقفلش. الفرع مغطّى في TestUpdateCLIUpToDateSaysUpToDate.
 	killByName(t, "LaptopToolbox.exe")
-	second := runCLI("uptodate")
-	if !strings.Contains(second, "UPDATE-CLI up-to-date version="+wantVer) {
-		t.Fatalf("بعد التحديث الأمر ما قالش up-to-date %s. المخرجات: %s", wantVer, firstN(second, 400))
-	}
 }
