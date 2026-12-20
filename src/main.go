@@ -30,7 +30,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-var version = "1.4.65"
+var version = "1.4.66"
 
 const GB = 1 << 30
 const MB = 1 << 20
@@ -1833,6 +1833,11 @@ func main() {
 		}
 		_ = runUpdateStage(time.Now(), version)
 		return
+	}
+	// 1.4.66: تحديث من سطر الأوامر — نفس مسار التحديث الكامل من غير لوحة.
+	// الفلاج بس؛ الفتح العادي للبرنامج سلوكه ماتغيرش.
+	if hasArg(updateCLIFlag) {
+		os.Exit(runUpdateCLI(time.Now(), hasArg(updateCLIYesFlag)))
 	}
 	// 1.3.28: وضع جلسة المساعدة. لازم يبقى قبل قفل النسخة الواحدة، لأن الجلسة
 	// عملية تانية بجانب اللوحة — لو خدت القفل هتقفل اللوحة الأصلية.

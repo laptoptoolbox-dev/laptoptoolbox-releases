@@ -512,7 +512,7 @@ type updatePlan struct {
 	CurExe   string          `json:"curExe"`
 }
 
-func updateDir() string  { return filepath.Join(dataDirPath(), "update") }
+func updateDir() string { return filepath.Join(dataDirPath(), "update") }
 
 // stageDir: 1.4.32 — مجلد المساعد بقى في ProgramData (مجلد الإداريين بس).
 // ليه: المساعد نسخة من البرنامج بيتشغّل مرفوع. لو اتحضّر في مجلد المستخدم،
@@ -529,8 +529,8 @@ func stageDir() string {
 
 // stageHelperPath: مسار المساعد اللي بيتشغّل مرفوع.
 func stageHelperPath() string { return filepath.Join(stageDir(), "updater.exe") }
-func planPath() string   { return filepath.Join(updateDir(), "plan.json") }
-func resultPath() string { return filepath.Join(updateDir(), updateResultName) }
+func planPath() string        { return filepath.Join(updateDir(), "plan.json") }
+func resultPath() string      { return filepath.Join(updateDir(), updateResultName) }
 
 func writePlan(m *Manifest, newExe, curExe string) (string, error) {
 	raw, err := json.Marshal(m)
