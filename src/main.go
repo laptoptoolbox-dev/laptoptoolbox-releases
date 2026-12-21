@@ -2022,13 +2022,11 @@ func main() {
 		logEv("update-result", map[string]any{"ok": false, "why": res.Why})
 	}
 	entry := fmt.Sprintf("http://127.0.0.1:%d/t/%s", port, newTicket())
-	// 1.4.67: باب دخول اللوحة بيتكتب في السجل لما يتطلب الأمر بس (بيئة اختبار
-	// أو دعم فني). الافتراضي مفيش أثر للتوكن ولا للتذكرة في أي ملف. بنكتب البورت
-	// والتذكرة كحقول منفصلة، لأن تنقية المسارات في السجل بتلخبط الروابط.
+	// 1.4.67: باب دخول للوحة بيتكتب في السجل لما يتطلب الأمر بس (بيئة اختبار أو
+	// دعم فني). التذكرة دي منفصلة عن اللي المتصفح بياخدها، لأن تذكرة الدخول
+	// بتتحرق أول ما تتفتح. الافتراضي مفيش أثر لتذكرة ولا توكن في أي ملف.
 	if os.Getenv("LTB_LOG_PANEL_ENTRY") == "1" {
-		if i := strings.LastIndex(entry, "/t/"); i > 0 {
-			logEv("panel-entry", map[string]any{"port": port, "ticket": entry[i+3:]})
-		}
+		logEv("panel-entry", map[string]any{"port": port, "ticket": newTicket()})
 	}
 	if !openPanel(entry) {
 		logEv("panel-open-failed", map[string]any{"port": port})
