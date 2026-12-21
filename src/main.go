@@ -30,7 +30,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-var version = "1.4.66"
+var version = "1.4.67"
 
 const GB = 1 << 30
 const MB = 1 << 20
@@ -2021,7 +2021,13 @@ func main() {
 	if res, ok := readResult(); ok && !res.OK {
 		logEv("update-result", map[string]any{"ok": false, "why": res.Why})
 	}
-	if !openPanel(fmt.Sprintf("http://127.0.0.1:%d/t/%s", port, newTicket())) {
+	entry := fmt.Sprintf("http://127.0.0.1:%d/t/%s", port, newTicket())
+	// 1.4.67: باب دخول اللوحة بيتكتب في السجل لما يتطلب الأمر بس (بيئة اختبار
+	// أو دعم فني). الافتراضي مفيش أثر للتوكن ولا للتذكرة في أي ملف.
+	if os.Getenv("LTB_LOG_PANEL_ENTRY") == "1" {
+		logEv("panel-entry", map[string]any{"url": entry})
+	}
+	if !openPanel(entry) {
 		logEv("panel-open-failed", map[string]any{"port": port})
 		fatalBox(panelOpenFailureMsg(port))
 	}
