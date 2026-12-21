@@ -2023,9 +2023,12 @@ func main() {
 	}
 	entry := fmt.Sprintf("http://127.0.0.1:%d/t/%s", port, newTicket())
 	// 1.4.67: باب دخول اللوحة بيتكتب في السجل لما يتطلب الأمر بس (بيئة اختبار
-	// أو دعم فني). الافتراضي مفيش أثر للتوكن ولا للتذكرة في أي ملف.
+	// أو دعم فني). الافتراضي مفيش أثر للتوكن ولا للتذكرة في أي ملف. بنكتب البورت
+	// والتذكرة كحقول منفصلة، لأن تنقية المسارات في السجل بتلخبط الروابط.
 	if os.Getenv("LTB_LOG_PANEL_ENTRY") == "1" {
-		logEv("panel-entry", map[string]any{"url": entry})
+		if i := strings.LastIndex(entry, "/t/"); i > 0 {
+			logEv("panel-entry", map[string]any{"port": port, "ticket": entry[i+3:]})
+		}
 	}
 	if !openPanel(entry) {
 		logEv("panel-open-failed", map[string]any{"port": port})
