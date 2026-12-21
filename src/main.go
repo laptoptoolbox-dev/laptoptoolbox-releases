@@ -30,7 +30,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-var version = "1.4.66"
+var version = "1.4.68"
 
 const GB = 1 << 30
 const MB = 1 << 20
@@ -2016,12 +2016,25 @@ func main() {
 			return
 		}
 		http.SetCookie(w, &http.Cookie{Name: "lc", Value: token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		// التذكرة بتحترق أول استخدام — وملف التذكرة بيتشال معاها فورًا.
+		if p := panelTicketFilePath(); p != "" {
+			_ = os.Remove(p)
+		}
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 	})
 	if res, ok := readResult(); ok && !res.OK {
 		logEv("update-result", map[string]any{"ok": false, "why": res.Why})
 	}
-	if !openPanel(fmt.Sprintf("http://127.0.0.1:%d/t/%s", port, newTicket())) {
+	entry := fmt.Sprintf("http://127.0.0.1:%d/t/%s", port, newTicket())
+	// 1.4.68: مفيش أي تذكرة دخول بتتكتب في السجل — أي حد يقرا السجل كان يقدر
+	// يفتح اللوحة كلها. اللي محتاج يوصل للوحة برمجيًا (اختبار أو دعم) بيطلب
+	// ملف تذكرة بمسار خاص، الملف صلاحيته 0600 وبيتشال أول استخدام أو بعد ٢٠ ثانية.
+	if p := panelTicketFilePath(); p != "" {
+		if err := writePanelTicketFile(p, newTicket()); err != nil {
+			logEv("panel-ticket-fail", map[string]any{"err": err.Error()})
+		}
+	}
+	if !openPanel(entry) {
 		logEv("panel-open-failed", map[string]any{"port": port})
 		fatalBox(panelOpenFailureMsg(port))
 	}

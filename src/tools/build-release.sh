@@ -25,6 +25,15 @@ case "$URL" in
   *) echo "خطأ: عنوان المانيفست لازم يبدأ بـ https:// — البناء مرفوض." >&2; exit 1 ;;
 esac
 
+# 1.4.68 (ملاحظة الـQA): البناء بأداة غير المثبتة في go.mod بيطلع ملف مختلف
+# (GOTOOLCHAIN=go1.22.12 طلع 13,890,048 بايت ببصمة تانية). البناء بيتوقف.
+PIN="$(awk '$1=="toolchain"{print $2}' go.mod)"
+GOT="$(go env GOVERSION)"
+if [ -n "$PIN" ] && [ "$GOT" != "$PIN" ]; then
+  echo "خطأ: البناء شغّال بـ$GOT والـgo.mod مثبّت $PIN — البناء مرفوض." >&2
+  exit 1
+fi
+
 export CGO_ENABLED=0
 export GOOS=windows
 export GOARCH=amd64
