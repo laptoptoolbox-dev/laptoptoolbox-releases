@@ -31,12 +31,18 @@ func TestWindowsInstallReadersUpdateButton(t *testing.T) {
 	if err := os.MkdirAll(data, 0o700); err != nil {
 		t.Fatal(err)
 	}
+	// الاختبار نفسه لازم يقرا من نفس مجلد بيانات البرنامج.
+	oldDir := dataDirPath()
+	setDataDir(data)
+	t.Cleanup(func() { setDataDir(oldDir) })
+	// أي عملية من اختبار سابق بتخلي القفل مفروض على النسخة الجديدة.
+	killByName(t, "LaptopToolbox.exe")
 
 	// «قديم» من نفس السورس برقم أقدم، وعنوان المانيفست الحي مدمج جواه —
 	// فالمسار كله هو اللي بيشتغل، مش نسخة مزيّفة.
 	oldBuild := filepath.Join(work, "old.exe")
 	cmd := exec.Command("go", "build", "-ldflags",
-		"-X main.version=1.4.60 -X main.defaultUpdateManifest="+updateManifestURL(), "-o", oldBuild, ".")
+		"-X main.version=1.4.60 -X main.defaultUpdateManifest="+releaseManifestURL, "-o", oldBuild, ".")
 	wd, _ := os.Getwd()
 	cmd.Dir = wd
 	if b, err := cmd.CombinedOutput(); err != nil {
@@ -64,6 +70,15 @@ func TestWindowsInstallReadersUpdateButton(t *testing.T) {
 		time.Sleep(250 * time.Millisecond)
 	}
 	if in == nil {
+		if b, err := os.ReadFile(filepath.Join(data, "app.log")); err == nil {
+			lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+			if len(lines) > 6 {
+				lines = lines[len(lines)-6:]
+			}
+			t.Logf("APP-LOG-TAIL %s", strings.Join(lines, " | "))
+		} else {
+			t.Logf("APP-LOG-TAIL (مفيش سجل: %v)", err)
+		}
 		t.Fatal("البرنامج ما سجّلش نفسه في الوقت المتوقع")
 	}
 	for i := 0; i < 60 && !portAnswers(in.Port); i++ {
@@ -83,8 +98,10 @@ func TestWindowsInstallReadersUpdateButton(t *testing.T) {
 				}
 				var m map[string]any
 				if json.Unmarshal([]byte(ln), &m) == nil {
-					if u, ok := m["url"].(string); ok {
-						entry = u
+					p, _ := m["port"].(float64)
+					tk, _ := m["ticket"].(string)
+					if p > 0 && tk != "" {
+						entry = "http://127.0.0.1:" + strconv.Itoa(int(p)) + "/t/" + tk
 					}
 				}
 			}
@@ -134,7 +151,7 @@ func TestWindowsInstallReadersUpdateButton(t *testing.T) {
 		t.Fatalf("الزرار رفض التحديث: %s", ans.Why)
 	}
 
-	m, err := fetchManifest(updateManifestURL())
+	m, err := fetchManifest(releaseManifestURL)
 	if err != nil {
 		t.Fatalf("مانيفست حي: %v", err)
 	}

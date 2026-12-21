@@ -70,7 +70,7 @@ func copyTree(t *testing.T, src, dst string) {
 func buildReleaseExe(t *testing.T, dir, out string) {
 	t.Helper()
 	cmd := exec.Command("go", "build", "-trimpath", "-buildvcs=false", "-ldflags",
-		"-s -w -H=windowsgui -X main.defaultUpdateManifest="+updateManifestURL(), "-o", out, ".")
+		"-s -w -H=windowsgui -X main.defaultUpdateManifest="+releaseManifestURL, "-o", out, ".")
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "CGO_ENABLED=0", "GOOS=windows", "GOARCH=amd64")
 	if b, err := cmd.CombinedOutput(); err != nil {
@@ -88,6 +88,10 @@ func goTool(t *testing.T, dir string, args ...string) string {
 	}
 	return strings.TrimSpace(string(b))
 }
+
+// releaseManifestURL: عنوان المانيفست الحي. ثابت في الاختبار لأن الـtest binary
+// نفسه مبنيش بـ-X، فـupdateManifestURL() بيرجع فاضي جواه.
+const releaseManifestURL = "https://raw.githubusercontent.com/laptoptoolbox-dev/laptoptoolbox-releases/main/manifest.json"
 
 func TestWindowsInstallReadersReproducibleBuild(t *testing.T) {
 	if os.Getenv("LTB_WIN_READERS") != "1" {
