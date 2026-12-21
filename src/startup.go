@@ -14,62 +14,48 @@ const (
 	actExitFocused
 	// actExitOtherRunning: فيه نسخة ماسكة القفل بس مش بترد — نقفل ونقول السبب على الشاشة.
 	actExitOtherRunning
-	// actExitOlderRunning: فيه نسخة شغالة بس أقدم مننا — مالناش حق نسيبها تخدم في صمت.
-	actExitOlderRunning
-	// actExitPrivMismatch: النسخة الشغالة بصلاحية مختلفة عن اللي شغّلناها دلوقتي.
-	actExitPrivMismatch
 	// actTakeOver: إحنا مرفوعين وفيه نسخة تانية ماسكة القفل — بنستلم منها اللوحة
 	// (طلب خروج، ٥ ثواني، وإن لزم ننهيها) وبعدها بنخدم. مش بنقفل إحنا.
 	actTakeOver
 )
 
 // planStartup: القرار كله من غير أي أثر جانبي، عشان يتختبر لوحده.
+// planStartup: 1.4.32 — نسخة واحدة بس، وبهدوء.
+//
+// القاعدة الجديدة: لو فيه نسخة شغالة من البرنامج وبترد، النسخة الجديدة بتفتح
+// لوحتها وتقفل نفسها من غير أي رسالة خطأ. ده بيغطي كل الحالات القديمة اللي كانت
+// بتطلّع ديالوجات: اختلاف إصدار، اختلاف صلاحية، نسخة قديمة ماسكة اللوحة.
+// لو مفيش رد خالص، المرفوعة بتحاول تستلم، وغير المرفوعة بتقول السبب.
 func planStartup(gotLock bool, reopen func() (bool, string, bool), weElevated func() bool) startAction {
 	if gotLock {
 		return actServe
 	}
-	// 1.3.19: النسخة المرفوعة بتاخد اللوحة دايمًا. الاستثناء الوحيد: نسخة مرفوعة
-	// تانية شغالة بالفعل وبترد — ساعتها بنكتفي بفتح لوحتها.
-	if weElevated() {
-		ok, ver, theirElev := reopen()
-		// نسخة تانية بترد وصلاحيتها إما مرفوعة زي حالنا أو مجهولة: بنكتفي بفتح
-		// لوحتها. غير كده (عادية، أو مش بترد) بنستلم إحنا.
-		if ok && ver != "" && (theirElev || !elevKnownFn()) {
-			return actExitFocused
+	if ok, _, _ := reopen(); ok {
+		return actExitFocused
+	}
+	// 1.4.43: النسخة اللي مش بترد مش بتسيب المستخدم واقف. أي نسخة جديدة بتحاول
+	// تستلم: طلب خروج مهذّب، وبعد مهلة إنهاء، وبعدها التأكد إنها قفلت فعلًا.
+	// لو الإنهاء فشل (نسخة مرفوعة والجديدة عادية)، الرسالة بتقول الأمر اليدوي.
+	return actTakeOver
+}
+
+// planStartupForUpdate: 1.4.65 (رفض الجودة) — بداية التحديث مابتسلّمش اللوحة.
+//
+// القديم كان بيسلّم اللوحة لأي نسخة قديمة بترد، وده صح لتشغيل عادي (المستخدم
+// دقّ على الأيقونة والبرنامج شغال) لكنه غلط تمامًا لبداية تحديث: النسخة
+// الجديدة كانت بتفتح لوحة القديمة وتنسحب، فالعلامة ما بتتكتبش والمساعد يرجّع
+// القديمة بعد ٣٠ ثانية — يعني التحديث مستحيل على أي جهاز فيه متصفح.
+// القاعدة: لو إحنا بداية تحديث (فيه خطة نسختها = نسختنا) بنستلم، مش بنسلّم.
+// otherAlive: فيه نسخة تانية حيّة دلوقتي؟ بداية التحديث اللي مفيش حد قدامها
+// بتخدم على طول — مش بتحاول تستلم من عملية ميتة وتقف على رسالة.
+func planStartupForUpdate(updateStart, gotLock, otherAlive bool, reopen func() (bool, string, bool), weElevated func() bool) startAction {
+	if updateStart && !gotLock {
+		if otherAlive {
+			return actTakeOver
 		}
-		return actTakeOver
+		return actServe
 	}
-	ok, ver, theirElev := reopen()
-	if !ok {
-		return actExitOtherRunning
-	}
-	if ver == "" {
-		return actExitOlderRunning
-	}
-	// الصلاحية لو «مجهولة» مالناش حق نقول إن فيه اختلاف — بنسكت عن المقارنة
-	// بدل ما نطلع رسالة اتهام غلط.
-	if elevKnownFn() && weElevated() != theirElev {
-		return actExitPrivMismatch
-	}
-	return actExitFocused
-}
-
-// olderLabel: وصف النسخة اللي بترد، من غير ما ندّعي رقم مش عارفينه.
-func olderLabel(ver string) string {
-	if ver == "" {
-		return "أقدم (مش بتقول رقمها)"
-	}
-	return ver
-}
-
-// privMismatchMsg: نص واضح لحالة اختلاف الصلاحية بين النسختين.
-func privMismatchMsg(weElevated bool) string {
-	if weElevated {
-		return "شغّلت النسخة كمسؤول، بس فيه نسخة تانية ماسكة اللوحة ومقدرتش أقفلها.\n\nاضغط «شغّلني كمسؤول» تاني من اللوحة، ولو فشل برضه اعمل ريستارت للجهاز."
-	}
-	return "البرنامج شغال كمسؤول بالفعل، والنسخة دي نسخة عادية مالهاش لازمة.\n\n" +
-		"استخدم اللوحة المفتوحة بالفعل، ولو محتاج تحديث اضغط «اقفل وحدّث» هناك.\n\n" +
-		"ولو الزرار ما اشتغلش، اعمل ريستارت للجهاز."
+	return planStartup(gotLock, reopen, weElevated)
 }
 
 // openPanel: نقطة الاستبدال في الاختبار — الفتح الحقيقي هو openWindow.
@@ -87,10 +73,6 @@ func panelOpenFailureMsg(port int) string {
 // أو للقناة. الاختبار بيحقنها عشان يقيس «مجهول» مش «false».
 var elevState = elevationReport
 
-// elevKnownFn: هل صلاحيتنا معروفة؟ منفصلة عن elevState عشان planStartup يفضل
-// بلا أثر جانبي ويتختبر بحقن.
-var elevKnownFn = func() bool { _, k, _ := elevState(); return k }
-
 func elevBool() bool  { b, _, _ := elevState(); return b }
 func elevKnown() bool { _, k, _ := elevState(); return k }
 
@@ -106,12 +88,13 @@ func reportNotReadyMsg() string {
 		"افتح اللوحة، اضغط «افحص الجهاز»، ولما الفحص يخلص اضغط «احفظ التقرير» تاني.\n"
 }
 
-// portBusyMsg: بدل «فيه حاجة ماسكة البرنامج»، الرسالة بتقول مين ماسك بأي رقم عملية.
-func portBusyMsg(pid int, port int) string {
+// otherCopySilentMsg: نسخة تانية ماسكة القفل ومش بترد. مفيش بورت في الرسالة —
+// البورت بقى ديناميكي، والمشكلة هنا القفل مش البورت.
+func otherCopySilentMsg(pid int) string {
 	who := "نسخة تانية من LaptopToolbox"
 	if pid > 0 {
 		who = "نسخة تانية من LaptopToolbox (رقم العملية " + strconv.Itoa(pid) + ")"
 	}
-	return who + " ماسكة البورت " + strconv.Itoa(port) + " ومش بترد على طلب فتح اللوحة.\n\n" +
+	return who + " شغالة بس مش بترد على طلب فتح اللوحة.\n\n" +
 		"الحل: البرنامج بيطلب من النسخة دي إنها تخرج بنفسها. لو ما خرجتش، اعمل ريستارت للجهاز وشغّل البرنامج تاني."
 }

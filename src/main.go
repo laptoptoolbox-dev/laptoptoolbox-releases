@@ -17,18 +17,21 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 )
 
 //go:embed ui/*
 var uiFS embed.FS
 
-const version = "1.3.49"
+var version = "1.4.68"
+
 const GB = 1 << 30
 const MB = 1 << 20
 
@@ -64,6 +67,11 @@ func setDataDir(d string) {
 func logEv(ev string, extra map[string]any) {
 	m := map[string]any{"t": time.Now().Format(time.RFC3339), "ev": ev}
 	for k, v := range extra {
+		// 1.4.54 (مراجعة QA): التنقية بتحصل وقت الكتابة كمان مش على العرض بس،
+		// فأي مسار ويندوز باسم مستخدم مايتكتبش في السجل من الأصل.
+		if str, ok := v.(string); ok {
+			v = scrubOut(str)
+		}
 		m[k] = v
 	}
 	b, _ := json.Marshal(m)
@@ -135,7 +143,8 @@ var ps = map[string]string{
 try{
   $o=Get-CimInstance Win32_OperatingSystem
   $total=[int64]$o.TotalVisibleMemorySize*1024
-  $free=[int64]$o.FreePhysicalMemory*1024
+  $free=$null
+  if($o.FreePhysicalMemory -ne $null){$free=[int64]$o.FreePhysicalMemory*1024}
   if($total -le 0){throw 'TotalVisibleMemorySize رجع صفر'}
   $boot=''
   try{$b=$o.LastBootUpTime; if($b -is [datetime]){$boot=$b.ToString('o')}else{$boot=[string]$b}}catch{$boot=''}
@@ -145,7 +154,8 @@ try{
   try{
     $cs=Get-CimInstance Win32_ComputerSystem
     $total=[int64]$cs.TotalPhysicalMemory
-    $free=[int64]((Get-Counter '\Memory\Available Bytes' -ErrorAction Stop).CounterSamples[0].CookedValue)
+    $free=$null
+    try{$free=[int64]((Get-Counter '\Memory\Available Bytes' -ErrorAction Stop).CounterSamples[0].CookedValue)}catch{$free=$null}
     if($total -le 0){throw 'TotalPhysicalMemory رجع صفر'}
     [pscustomobject]@{Total=$total;Free=$free;Boot='';Src='cs'}|ConvertTo-Json -Compress
   }catch{
@@ -245,6 +255,13 @@ func progressSnapshot() (running []string, done, total, elapsed int) {
 	return running, scanTotal - len(scanRunning), scanTotal, int(time.Since(scanStart).Seconds())
 }
 
+// scanBusy: فيه فحص شغال دلوقتي؟ (بيستخدمه إغلاق البرنامج)
+func scanBusy() bool {
+	scanMu.Lock()
+	defer scanMu.Unlock()
+	return len(scanRunning) > 0
+}
+
 func markRunning(k string, on bool) {
 	scanMu.Lock()
 	defer scanMu.Unlock()
@@ -338,7 +355,39 @@ func scanPartial() (*Raw, []string) {
 
 // probeRun: نقطة التشغيل الفعلية — بتتبدل في الاختبارات عشان نتأكد إن الفحص
 // مبيرجعش قبل ما كل القياسات تخلص.
-var probeRun = runPSWith
+// probeRun: نقطة التشغيل الفعلية — بتتبدل في الاختبارات عشان نتأكد إن الفحص
+// 1.3.56: القياسات الرخيصة بتتقري جوه البرنامج (nativeProbe) وباقي القياسات
+// بترجع لـPowerShell. على جهاز ذاكرته ممتلئة، كل عملية PowerShell جديدة هي
+// التكلفة الحقيقية، فالثلاثة الرخيصة مابيشغلوش عملية خالص.
+var probeRun = probeDispatch
+
+func probeDispatch(key string, timeout time.Duration) Probe {
+	p := probeOne(key, timeout)
+	// 1.3.57: كل قياس ناجح بيتسجل بسطر: أي مسار اشتغل (مباشر ولا PowerShell)
+	// وكام مللي. قبل كده كان الفشل بس اللي بيتسجل، فما كانش فيه طريقة تعرف
+	// من السجل إذا كان القياس المباشر شغال على الجهاز ولا لأ.
+	if p.OK {
+		logEv("probe-ok", map[string]any{"probe": key, "provider": p.Provider, "ms": p.Took.Milliseconds(), "attempts": p.Attempts})
+	}
+	return p
+}
+
+func probeOne(key string, timeout time.Duration) Probe {
+	if p, ok := nativeProbe(key, timeout); ok {
+		if p.OK {
+			return p
+		}
+		// القياس المباشر فشل (نداء ويندوز مش متاح على النسخة دي مثلًا):
+		// بنجرب PowerShell قبل ما نقول للمستخدم إن القياس فشل. المسار ده
+		// مش بيفتح عملية إلا لو المباشر نفسه فشل.
+		if ps := runPSWith(key, timeout); ps.OK {
+			ps.Provider = ps.Provider + " (بعد فشل القياس المباشر)"
+			return ps
+		}
+		return p
+	}
+	return runPSWith(key, timeout)
+}
 
 func runPS(key string) Probe { return runPSWith(key, checkTimeout(key)) }
 
@@ -562,10 +611,13 @@ var (
 )
 
 func firstN(s string, n int) string {
-	if len(s) <= n {
+	// 1.4.25: القص بالحرف مش بالبايت. القص بالبايت كان ممكن يقسم حرف عربي
+	// فيطلع نص مشفّر في رسالة للمستخدم.
+	if utf8.RuneCountInString(s) <= n {
 		return s
 	}
-	return s[:n] + "…"
+	r := []rune(s)
+	return string(r[:n]) + "…"
 }
 
 type Temp struct {
@@ -638,9 +690,22 @@ type Raw struct {
 }
 
 func num(m map[string]any, k string) float64 {
+	// 1.3.56: القياسات المباشرة بترجّع أرقام Go مش JSON، فلازم تتقرا كلها.
 	switch v := m[k].(type) {
 	case float64:
 		return v
+	case float32:
+		return float64(v)
+	case int:
+		return float64(v)
+	case int32:
+		return float64(v)
+	case int64:
+		return float64(v)
+	case uint32:
+		return float64(v)
+	case uint64:
+		return float64(v)
 	}
 	return 0
 }
@@ -664,7 +729,7 @@ var probeOrder = []string{"mem", "disks", "procs", "startup", "events", "battery
 // الفحص. دلوقتي: الجولة الأولى متوازية بمهلة قصيرة، وكل قياس ماخلصش بيتعاد
 // لوحده بمهلة أطول، فقياس واحد بطيء مش بيضيّع الباقي.
 var (
-	scanProbeConcurrency = 2                // اثنان مش أربعة: أربع عمليات PowerShell بتخنق جهاز بطيء
+	scanProbeConcurrency = 1                // 1.3.56: واحد واحد. القياسات الرخيصة بقت جوه البرنامج، فالمتبقي هو PowerShell، وكل عملية زيادة على جهاز ممتلئ الذاكرة بتضيّع الباقي.
 	scanProbeFirst       = 30 * time.Second // مهلة القياس في الجولة الأولى
 	scanRetryTimeout     = 60 * time.Second // مهلة القياس في إعادة المحاولة، لوحده
 	scanRetryBudget      = 120 * time.Second
@@ -1029,16 +1094,18 @@ func analyze(r *Raw) *Report {
 // ده الجدول الوحيد المسموح يستخدمه أي مخرج بيطلع بره الجهاز (scan-detail)،
 // عشان مفيش أي نص حر (مسار أو اسم برنامج) يقدر يتسرّب منه.
 func scanProbes(r *Raw) []struct {
+	Key  string
 	Name string
 	Pr   Probe
 } {
 	return []struct {
+		Key  string
 		Name string
 		Pr   Probe
 	}{
-		{"الذاكرة", r.Mem}, {"الأقراص", r.Disks}, {"صحة القرص", r.Physical},
-		{"البطارية", r.Battery}, {"البرامج الثقيلة", r.Procs}, {"أحداث النظام", r.Events},
-		{"برامج بدء التشغيل", r.Startup},
+		{"mem", "الذاكرة", r.Mem}, {"disks", "الأقراص", r.Disks}, {"physical", "صحة القرص", r.Physical},
+		{"battery", "البطارية", r.Battery}, {"procs", "البرامج الثقيلة", r.Procs}, {"events", "أحداث النظام", r.Events},
+		{"startup", "برامج بدء التشغيل", r.Startup},
 	}
 }
 
@@ -1053,6 +1120,31 @@ func failKind(p Probe) string {
 		return "error"
 	}
 	return "empty"
+}
+
+// batteryReason (1.3.56): سبب فشل قياس البطارية من قاموس ثابت — ثلاث قيم بس،
+// عشان الفشل يبقى مفهوم من غير الجهاز ومن غير أي نص خام من ويندوز.
+func batteryReason(p Probe) string {
+	switch {
+	case p.TimedOut:
+		return "الاستعلام عن البطارية اتأخر عن المهلة"
+	case p.Unsupported:
+		return "تعريف البطارية مش مدعوم على النسخة دي"
+	case p.OK && len(p.Data) == 0:
+		return "مفيش بطارية على الجهاز"
+	case p.Err != "":
+		low := strings.ToLower(p.Detail + " " + p.Err)
+		for _, sig := range []string{"invalid class", "class not registered", "not supported", "access is denied", "access denied", "0x800410"} {
+			if strings.Contains(low, sig) {
+				return "تعريف البطارية رفض الاستعلام"
+			}
+		}
+		return "الاستعلام عن البطارية فشل"
+	}
+	if len(p.Data) == 0 {
+		return "مفيش بطارية على الجهاز"
+	}
+	return ""
 }
 
 // scanDetail: تفاصيل آخر فحص بشكل آمن للعرض بره الجهاز.
@@ -1070,7 +1162,12 @@ func scanDetail(r *Raw) map[string]any {
 		}
 		k := failKind(p.Pr)
 		failed = append(failed, p.Name)
-		labels = append(labels, p.Name+" ("+kindArabic(k)+")")
+		// 1.3.56: البطارية ليها سبب ثابت بيتقرا من غير الجهاز.
+		if p.Key == "battery" {
+			labels = append(labels, p.Name+" ("+kindArabic(k)+": "+batteryReason(p.Pr)+")")
+		} else {
+			labels = append(labels, p.Name+" ("+kindArabic(k)+")")
+		}
 		counts[k]++
 		partial = true
 	}
@@ -1178,6 +1275,12 @@ func guardInner(h http.HandlerFunc) http.HandlerFunc {
 		}
 		// اسم المضيف لازم يكون محليًا، والـOrigin (لو موجود) لازم يكون نفس المضيف.
 		// ده بيمنع صفحة من برّه إنها تكلّم اللوحة باسم المستخدم (DNS rebinding / CSRF).
+		// 1.4.48/1.4.49/1.4.50: النشاط = فعل من المستخدم (POST/PUT/PATCH/DELETE)
+		// على مسار مش نداء دوري. قراءات اللوحة الدورية (channel/pending، r/state،
+		// shell، ping) مابتصفّرش العدّاد، وإلا البرنامج مايقفلش أبدًا واللوحة مفتوحة.
+		if activityRequest(r.Method, r.URL.Path) {
+			touchActivity()
+		}
 		if !panelHostAllowed(r.Host) {
 			denyPanel(w, r)
 			return
@@ -1345,11 +1448,27 @@ type config struct {
 	// BackupDst: المكان اللي المستخدم اختاره بنفسه للنسخة الاحتياطية.
 	// فاضي = مفيش نسخة بتتعمل. مفيش مكان بيتحدد تلقائيًا، ومفيش قيمة افتراضية.
 	BackupDst string `json:"backupDst,omitempty"`
-	// ChannelOn: قناة أوامر أنيس. مقفولة افتراضيًا، والفتح بقرار المستخدم من الواجهة.
-	ChannelOn bool `json:"channelOn,omitempty"`
+	// 1.4.19: القناة بقت مفتوحة افتراضيًا (opt-out). اللي بيقفلها بنفسه بنحترمه.
+	// ChannelOff هو اللي بيتحفظ؛ ChannelOn فضل للقراءة بس عشان الإعدادات القديمة.
+	// 1.4.21: آخر نسخة اتعمل عليها فحص ذاتي تلقائي — عشان يتعمل مرة بعد كل تحديث.
+	LastSelftestVer string `json:"lastSelftestVer,omitempty"`
+	ChannelOff      bool   `json:"channelOff,omitempty"`
+	// 1.4.48: «خليك شغال عشان الأوامر توصلك». الافتراضي مقفول = خروج تلقائي
+	// بعد ١٥ دقيقة من عدم الاستخدام. البرنامج المقفول مش بيستقبل أوامر عن بُعد.
+	KeepRunning bool  `json:"keepRunning,omitempty"`
+	ChannelOn   *bool `json:"channelOn,omitempty"`
+	// ExecGrantOn/ExecGrantUntil (1.4.7): صلاحية تنفيذ مؤقتة. مقفولة افتراضيًا،
+	// ووقت الانتهاء مطلق ومحفوظ على القرص، والتحقق منه لحظة التنفيذ.
+	ExecGrantOn    bool   `json:"execGrantOn,omitempty"`
+	ExecGrantUntil string `json:"execGrantUntil,omitempty"`
 	// AutoAgentOn: المساعد المستقل. مقفول افتراضيًا، والفتح بقرار المستخدم من الواجهة.
 	// وهو بيشخّص ويقترح بس: مفيش تنفيذ من غير موافقة المستخدم على البند نفسه.
 	AutoAgentOn bool `json:"autoAgentOn,omitempty"`
+	// 1.4.61: مفتاح «نفّذ من غير ما تسألني». مطفی افتراضيًا، بيفتحه المستخدم
+	// بنفسه ويقفله في أي وقت. بيسري على اللي بترجع بس.
+	AutoRunOn       bool   `json:"autoRunOn,omitempty"`
+	AutoRunLastAt   string `json:"autoRunLastAt,omitempty"`
+	AutoRunLastLine string `json:"autoRunLastLine,omitempty"`
 }
 
 // registerLog: تاب السجل — أول سطرين نسخة البرنامج وعنوان التحديث الحالي.
@@ -1642,6 +1761,11 @@ func loadConfig() {
 	if appCfg.RemoteMode != modeTailnet {
 		appCfg.RemoteMode = modeLAN
 	}
+	// 1.4.19: لو الإعدادات القديمة فيها channelOn:false صريح، يبقى المستخدم قفلها
+	// بنفسه ونحترمه. غير كده (مفيش مفتاح، أو true) القناة تفتح لوحدها.
+	if appCfg.ChannelOn != nil && !*appCfg.ChannelOn && !appCfg.ChannelOff {
+		appCfg.ChannelOff = true
+	}
 	rMode = appCfg.RemoteMode
 	prefPort = appCfg.Port
 	if _, err := os.Stat(cfgPath()); err != nil {
@@ -1662,12 +1786,41 @@ func rotateLog() {
 	os.Rename(p, p+".1")
 }
 
+// startupPanicMessage: نص عربي واضح لأي خطأ داخلي وقت الإقلاع. قبل كده كان
+// البرنامج بيموت في صمت: دبل كليك ومفيش نافذة ولا سبب ولا أي حاجة على الشاشة.
+func startupPanicMessage(r any) string {
+	return "البرنامج وقف بسبب خطأ داخلي قبل ما يفتح: " + firstN(fmt.Sprint(r), 300) +
+		"\n\nتفاصيل الخطأ في الملف ده:\n" + filepath.Join(dataDirPath(), "app.log") +
+		"\n\nلو اتكرر، ابعت الملف ده."
+}
+
 func main() {
+	// 1.4.51: بناء الاختبار بس — بيشتغل من غير لوحة ومن غير قناة.
+	if simHook != nil && simHook() {
+		return
+	}
+	// شبكة أمان: أي panic وقت الإقلاع بيتكتب في السجل وبيظهر للمستخدم بنص
+	// عربي، بدل ما البرنامج يقفل من غير أي أثر على الشاشة.
+	defer func() {
+		if r := recover(); r != nil {
+			logEv("fatal-panic", map[string]any{
+				"why":   firstN(fmt.Sprint(r), 300),
+				"stack": firstN(string(debug.Stack()), 4000),
+			})
+			fatalBox(startupPanicMessage(r))
+		}
+	}()
 	cfg, _ := os.UserConfigDir()
 	if cfg == "" {
 		cfg = os.TempDir()
 	}
-	setDataDir(filepath.Join(cfg, "LaptopToolbox"))
+	// 1.4.63: مسار بيانات بديل — بيستخدمه إثبات التحديث على ويندوز الحقيقي عشان
+	// يشغّل نسختين معزولتين من غير ما يلمس بيانات المستخدم. فاضي = المسار العادي.
+	if d := strings.TrimSpace(os.Getenv("LTB_DATA_DIR")); d != "" {
+		setDataDir(d)
+	} else {
+		setDataDir(filepath.Join(cfg, "LaptopToolbox"))
+	}
 	os.MkdirAll(dataDirPath(), 0o700)
 	rotateLog()
 	migrateOld()
@@ -1681,15 +1834,34 @@ func main() {
 		_ = runUpdateStage(time.Now(), version)
 		return
 	}
+	// 1.4.66: تحديث من سطر الأوامر — نفس مسار التحديث الكامل من غير لوحة.
+	// الفلاج بس؛ الفتح العادي للبرنامج سلوكه ماتغيرش.
+	if hasArg(updateCLIFlag) {
+		os.Exit(runUpdateCLI(time.Now(), hasArg(updateCLIYesFlag)))
+	}
 	// 1.3.28: وضع جلسة المساعدة. لازم يبقى قبل قفل النسخة الواحدة، لأن الجلسة
 	// عملية تانية بجانب اللوحة — لو خدت القفل هتقفل اللوحة الأصلية.
 	if hasArg(helperFlag) {
 		runHelperSession(time.Now())
 		return
 	}
+	// 1.4.34 (انتقالية): علامة النجاح بدري + رفع الصلاحية مرة واحدة قبل القفل
+	// وقبل أي لوحة. الاتنين قبل cleanupUpdateBinaries عمدًا.
+	// 1.4.64 (رفض الجودة): مفيش علامة نجاح هنا. العلامة بتتكتب بعد ما اللوحة
+	// ترد على طلب فعلي (writeStartupMarker)، فالنجاح بيتقاس من الواقع مش من نية.
+	if maybeSelfElevate() {
+		return
+	}
 	// R5: نضّف ملفات المساعد من التشغيل اللي فات — من غير ما نلمس plan.json
 	// (النسخة الجديدة بتقراه عشان تكتب علامة النجاح) ولا helper-started.txt.
 	cleanupUpdateBinaries()
+	// 1.4.63: لو فيه تحديث اتنزّل في جلسة سابقة واتأجّل، بيتطبّق هنا قبل أي
+	// حاجة تانية — «على أول تشغيل جاي» — من غير أي ضغطة.
+	if autoUpdateStagedOnStart(time.Now()) {
+		time.Sleep(1500 * time.Millisecond)
+		opsExit()
+		return
+	}
 	// نسخة واحدة مفروضة من نظام التشغيل: قفل باسم واحد بيتمسك مع العملية.
 	// النسخة التانية مش بتخدم خالص — بتطلب من الشغالة تفتح تابها وتخرج.
 	// النسخة اللي فتحها زرار «اقفل وحدّث» بتستنى القفل يتحرر بدل ما تخرج.
@@ -1697,10 +1869,25 @@ func main() {
 	gotLock := startupLock(os.Args, acquireSingle, 60, func() { time.Sleep(500 * time.Millisecond) })
 	defer releaseSingle()
 	if !hasPortArg(os.Args) {
-		act := planStartup(gotLock, reopenRunningInstance, elevBool)
+		// 1.4.7: لو فيه نسخة مرفوعة بتسلّم التحديث دلوقتي، بنستنى القفل يتحرر
+		// بدل ما نطلع برسالة «البرنامج شغال كمسؤول بالفعل» ونقفل.
+		if !gotLock {
+			if waitHandoffLock(time.Now(), os.Getpid(), acquireSingle, func() { time.Sleep(300 * time.Millisecond) }) {
+				gotLock = true
+				logEv("handoff-lock-taken", nil)
+			}
+		}
+		// 1.4.65: بداية تحديث بتستلم اللوحة، مابتسلّمهاش للنسخة القديمة.
+		otherAlive := false
+		if in := readInstance(); in != nil && !procGone(in.Pid) {
+			otherAlive = true
+		}
+		act := planStartupForUpdate(updateStartup(), gotLock, otherAlive, reopenRunningInstance, elevBool)
 		// المرفوعة ما تسلّمش لو البورت لسه مش بيرد: بنستنى ملف النسخة وبعدها ننهيها.
-		if act == actExitOtherRunning && elevBool() {
-			if in := waitForInstanceFile(10 * time.Second); in != nil {
+		// 1.4.43: أي نسخة جديدة بتحاول تستلم — مفيش شرط صلاحية هنا. الإنهاء
+		// نفسه بيرفض لو مالوش حق، والرسالة بتقول الأمر اليدوي.
+		if act == actExitOtherRunning || act == actTakeOver {
+			if in := waitForInstanceFile(10 * time.Second); in != nil && procGone(in.Pid) == false {
 				if err := terminateOtherInstance(in.Pid); err != nil {
 					logEv("terminate-hung-failed", map[string]any{"pid": in.Pid})
 				} else {
@@ -1716,35 +1903,6 @@ func main() {
 		}
 		// قاعدة ثابتة: النسخة العادية مابتقتلش المرفوعة ومابتطلبش منها تخرج.
 		// بتفتح لوحتها وتقول له إن البرنامج شغال كمسؤول بالفعل، والزرار هناك.
-		if act == actExitPrivMismatch {
-			logEv("priv-mismatch", map[string]any{"weElevated": elevBool()})
-			if mismatchPlanFor(elevBool()) == planTerminateNormal {
-				if in := readInstance(); in != nil {
-					if err := terminateOtherInstance(in.Pid); err != nil {
-						logEv("terminate-normal-failed", map[string]any{"pid": in.Pid})
-					} else {
-						logEv("terminate-normal-ok", map[string]any{"pid": in.Pid})
-						killedOther = true
-					}
-				}
-				deadline := time.Now().Add(10 * time.Second)
-				for time.Now().Before(deadline) {
-					if acquireSingle() {
-						gotLock = true
-						break
-					}
-					time.Sleep(300 * time.Millisecond)
-				}
-				if gotLock {
-					os.Remove(instPath())
-					act = actServe
-				}
-			} else {
-				_, _, _ = reopenRunningInstance()
-				fatalBox(privMismatchMsg(false))
-				return
-			}
-		}
 		switch act {
 		case actServe:
 			os.Remove(instPath()) // ملف قديم من نسخة اتقفلت غلط
@@ -1755,11 +1913,16 @@ func main() {
 				RequestExit: requestExitRunning,
 				TryLock:     acquireSingle,
 				Terminate:   terminateOtherInstance,
+				Alive:       func(pid int) bool { return !procGone(pid) },
 				Sleep:       time.Sleep,
 			})
 			if !okT {
 				logEv("takeover-failed", map[string]any{"why": whyT})
-				fatalBox(takeOverFailedMsg(whyT))
+				holder := 0
+				if in := readInstance(); in != nil {
+					holder = in.Pid
+				}
+				fatalBox(takeOverFailedMsg(whyT, holder, elevBool()))
 				return
 			}
 			logEv("takeover-ok", nil)
@@ -1768,22 +1931,13 @@ func main() {
 			gotLock = true
 		case actExitFocused:
 			return
-		case actExitPrivMismatch:
-			logEv("priv-mismatch", map[string]any{"weElevated": isElevated()})
-			fatalBox(privMismatchMsg(isElevated()))
-			return
-		case actExitOlderRunning:
-			logEv("older-instance-running", nil)
-			fatalBox("فيه نسخة أقدم من LaptopToolbox شغالة على الجهاز وماسكة اللوحة.\n\n" +
-				"الحل: البرنامج بيطلب من النسخة الأقدم إنها تخرج بنفسها. لو ما خرجتش، اعمل ريستارت للجهاز وشغّل البرنامج تاني.")
-			return
 		default:
 			logEv("app-second-copy-silent", nil)
 			holder := 0
 			if in := readInstance(); in != nil {
 				holder = in.Pid
 			}
-			fatalBox(portBusyMsg(holder, prefPort))
+			fatalBox(otherCopySilentMsg(holder))
 			return
 		}
 	}
@@ -1803,28 +1957,16 @@ func main() {
 	ln, port, err := bindPanel(prefPort, killedOther)
 	if err != nil {
 		// البورت مشغول: يا إما نسخة من برنامجنا هي اللي ماسكاه، يا إما برنامج تاني.
-		if ok, ver, theirElev := reopenRunningInstance(); ok {
-			if ver != "" && ver == version && isElevated() != theirElev {
-				logEv("priv-mismatch", map[string]any{"weElevated": isElevated()})
-				fatalBox(privMismatchMsg(isElevated()))
-				return
-			}
-			if ver == "" || ver != version {
-				logEv("port-held-by-older", map[string]any{"port": prefPort, "ver": ver})
-				fatalBox(fmt.Sprintf("البورت %d ماسكاه نسخة %s من LaptopToolbox وهي شغالة دلوقتي.\n\n"+
-					"الحل: البرنامج بيطلب من النسخة الشغالة إنها تخرج بنفسها. لو ما خرجتش، اعمل ريستارت للجهاز وشغّل النسخة الجديدة.",
-					prefPort, olderLabel(ver)))
-			}
+		// 1.4.32: نسخة من برنامجنا بترد؟ بنفتح لوحتها وبنقفل بهدوء — مهما كان
+		// إصدارها أو صلاحيتها. مفيش رسالة خطأ في الحالة دي.
+		if ok, ver, _ := reopenRunningInstance(); ok {
+			logEv("port-held-by-our-instance", map[string]any{"port": prefPort, "ver": ver})
 			return
 		}
-		if killedOther {
-			logEv("port-busy-after-takeover", map[string]any{"port": prefPort, "err": err.Error()})
-			fatalBox(portBusyAfterTakeoverMsg(prefPort, err))
-			return
-		}
-		logEv("port-busy", map[string]any{"port": prefPort})
-		fatalBox(fmt.Sprintf("البورت %d مشغول من برنامج تاني على الجهاز، فالبرنامج مش قادر يفتح لوحته.\n\n"+
-			"اقفل البرنامج اللي واخد البورت (أو أعد تشغيل الجهاز)، ثم شغّل LaptopToolbox مرة تانية.", prefPort))
+		// 1.4.36: المدى كله مشغول. مش بنقول «البورت مشغول» لأن البورت بقى
+		// ديناميكي — الرسالة دي معناها إن مفيش بورت فاضي أصلًا.
+		logEv("no-free-port", map[string]any{"pref": prefPort, "err": err.Error()})
+		fatalBox(noFreePortMsg(prefPort))
 		return
 	}
 	panelPort = port
@@ -1833,11 +1975,34 @@ func main() {
 	logEv("app-start", map[string]any{"version": version, "port": port, "lan": lanIP()})
 	loadUndo()
 	trialLoad()
+	// صلاحية تنفيذ فات وقتها بتتقفل قبل ما القناة تسمع.
+	grantResetIfExpired(time.Now())
 	mux := newMux(port)
+	registerSelfTest(mux)
+	loadSelftestState()
+	// 1.4.56: أي حالة «جاري» من تشغيل سابق بتتحول «لم يكتمل» قبل أي عرض.
+	settleCyclesOnBoot(time.Now())
+	settleDiskProgressOnBoot(time.Now())
+	ensureChannelReady()
+	channelBootLog()
+	logEv("channel-state", map[string]any{"line": channelStateLine(time.Now())})
 	go startChannel()
+	// 1.4.56: القفل الذاتي اتشال بالكامل بطلب المستخدم — البرنامج مبيقفلش نفسه
+	// في أي حالة. عدّاد النشاط فضل للعرض بس (مفيش أي خروج).
+	touchActivity()
+	// 1.4.51: مفيش نوم ولا شاشة بتقفل وفيه مهمة شغالة.
+	sleepGuardOn()
+	// 1.4.22: الفحص بعد تجهيز القناة، عشان مايفشلش على رمز لسه ما اتعملش.
+	go selftestOnBoot()
 	startChannelWatchdog()
-	startAutoReport()
+	// 1.4.56: لو الجهاز نام وصحي، القناة بترجع من نفسها.
+	go resumeWatch()
+	startAutoReport(true)
 	startUpdateChecker()
+	// 1.4.63: التحديث في الخلفية وتطبيقه لوحده — من غير أي ضغطة.
+	startAutoUpdateLoop()
+	// 1.4.61: مفتاح «نفّذ من غير ما تسألني» — الحلقة بتنام لحد ما يفتحه.
+	startAutoRunLoop()
 	panelMux = mux
 	setPanelListener(ln)
 	go http.Serve(ln, recoverer(secHeaders(mux)))
@@ -1851,12 +2016,25 @@ func main() {
 			return
 		}
 		http.SetCookie(w, &http.Cookie{Name: "lc", Value: token, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		// التذكرة بتحترق أول استخدام — وملف التذكرة بيتشال معاها فورًا.
+		if p := panelTicketFilePath(); p != "" {
+			_ = os.Remove(p)
+		}
 		http.Redirect(w, r, "/", http.StatusSeeOther)
 	})
 	if res, ok := readResult(); ok && !res.OK {
 		logEv("update-result", map[string]any{"ok": false, "why": res.Why})
 	}
-	if !openPanel(fmt.Sprintf("http://127.0.0.1:%d/t/%s", port, newTicket())) {
+	entry := fmt.Sprintf("http://127.0.0.1:%d/t/%s", port, newTicket())
+	// 1.4.68: مفيش أي تذكرة دخول بتتكتب في السجل — أي حد يقرا السجل كان يقدر
+	// يفتح اللوحة كلها. اللي محتاج يوصل للوحة برمجيًا (اختبار أو دعم) بيطلب
+	// ملف تذكرة بمسار خاص، الملف صلاحيته 0600 وبيتشال أول استخدام أو بعد ٢٠ ثانية.
+	if p := panelTicketFilePath(); p != "" {
+		if err := writePanelTicketFile(p, newTicket()); err != nil {
+			logEv("panel-ticket-fail", map[string]any{"err": err.Error()})
+		}
+	}
+	if !openPanel(entry) {
 		logEv("panel-open-failed", map[string]any{"port": port})
 		fatalBox(panelOpenFailureMsg(port))
 	}
@@ -1887,6 +2065,11 @@ func main() {
 		if idle <= panelIdleLimit {
 			continue
 		}
+		// 1.4.11: القناة مفتوحة = مفيش خروج بالخمول. القناة بتعيش في العملية،
+		// ولو قفلنا بالخمول بتقطع في نص الشغل.
+		if channelEnabled() {
+			continue
+		}
 		rMu.Lock()
 		active := rSess != nil && time.Now().Before(rSess.Expires)
 		rMu.Unlock()
@@ -1909,10 +2092,40 @@ func main() {
 // من غير أي تفاصيل. الـpanic نفسه بيتسجل في السجل المحلي.
 // newMux: كل مسارات اللوحة في مكان واحد — الاختبارات بتبني نفس الماكس
 // وبتضرب كل مسار وتتأكد إن الرد JSON عربي، مش اتصال مقطوع.
+// indexWithVersion: صفحة اللوحة ورقم الإصدار بتاع البناء ده بالظبط.
+func indexWithVersion() ([]byte, error) {
+	sub, err := fs.Sub(uiFS, "ui")
+	if err != nil {
+		return nil, err
+	}
+	b, err := fs.ReadFile(sub, "index.html")
+	if err != nil {
+		return nil, err
+	}
+	return []byte(strings.Replace(string(b), "{{VER}}", version, 1)), nil
+}
+
 func newMux(port int) *http.ServeMux {
 	sub, _ := fs.Sub(uiFS, "ui")
 	mux := http.NewServeMux()
-	mux.HandleFunc("/", guard(http.FileServer(http.FS(sub)).ServeHTTP))
+	// 1.4.19: الصفحة الرئيسية بتتخدم من السيرفر نفسه، ورقم الإصدار بيتحط فيها
+	// من ثابت البناء — مش من أي مصدر خارجي ولا نص قديم في الملف.
+	staticFiles := http.FileServer(http.FS(sub))
+	mux.HandleFunc("/", guard(func(w http.ResponseWriter, r *http.Request) {
+		p := r.URL.Path
+		if p == "/" || p == "/index.html" {
+			b, err := indexWithVersion()
+			if err != nil {
+				staticFiles.ServeHTTP(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-store")
+			w.Write(b)
+			return
+		}
+		staticFiles.ServeHTTP(w, r)
+	}))
 	// 1.3.27: سجل Defender المحلي — قراءة فقط. المستخدم يشوف اللي اتسجل على جهازه
 	// بأسمائه ومساره وحالته، ولو حقل مش مسجّل بيقولها بدل ما يخمّن.
 	mux.HandleFunc("/api/threats", guard(func(w http.ResponseWriter, r *http.Request) {
@@ -2049,11 +2262,42 @@ func newMux(port int) *http.ServeMux {
 	mux.HandleFunc("/api/quit", guard(func(w http.ResponseWriter, r *http.Request) {
 		logEv("app-quit-requested", nil)
 		js(w, map[string]any{"ok": true})
+		// 1.4.43: خروج كامل — القناة والمستمع والقفل وملف النسخة، مش os.Exit على
+		// طول. ده اللي كان بيسيب ملف نسخة وقفل ورا البرنامج.
 		go func() {
 			time.Sleep(300 * time.Millisecond)
-			rStop("app-quit")
+			exitFull("app-quit")
+		}()
+	}))
+	// 1.4.9: وداع الصفحة. لما التاب يتقفل، البرنامج بيقفل فعلًا بدل ما يفضل
+	// شغال في الخلفية. لو فيه فحص شغال بيكمّل لحد ما يخلص وبعدها بيقفل.
+	mux.HandleFunc("/api/bye", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+		go func() {
+			// 1.4.11: القناة مفتوحة = البرنامج بيفضل شغال في الخلفية، لأن قناة
+			// الأوامر بتعيش في العملية نفسها. قبل كده كان بيقفل في صمت والقناة
+			// بتموت مع التاب.
+			if channelEnabled() {
+				logEv("app-kept-alive", map[string]any{"why": "channel-open"})
+				return
+			}
+			waited := false
+			for i := 0; i < 1200 && scanBusy(); i++ {
+				waited = true
+				time.Sleep(500 * time.Millisecond)
+			}
+			logEv("app-exit-close", map[string]any{"waitedForJob": waited})
+			rStop("app-close")
 			os.Exit(0)
 		}()
+	}))
+	// /api/busy: فيه شغل شغال دلوقتي؟ عشان كارت الإغلاق يسأل بس لما يبقى فيه شغل.
+	mux.HandleFunc("/api/busy", guard(func(w http.ResponseWriter, r *http.Request) {
+		js(w, map[string]any{"scan": scanBusy()})
 	}))
 	// من أنا: البورت الفعلي وحالة الصلاحية والنسخة — عشان الصفحة تقول بصراحة
 	// أي نسخة هي، وتاب قديم ميبقاش شبه الحي.
@@ -2066,6 +2310,32 @@ func newMux(port int) *http.ServeMux {
 		})
 	}))
 	mux.HandleFunc("/api/shell", guard(shellHandler))
+	// 1.4.51: إصلاح ويندوز بضغطة واحدة من جوه التطبيق (تسلسل نقطة → sfc → restorehealth).
+	mux.HandleFunc("/api/repair/state", guard(func(w http.ResponseWriter, r *http.Request) {
+		js(w, flowProgressPayload())
+	}))
+	mux.HandleFunc("/api/repair/flow", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
+			return
+		}
+		sum, err := repairFlowCmd(&command{Cmd: "repair-flow"}, time.Now())
+		if err != nil {
+			js(w, map[string]any{"ok": false, "why": err.Error()})
+			return
+		}
+		js(w, sum)
+	}))
+	// 1.4.51: تفاعل حقيقي من المستخدم في اللوحة (كليك/كتابة/سكرول/تبديل تاب).
+	// اللوحة بتبعته بحد أقصى مرة كل ٣٠ ثانية، والقراءات الدورية مابتبعتهوش.
+	mux.HandleFunc("/api/activity", guard(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" {
+			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
+			return
+		}
+		touchActivity()
+		js(w, map[string]any{"ok": true, "idle": idleExitState()})
+	}))
 	mux.HandleFunc("/api/ping", guard(func(w http.ResponseWriter, r *http.Request) {
 		lastPing.Store(time.Now().UnixNano())
 		w.WriteHeader(204)
@@ -2092,14 +2362,19 @@ func newMux(port int) *http.ServeMux {
 	registerShare(mux)
 	registerSec(mux)
 	registerSpace(mux)
+	registerAI(mux)
 	registerClean(mux)
 	registerRemotePanel(mux)
 	registerReopen(mux)
 	registerQuit(mux)
 	registerStartupHandlers(mux)
 	registerInstall(mux)
+	registerWinget(mux)
+	registerISO(mux)
 	registerBackup(mux)
+	registerOpsLog(mux)
 	registerAutoReport(mux)
+	registerRestoreUI(mux)
 	loadChannelState()
 	noteUnfinishedCmd()
 	registerChannel(mux)

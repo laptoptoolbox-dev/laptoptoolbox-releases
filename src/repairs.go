@@ -220,6 +220,51 @@ func repairItemJSON(r repairDef, st repairState, errText string) map[string]any 
 }
 
 // repairList: كل البنود بحالتها. بنود مش مقروءة بتظهر بسببها مش مخفية.
+// 1.3.53: بنود بدء التشغيل بقت جوه قايمة الإصلاح نفسها.
+//
+// قبل كده كانت في قسم تاني، فالمستخدم كان لازم يعرف إن «الإصلاح» في تاب
+// و«بدء التشغيل» في تاب تاني. المحرّك واحد: نفس التجربة (تطبيق ورجوع وقراءة)،
+// ونفس كارت التراجع. الفرق إن المعرّف هنا بيبدأ بـ startup: والنص بيقول إن
+// البند بيتقفل من الإقلاع مش بيتشال من الجهاز.
+const startupRepairPrefix = "startup:"
+
+// startupRowsForRepair: نقطة استبدال للاختبار. لو القراءة فشلت بترجع فاضي،
+// والقسم بيفضل يعرض بنود الإصلاح العادية من غير ضجيج.
+var startupRowsForRepair = startupList
+
+func startupRepairItems() []map[string]any {
+	rows, err := startupRowsForRepair()
+	if err != nil {
+		return nil
+	}
+	out := []map[string]any{}
+	for _, x := range rows {
+		if x.Hive != "HKCU" {
+			continue
+		}
+		id := startupRepairPrefix + x.Name
+		tok, tat, tseen := trialStateForPanel("speed:" + x.Name)
+		item := map[string]any{
+			"id":        id,
+			"title":     "بدء التشغيل: " + x.Name,
+			"what":      "قيمة واحدة في حسابك تحت HKCU\\...\\Run: البند بيتقفل من الإقلاع، والبرنامج نفسه مايتشالش من الجهاز ومايتغيّرش.",
+			"risk":      "البرنامج مش هيفتح لوحده مع ويندوز؛ هتفتحه إنت لما تحتاجه. أي حاجة بتشتغل مع الإقلاع (تحديث تلقائي أو مزامنة) هتتأجل لحد ما تفتحه.",
+			"applied":   x.State == "off",
+			"state":     x.State,
+			"kind":      "startup",
+			"tested":    tok,
+			"test_at":   tat,
+			"test_seen": tseen,
+		}
+		if tr, seen := trialGet("speed:" + x.Name); seen && !tr.OK {
+			item["test_why"] = tr.Why
+			item["test_left"] = tr.Left
+		}
+		out = append(out, item)
+	}
+	return out
+}
+
 func repairList() ([]map[string]any, int) {
 	out := []map[string]any{}
 	runnable := 0
@@ -241,6 +286,21 @@ func repairList() ([]map[string]any, int) {
 			item["test_left"] = tr.Left
 		}
 		out = append(out, item)
+	}
+	for _, it := range startupRepairItems() {
+		if it["applied"] != true && it["err"] == nil {
+			runnable++
+		}
+		out = append(out, it)
+	}
+	// 1.4.3: البنود الجديدة بنفس القواعد: تجربة ناجحة قبل التنفيذ، وتراجع مسجّل.
+	for _, it := range repair2List() {
+		if it["applied"] != true && it["err"] == nil {
+			if tok, _, seen := trialStateForPanel(it["id"].(string)); seen && tok {
+				runnable++
+			}
+		}
+		out = append(out, it)
 	}
 	return out, runnable
 }
@@ -266,29 +326,118 @@ func registerRepairs(mux *http.ServeMux) {
 			js(w, map[string]any{"ok": false, "why": "مرفوض: تلزم موافقة صريحة على الشاشة."})
 			return
 		}
+		if strings.HasPrefix(id, startupRepairPrefix) {
+			applyStartupRepair(w, id)
+			return
+		}
+		if d2, ok2 := repair2ByID(id); ok2 {
+			applyRepair2(w, id, d2)
+			return
+		}
 		if _, ok := repairByID(id); !ok {
 			js(w, map[string]any{"ok": false, "why": "مرفوض: بند إصلاح غير معروف."})
 			return
 		}
-		// البند مقفول لحد ما «جرّب وارجّع» ينجح على الجهاز ده.
-		if ok, why := trialGate(id); !ok {
-			js(w, map[string]any{"ok": false, "why": why})
-			return
-		}
-		// لو مطبّق خلاص، مفيش تنفيذ تاني: التراجع هو الخطوة المتاحة.
-		st, err := opsRepairState(id)
-		if err == nil && st.Applied {
-			js(w, map[string]any{"ok": false, "why": "البند مطبّق بالفعل. التراجع من كارت التراجع."})
-			return
-		}
-		prior, err := opsRepairApply(id)
-		if err != nil {
-			logEv("repair-apply-failed", map[string]any{"id": id})
-			js(w, map[string]any{"ok": false, "why": "مقدرتش أنفّذ البند: " + firstN(errWhy(err), 140)})
-			return
-		}
-		undoID := undoAddRepair(id, prior)
-		logEv("repair-apply", map[string]any{"id": id})
-		js(w, map[string]any{"ok": true, "undo_id": undoID, "applied": true})
+		js(w, repairApplyCatalogConfirmed(id))
 	}))
+}
+
+// repairApplyCatalogConfirmed: تنفيذ بند من كتالوج الإصلاح. مستخدم من اللوحة
+// (بعد موافقة صريحة) ومن القناة (بعد موافقة المستخدم على الشاشة) — نفس الكود
+// بالظبط، عشان مفيش نسختين من قواعد الأمان.
+func repairApplyCatalogConfirmed(id string) map[string]any {
+	// البند مقفول لحد ما «جرّب وارجّع» ينجح على الجهاز ده.
+	if ok, why := trialGate(id); !ok {
+		return map[string]any{"ok": false, "why": why}
+	}
+	// لو مطبّق خلاص، مفيش تنفيذ تاني: التراجع هو الخطوة المتاحة.
+	st, err := opsRepairState(id)
+	if err == nil && st.Applied {
+		return map[string]any{"ok": false, "why": "البند مطبّق بالفعل. التراجع من كارت التراجع."}
+	}
+	prior, err := opsRepairApply(id)
+	if err != nil {
+		logEv("repair-apply-failed", map[string]any{"id": id})
+		return map[string]any{"ok": false, "why": "مقدرتش أنفّذ البند: " + firstN(errWhy(err), 140)}
+	}
+	undoID := undoAddRepair(id, prior)
+	logEv("repair-apply", map[string]any{"id": id})
+	if def, ok := repairByID(id); ok {
+		appendOpsLog(opEntry{Kind: "repair", Item: def.Title, OK: true, UndoID: undoID})
+	}
+	return map[string]any{"ok": true, "undo_id": undoID, "applied": true}
+}
+
+// applyStartupRepair: إيقاف بند بدء تشغيل من داخل قايمة الإصلاح، بنفس قواعد
+// قسم التسريع: موافقة على الشاشة، تجربة ناجحة، قراءة الحالة قبل، وتسجيل
+// التراجع بالقيمة القديمة.
+func applyStartupRepair(w http.ResponseWriter, id string) {
+	name := strings.TrimSpace(strings.TrimPrefix(id, startupRepairPrefix))
+	if name == "" || len(name) > 200 {
+		js(w, map[string]any{"ok": false, "why": "مرفوض: اسم البند غير صالح."})
+		return
+	}
+	if ok, why := trialGate("speed:" + name); !ok {
+		js(w, map[string]any{"ok": false, "why": why})
+		return
+	}
+	rows, err := startupRowsForRepair()
+	if err != nil {
+		js(w, map[string]any{"ok": false, "why": "مش قادر أقرا بنود بدء التشغيل: " + firstN(errWhy(err), 120)})
+		return
+	}
+	before := ""
+	found := false
+	for _, x := range rows {
+		if x.Hive == "HKCU" && x.Name == name {
+			before, found = x.State, true
+			break
+		}
+	}
+	if !found {
+		js(w, map[string]any{"ok": false, "why": "البند مش موجود في بدء تشغيل المستخدم الحالي."})
+		return
+	}
+	if before == "off" {
+		js(w, map[string]any{"ok": false, "why": "البند متقفل بالفعل. التراجع من كارت التراجع."})
+		return
+	}
+	if err := startupSet("HKCU", name, "off"); err != nil {
+		logEv("repair-startup-apply-failed", nil)
+		js(w, map[string]any{"ok": false, "why": "مقدرتش أعدّل البند: " + firstN(errWhy(err), 120)})
+		return
+	}
+	undoID := undoAddSpeed(name, "HKCU", before)
+	logEv("repair-startup-apply", map[string]any{"before": before})
+	appendOpsLog(opEntry{Kind: "startup", Item: name, OK: true, UndoID: undoID})
+	js(w, map[string]any{"ok": true, "before": before, "after": "off", "undo_id": undoID, "applied": true})
+}
+
+// applyRepair2: تنفيذ بند من البنود الجديدة، بنفس بوابات البنود القديمة:
+// موافقة على الشاشة (اتأكدت قبل النداء)، تجربة ناجحة، وقراءة الحالة قبل.
+func applyRepair2(w http.ResponseWriter, id string, def repair2Def) {
+	if ok, why := trialGate(id); !ok {
+		js(w, map[string]any{"ok": false, "why": why})
+		return
+	}
+	st, err := opsRepair2State(id)
+	if err != nil {
+		js(w, map[string]any{"ok": false, "why": "مش قادر أقرا حالة البند: " + firstN(errWhy(err), 120)})
+		return
+	}
+	if st.Applied {
+		js(w, map[string]any{"ok": false, "why": "البند مطبّق بالفعل. التراجع من كارت التراجع."})
+		return
+	}
+	prior, measured, err := opsRepair2Apply(id)
+	if err != nil {
+		logEv("repair2-apply-failed", map[string]any{"id": id})
+		js(w, map[string]any{"ok": false, "why": "مقدرتش أنفّذ البند: " + firstN(errWhy(err), 140)})
+		return
+	}
+	undoID := undoAddRepair(id, prior)
+	logEv("repair2-apply", map[string]any{"id": id})
+	appendOpsLog(opEntry{Kind: "repair", Item: def.Title, OK: true, UndoID: undoID})
+	js(w, map[string]any{"ok": true, "undo_id": undoID, "applied": true, "measured": measured,
+		"before": st.Now, "after": st.Want})
 }

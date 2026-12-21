@@ -79,8 +79,12 @@ func TestElevationOnlyThroughUserClick(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(reg), `"/api/elevate"`) || !strings.Contains(string(reg), "elevateSelf()") {
-		t.Fatal("زرار الرفع مش موصول بهاندلر /api/elevate")
+	// 1.4.32: المسار موجود للتوافق، بس مابيفتحش نسخة تانية — بيرد بسبب واضح.
+	if !strings.Contains(string(reg), `"/api/elevate"`) {
+		t.Fatal("مفيش رد واضح على /api/elevate")
+	}
+	if strings.Contains(string(reg), "elevateSelf()") {
+		t.Fatal("مسار /api/elevate لسه بيفتح نسخة مرفوعة تانية")
 	}
 	mainSrc, err := os.ReadFile("main.go")
 	if err != nil {
