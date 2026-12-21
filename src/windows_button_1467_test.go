@@ -60,6 +60,13 @@ func TestWindowsInstallReadersUpdateButton(t *testing.T) {
 		t.Fatalf("تشغيل البرنامج: %v", err)
 	}
 	defer func() { _ = app.Process.Kill(); _, _ = app.Process.Wait() }()
+	// النسخة الجديدة بعد التحديث بتبقى شغالة بنفس الاسم (app.exe)، وبتقفل
+	// ملفها — لازم تتقفل قبل ما مجلد الاختبار يتمسح، وإلا التنضيف بيفشل.
+	t.Cleanup(func() {
+		killByName(t, "app.exe")
+		killByName(t, "LaptopToolbox.exe")
+		time.Sleep(2 * time.Second)
+	})
 
 	var in *instInfo
 	for i := 0; i < 120; i++ {
@@ -190,5 +197,5 @@ func TestWindowsInstallReadersUpdateButton(t *testing.T) {
 		t.Fatalf("زرار التحديث ما كملش: sha=%q marker=%q ver=%q port=%v", finalSHA, marker, ver, okPort)
 	}
 	t.Logf("REAL-WINDOWS update-button ok from=1.4.60 to=%s marker=%s port=%v", m.Version, filepath.Base(marker), okPort)
-	killByName(t, "LaptopToolbox.exe")
+	killByName(t, "app.exe")
 }
