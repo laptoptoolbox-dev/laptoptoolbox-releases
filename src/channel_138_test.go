@@ -27,8 +27,8 @@ import (
 // withChannel: يجهّز قناة مفتوحة على موضوع اختباري وشبكة وهمية.
 func withChannel(t *testing.T) (*capRT, func()) {
 	t.Helper()
-	oldOn := appCfg.ChannelOn
-	appCfg.ChannelOn = true
+	oldOff := appCfg.ChannelOff
+	appCfg.ChannelOff = false
 	// مفتاح نتائج اختباري، عشان publishResult تلاقي مين تشفّر له.
 	resPriv, err := ecdh.X25519().GenerateKey(rand.Reader)
 	if err != nil {
@@ -42,11 +42,11 @@ func withChannel(t *testing.T) (*capRT, func()) {
 	oldClient := channelHTTPClient()
 	setChannelClient(&http.Client{Transport: rt})
 	t.Cleanup(func() {
-		appCfg.ChannelOn = oldOn
+		appCfg.ChannelOff = oldOff
 		setChannelClient(oldClient)
 		_ = os.Remove(chanIDPath())
 	})
-	return rt, func() { appCfg.ChannelOn = oldOn }
+	return rt, func() { appCfg.ChannelOff = oldOff }
 }
 
 func mkCmd(t *testing.T, id, cmd, dev string, issued time.Time, life time.Duration) *command {
@@ -171,9 +171,9 @@ func TestCommandForAnotherDeviceRejected(t *testing.T) {
 
 // القناة مقفولة افتراضيًا: مفيش أي طلب شبكة وهي مقفولة.
 func TestChannelClosedByDefaultNoTraffic(t *testing.T) {
-	oldOn := appCfg.ChannelOn
-	appCfg.ChannelOn = false
-	t.Cleanup(func() { appCfg.ChannelOn = oldOn })
+	oldOff := appCfg.ChannelOff
+	appCfg.ChannelOff = true
+	t.Cleanup(func() { appCfg.ChannelOff = oldOff })
 	rt := &capRT{}
 	oldClient := channelHTTPClient()
 	setChannelClient(&http.Client{Transport: rt})

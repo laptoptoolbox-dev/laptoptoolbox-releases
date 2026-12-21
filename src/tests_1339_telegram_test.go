@@ -30,8 +30,11 @@ func tgSetup(t *testing.T) (*[]url.Values, func()) {
 	dir := t.TempDir()
 	oldDir := dataDirPath()
 	setDataDir(dir)
-	// أول تشغيل: ملف الإعدادات بيتكتب صريح (التقرير مفعّل افتراضيًا).
+	// 1.4.39: التقرير مقفول افتراضيًا — الاختبارات دي بتفعّله صريح.
 	_, _, _ = autoState()
+	if err := setAutoReportEnabled(true); err != nil {
+		t.Fatal(err)
+	}
 	oldBase := telegramBase
 	oldClient := channelHTTPClient()
 
@@ -194,6 +197,9 @@ func TestTelegramFailureFallsBackToNtfy(t *testing.T) {
 	oldDir := dataDirPath()
 	setDataDir(dir)
 	_, _, _ = autoState()
+	if err := setAutoReportEnabled(true); err != nil {
+		t.Fatal(err)
+	}
 	oldBase, oldNtfy, oldClient := telegramBase, ntfyBase, channelHTTPClient()
 	defer func() {
 		setChannelClient(oldClient)
