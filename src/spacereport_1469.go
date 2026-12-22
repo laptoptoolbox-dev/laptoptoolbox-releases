@@ -75,8 +75,9 @@ func measureDirItem(id, name, path string, limit time.Duration, moveable bool, n
 	if _, err := os.Stat(path); err != nil {
 		return it
 	}
-	n, ok, _ := dirSize(path, limit)
-	if ok {
+	// dirSize بيرجّع (الحجم، جزئي، موجود) — الموجود هو التالت مش التاني.
+	n, _, found := dirSize(path, limit)
+	if found {
 		it.Bytes, it.Measured = n, true
 	}
 	return it
