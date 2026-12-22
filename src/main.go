@@ -30,7 +30,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-var version = "1.4.68"
+var version = "1.4.70"
 
 const GB = 1 << 30
 const MB = 1 << 20
@@ -1952,6 +1952,14 @@ func main() {
 	b := make([]byte, 16)
 	rand.Read(b)
 	token = hex.EncodeToString(b)
+	// 1.4.68/1.4.69: مفيش أي تذكرة دخول بتتكتب في السجل. ملف التذكرة بيتكتب
+	// بدري — قبل البورت وقبل اللوحة — فلو البرنامج وقف قبل ما يخدم، الملف
+	// يبان والاختبار يعرف السبب بدل ما يستنى عبث.
+	if p := panelTicketFilePath(); p != "" {
+		if err := writePanelTicketFile(p, newTicket()); err != nil {
+			logEv("panel-ticket-fail", map[string]any{"err": err.Error()})
+		}
+	}
 	lastPing.Store(time.Now().UnixNano())
 	rCode = rNewCode()
 	ln, port, err := bindPanel(prefPort, killedOther)
@@ -2026,14 +2034,6 @@ func main() {
 		logEv("update-result", map[string]any{"ok": false, "why": res.Why})
 	}
 	entry := fmt.Sprintf("http://127.0.0.1:%d/t/%s", port, newTicket())
-	// 1.4.68: مفيش أي تذكرة دخول بتتكتب في السجل — أي حد يقرا السجل كان يقدر
-	// يفتح اللوحة كلها. اللي محتاج يوصل للوحة برمجيًا (اختبار أو دعم) بيطلب
-	// ملف تذكرة بمسار خاص، الملف صلاحيته 0600 وبيتشال أول استخدام أو بعد ٢٠ ثانية.
-	if p := panelTicketFilePath(); p != "" {
-		if err := writePanelTicketFile(p, newTicket()); err != nil {
-			logEv("panel-ticket-fail", map[string]any{"err": err.Error()})
-		}
-	}
 	if !openPanel(entry) {
 		logEv("panel-open-failed", map[string]any{"port": port})
 		fatalBox(panelOpenFailureMsg(port))
@@ -2043,6 +2043,9 @@ func main() {
 	writeStartupMarker(port)
 	// 1.3.24: لو المستخدم وافق على بند وطلب رفعه، النسخة المرفوعة بتنفّذه مرة واحدة.
 	go autoRunPendingClean()
+	// 1.4.69: أول تشغيل بيقيس المساحة ويكتب التقرير لوحده — القرار المعلّق محتاج
+	// أرقام من الجهاز، والجهاز مش بيرد على القناة.
+	go maybeSpaceReportFirstRun()
 	// قفل البرنامج لما تاب اللوحة يسكت (مفيش خدمة في الخلفية ومفيش تشغيل تلقائي مع ويندوز).
 	// استثناء واحد: لو فيه جلسة تحكم شغالة، البرنامج بيفضل شغال من غير نافذة لحد ما الجلسة تخلص
 	// (أقصاها 20 دقيقة) وبعدها بيقف لوحده. ولو حاولت تقفل التاب وانت في جلسة، المتصفح بيسألك الأول.
