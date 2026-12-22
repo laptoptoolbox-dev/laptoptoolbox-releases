@@ -89,7 +89,8 @@ func TestTakeOverFailsWithReasonWhenTerminateFails(t *testing.T) {
 	if !strings.Contains(why, "777") || !strings.Contains(why, "access denied") {
 		t.Fatalf("السبب مش واضح: %q", why)
 	}
-	if !strings.Contains(takeOverFailedMsg(why), "ريستارت") {
+	// 1.4.43: آخر حل بقى أمر إغلاق يدوي واضح بدل «اعمل ريستارت».
+	if !strings.Contains(takeOverFailedMsg(why, 777, false), "taskkill") {
 		t.Fatal("رسالة الفشل لازم تقول آخر حل")
 	}
 }
@@ -108,7 +109,7 @@ func TestTakeOverWithoutInstanceFile(t *testing.T) {
 
 // ٥) رسالة الفشل ما تقولش «تم» ولا توعد بحاجة.
 func TestTakeOverFailedMsgIsHonest(t *testing.T) {
-	m := takeOverFailedMsg("النسخة القديمة مشغولة (409)")
+	m := takeOverFailedMsg("النسخة القديمة مشغولة (409)", 777, false)
 	if !strings.Contains(m, "409") {
 		t.Fatalf("الرسالة لازم فيها السبب: %q", m)
 	}

@@ -4,101 +4,34 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
 
-func TestNormalNeverRequestsExitFromElevated(t *testing.T) {
-	if mismatchPlanFor(true) != planTerminateNormal {
-		t.Fatal("النسخة المرفوعة مش هي اللي بتاخد المكان")
+// 1.4.32: مفيش زرار «اقفل وحدّث» ومفيش مسار بيرجّع نسخة عادية. التحديث بيحصل
+// في النسخة المرفوعة نفسها، والمسار الوحيد للخروج هو /api/exit المحمي بالسر.
+func TestNoCloseAndUpdateRoute(t *testing.T) {
+	mux := http.NewServeMux()
+	registerStartupHandlers(mux)
+	r := httptest.NewRequest("POST", "/api/close-and-update", nil)
+	r.RemoteAddr = "127.0.0.1:5555"
+	r.Host = "127.0.0.1:8099"
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, r)
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("المسار لسه موجود ورد %d — المفروض 404", w.Code)
 	}
-	if mismatchPlanFor(false) != planTellUser {
-		t.Fatal("النسخة العادية بتحاول تنهي المرفوعة — ده ممنوع")
-	}
-	for _, f := range []string{"main.go", "instance.go", "startup_register.go", "channel.go", "update.go"} {
+	for _, f := range []string{"startup_register.go", "main.go", "ui/app.js", "ui/index.html"} {
 		b, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(string(b), "requestExit(") {
-			t.Fatalf("%s لسه فيه مسار بيطلب خروج نسخة تانية", f)
+		if strings.Contains(string(b), "close-and-update") || strings.Contains(string(b), "bcloseupd") {
+			t.Fatalf("%s لسه فيه مسار «اقفل وحدّث»", f)
 		}
-	}
-}
-
-func TestCloseAndUpdateWaitsForNormalInstance(t *testing.T) {
-	spawned := false
-	err := handoffUpdate(handoffOps{
-		spawn:     func() error { spawned = true; return nil },
-		release:   func() {},
-		closePort: func() {},
-		waitNew:   func() bool { return false },
-		reopen:    func() error { return nil },
-		acquire:   func() {},
-	})
-	if !spawned {
-		t.Fatal("ماحاولتش تفتح نسخة عادية")
-	}
-	if err == nil {
-		t.Fatal("العادية ما ردّتش وبرضه اتقال إن العملية تمت")
-	}
-	if !strings.Contains(err.Error(), "ريستارت") {
-		t.Fatalf("رسالة الفشل مش بتقول للمستخدم يعمل إيه: %q", err.Error())
-	}
-	if err := handoffUpdate(handoffOps{
-		spawn:     func() error { return nil },
-		release:   func() {},
-		closePort: func() {},
-		waitNew:   func() bool { return true },
-		reopen:    func() error { return nil },
-		acquire:   func() {},
-	}); err != nil {
-		t.Fatalf("العادية ردّت وبرضه فشل: %v", err)
-	}
-}
-
-func TestCloseAndUpdateEndpoint(t *testing.T) {
-	oldSecret := token
-	token = "tkn"
-	oldElev := elevState
-	defer func() { token = oldSecret; elevState = oldElev }()
-
-	mux := http.NewServeMux()
-	registerStartupHandlers(mux)
-
-	post := func() map[string]any {
-		r := httptest.NewRequest("POST", "/api/close-and-update", nil)
-		r.RemoteAddr = "127.0.0.1:5555"
-		r.Host = "127.0.0.1:8099"
-		r.AddCookie(&http.Cookie{Name: "lc", Value: token})
-		w := httptest.NewRecorder()
-		mux.ServeHTTP(w, r)
-		var res map[string]any
-		json.Unmarshal(w.Body.Bytes(), &res)
-		return res
-	}
-
-	elevState = func() (bool, bool, string) { return false, true, "" }
-	res := post()
-	if res["ok"] != false {
-		t.Fatalf("نسخة عادية ادّعت إنها هتقفل وتحدّث: %v", res)
-	}
-	if why, _ := res["why"].(string); !strings.Contains(why, "عادي") {
-		t.Fatalf("الرد مش بيشرح إن التحديث عادي: %v", res)
-	}
-
-	elevState = func() (bool, bool, string) { return true, true, "" }
-	res2 := post()
-	if res2["ok"] != false {
-		t.Fatalf("ادّعى نجاح وهو مش قادر يفتح نسخة عادية: %v", res2)
-	}
-	if why, _ := res2["why"].(string); why == "" {
-		t.Fatal("فشل من غير سبب")
 	}
 }
 
@@ -169,47 +102,4 @@ func TestTakeoverFlagWaitsForLock(t *testing.T) {
 	if waitForLock(func() bool { return false }, 2, func() {}) {
 		t.Fatal("ادّعى إنه خد القفل وهو مرفوض")
 	}
-}
-
-func TestCloseAndUpdateSucceedsWhenNormalInstanceAnswers(t *testing.T) {
-	dir := t.TempDir()
-	oldDir := dataDirPath()
-	setDataDir(dir)
-	oldSpawn, oldPort, oldElev, oldToken := spawnDeElevated, closeUpdatePort, elevState, token
-	defer func() {
-		setDataDir(oldDir)
-		spawnDeElevated, closeUpdatePort, elevState, token = oldSpawn, oldPort, oldElev, oldToken
-	}()
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(204) }))
-	defer srv.Close()
-	u, _ := url.Parse(srv.URL)
-	port, _ := strconv.Atoi(u.Port())
-
-	b, _ := json.Marshal(instInfo{Port: port, Secret: "s", Pid: 1, Exe: "x"})
-	if err := os.WriteFile(filepath.Join(dir, "instance.json"), b, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	spawnDeElevated = func(string) error { return nil }
-	oldExit := exitAfterClose
-	exitAfterClose = func() {}
-	defer func() { exitAfterClose = oldExit }()
-	closeUpdatePort = func() int { return port }
-	elevState = func() (bool, bool, string) { return true, true, "" }
-	token = "tkn"
-
-	mux := http.NewServeMux()
-	registerStartupHandlers(mux)
-	r := httptest.NewRequest("POST", "/api/close-and-update", nil)
-	r.RemoteAddr = "127.0.0.1:5555"
-	r.Host = "127.0.0.1:8099"
-	r.AddCookie(&http.Cookie{Name: "lc", Value: token})
-	w := httptest.NewRecorder()
-	mux.ServeHTTP(w, r)
-	var res map[string]any
-	json.Unmarshal(w.Body.Bytes(), &res)
-	if res["ok"] != true {
-		t.Fatalf("العادية بترد على البورت وبرضه الزرار فشل: %v", res)
-	}
-	time.Sleep(400 * time.Millisecond)
 }
