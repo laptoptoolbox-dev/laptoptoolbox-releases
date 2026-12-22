@@ -102,6 +102,14 @@ func TestPanelTicketNoTicketInLogByDefault(t *testing.T) {
 	if strings.Contains(s, "panel-entry") || strings.Contains(s, "/t/") {
 		t.Fatalf("السجل فيه أثر تذكرة دخول والحالة الافتراضية مفروض مقفولة")
 	}
+	// توكن صناعي: بنزرعه في السجل ونشوف هل بيفتح اللوحة. الرقم ده لازم يكون
+	// ١ على الأقل — قبل كده كان صفر ومفيش حاجة بتتقاس.
+	synthetic := "0123456789abcdef0123456789abcdef"
+	if err := os.WriteFile(logPath, append(raw, []byte(`{"t":"x","ev":"probe","ticket":"`+synthetic+`"}`+"\n")...), 0o600); err != nil {
+		t.Fatalf("زرع التوكن الصناعي: %v", err)
+	}
+	raw, _ = os.ReadFile(logPath)
+	s = string(raw)
 	// أي توكن سداسي في السجل: لو فتح اللوحة يبقى الباب مفتوح.
 	re := regexp.MustCompile(`[0-9a-f]{32}`)
 	jar, _ := cookiejar.New(nil)
@@ -120,6 +128,9 @@ func TestPanelTicketNoTicketInLogByDefault(t *testing.T) {
 		}
 	}
 	t.Logf("PANEL-TICKET default-off ok tokens_checked=%d", checked)
+	if checked == 0 {
+		t.Fatal("مفيش أي توكن اتجرّب على باب الدخول — الاختبار مش بيقيس حاجة")
+	}
 }
 
 // لما يتطلب الأمر: ملف بصلاحية 0600، مرة واحدة، ويتشال بعد الاستخدام.
