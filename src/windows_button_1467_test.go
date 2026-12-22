@@ -69,6 +69,23 @@ func TestWindowsInstallReadersUpdateButton(t *testing.T) {
 		time.Sleep(2 * time.Second)
 	})
 
+	// التذكرة بتتقرا فورًا بعد الإطلاق: الملف بيتشال بعد ٢٠ ثانية (عمر التذكرة)،
+	// فلو استنينا اللوحة الأول ممكن نلاقيه اتشال على رنر بطيء.
+	ticket := ""
+	for i := 0; i < 160 && ticket == ""; i++ {
+		if b, err := os.ReadFile(ticketFile); err == nil {
+			if tk := strings.TrimSpace(string(b)); len(tk) == 32 {
+				ticket = tk
+			}
+		}
+		if ticket == "" {
+			time.Sleep(200 * time.Millisecond)
+		}
+	}
+	if ticket == "" {
+		t.Fatal("مفيش ملف تذكرة دخول — مفيش طريق للوحة")
+	}
+
 	var in *instInfo
 	for i := 0; i < 120; i++ {
 		if got := readInstance(); got != nil && got.Pid == app.Process.Pid {
@@ -96,21 +113,8 @@ func TestWindowsInstallReadersUpdateButton(t *testing.T) {
 		t.Fatal("لوحة البرنامج ما بقتش ترد")
 	}
 
-	// تذكرة الدخول من الملف اللي البرنامج بيكتبه (صلاحية 0600، لمرة واحدة).
-	entry := ""
-	for i := 0; i < 120 && entry == ""; i++ {
-		if b, err := os.ReadFile(ticketFile); err == nil {
-			if tk := strings.TrimSpace(string(b)); len(tk) == 32 {
-				entry = "http://127.0.0.1:" + strconv.Itoa(in.Port) + "/t/" + tk
-			}
-		}
-		if entry == "" {
-			time.Sleep(250 * time.Millisecond)
-		}
-	}
-	if entry == "" {
-		t.Fatal("مفيش ملف تذكرة دخول — مفيش طريق للوحة")
-	}
+	// تذكرة الدخول اللي اتقرات فور الإطلاق.
+	entry := "http://127.0.0.1:" + strconv.Itoa(in.Port) + "/t/" + ticket
 	// ومفيش أي تذكرة في السجل: ده اللي كان بيتفتح بيه اللوحة قبل 1.4.68.
 	if b, err := os.ReadFile(filepath.Join(data, "app.log")); err == nil {
 		if strings.Contains(string(b), "/t/") || strings.Contains(string(b), "panel-entry") {
