@@ -83,6 +83,15 @@ func TestWindowsInstallReadersUpdateButton(t *testing.T) {
 		}
 	}
 	if ticket == "" {
+		if b, err := os.ReadFile(filepath.Join(data, "app.log")); err == nil {
+			lines := strings.Split(strings.TrimSpace(string(b)), "\n")
+			if len(lines) > 8 {
+				lines = lines[len(lines)-8:]
+			}
+			t.Logf("APP-LOG-TAIL %s", strings.Join(lines, " | "))
+		} else {
+			t.Logf("APP-LOG-TAIL (مفيش سجل: %v)", err)
+		}
 		t.Fatal("مفيش ملف تذكرة دخول — مفيش طريق للوحة")
 	}
 
