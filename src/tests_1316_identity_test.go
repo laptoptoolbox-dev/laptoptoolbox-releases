@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -60,43 +61,26 @@ func TestResponderIdentity(t *testing.T) {
 	}
 }
 
-// T3) اتجاهي اختلاف الصلاحية + الحالة المجهولة مابتطلعش رسالة اتهام.
+// T3) 1.4.32: نسخة واحدة. أي نسخة شغالة بترد معناها «افتح لوحتها واقفل بهدوء»،
+// في كل اتجاهات الصلاحية والإصدار. مفيش ديالوج اتهام ومفيش استلام.
 func TestPlanStartupBothDirections(t *testing.T) {
 	runningNormal := func() (bool, string, bool) { return true, version, false }
 	runningElevated := func() (bool, string, bool) { return true, version, true }
+	unknownVer := func() (bool, string, bool) { return true, "", false }
 
-	old := elevKnownFn
-	defer func() { elevKnownFn = old }()
-	elevKnownFn = func() bool { return true }
-
-	// 1.3.19: المرفوعة بتستلم اللوحة (actTakeOver) بدل ما تقفل بديالوج.
-	if got := planStartup(false, runningNormal, func() bool { return true }); got != actTakeOver {
-		t.Fatalf("شغّلناها كمسؤول والشغالة عادية: النتيجة %v مش actTakeOver", got)
-	}
-	if got := planStartup(false, runningElevated, func() bool { return false }); got != actExitPrivMismatch {
-		t.Fatalf("شغّلناها عادية والشغالة كمسؤول: النتيجة %v مش actExitPrivMismatch", got)
-	}
-	if got := planStartup(false, runningElevated, func() bool { return true }); got != actExitFocused {
-		t.Fatalf("نفس الصلاحية: النتيجة %v مش actExitFocused", got)
-	}
-
-	// صلاحية مجهولة: مالناش حق نتهم، والقرار يبقى «اقفل إحنا».
-	elevKnownFn = func() bool { return false }
-	if got := planStartup(false, runningNormal, func() bool { return true }); got != actExitFocused {
-		t.Fatalf("صلاحية مجهولة طلّعت قرار %v بدل actExitFocused", got)
-	}
-}
-
-// T3-ب) رسالة اختلاف الصلاحية لازم تقول للمستخدم يعمل إيه، في الاتجاهين.
-func TestPrivMismatchMessageActionable(t *testing.T) {
-	up := privMismatchMsg(true)
-	down := privMismatchMsg(false)
-	if up == down || up == "" || down == "" {
-		t.Fatal("الاتجاهين بيدّوا نفس الرسالة أو رسالة فاضية")
-	}
-	for _, m := range []string{up, down} {
-		if !strings.Contains(m, "اقفل وحدّث") && !strings.Contains(m, "شغّلني كمسؤول") && !strings.Contains(m, "اللوحة المفتوحة") {
-			t.Fatalf("الرسالة مش بتقول للمستخدم يعمل إيه: %q", m)
+	for _, c := range []struct {
+		name   string
+		reopen func() (bool, string, bool)
+		weElev bool
+	}{
+		{"شغّلناها مرفوعة والشغالة عادية", runningNormal, true},
+		{"شغّلناها عادية والشغالة مرفوعة", runningElevated, false},
+		{"الاتنين مرفوعين", runningElevated, true},
+		{"الاتنين عاديين", runningNormal, false},
+		{"الشغالة مش بتقول رقمها", unknownVer, true},
+	} {
+		if got := planStartup(false, c.reopen, func() bool { return c.weElev }); got != actExitFocused {
+			t.Fatalf("%s: النتيجة %v مش actExitFocused", c.name, got)
 		}
 	}
 }
@@ -114,22 +98,24 @@ func TestAdminItemsStillNeedClickWhenElevated(t *testing.T) {
 	}
 }
 
-// T7) الحادثة الأصلية: نسخة عادية شغالة، والمستخدم شغّل نسخة كمسؤول،
-// فالجديدة كانت بتقفل في صمت.
+// T7) الحادثة الأصلية: نسخة شغالة، والمستخدم شغّل نسخة تانية مرفوعة.
+// 1.4.32: الجديدة بتروح على اللوحة المفتوحة وتقفل — مش خروج صامت في الفراغ،
+// ومش ديالوج خطأ.
 func TestOriginalIncidentNoSilentExit(t *testing.T) {
-	old := elevKnownFn
-	defer func() { elevKnownFn = old }()
-	elevKnownFn = func() bool { return true }
-
 	running := func() (bool, string, bool) { return true, version, false }
-	// 1.3.19: القرار بقى «استلم اللوحة» بدل ديالوج وقفل. نفس الضمان المطلوب
-	// (مفيش خروج صامت) بس من غير ما النسخة المرفوعة تقف.
 	got := planStartup(false, running, func() bool { return true })
-	if got != actTakeOver {
+	if got != actExitFocused {
 		t.Fatalf("الحادثة الأصلية مش متغطية: القرار %v", got)
 	}
-	if strings.TrimSpace(takeOverFailedMsg("")) == "" {
-		t.Fatal("القرار مالوش رسالة — يعني خروج صامت تاني")
+	b, err := os.ReadFile("main.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), "case actExitFocused:") {
+		t.Fatal("actExitFocused مش موجود في main.go")
+	}
+	if strings.Contains(string(b), "takeOverFailedMsg(") && strings.Contains(string(b), "case actExitFocused:\n\t\t\tfatalBox") {
+		t.Fatal("مسار actExitFocused بيطلع رسالة — لازم يخرج بهدوء")
 	}
 }
 

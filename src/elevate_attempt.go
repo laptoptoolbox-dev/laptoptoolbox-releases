@@ -53,8 +53,8 @@ func elevationMessage(a elevationAttempt) string {
 
 // elevFailReasons: أسباب فشل النسخة المرفوعة اللي بتتكتب في السجل، بالعربي.
 var elevFailReasons = map[string]string{
-	"port-busy":                "البورت 8099 كان مشغول من برنامج تاني",
-	"port-busy-after-takeover": "البورت 8099 ما تحررش بعد قفل النسخة القديمة",
+	"port-busy":                "البورت المفضل كان مش متاح (برنامج تاني واخده)",
+	"port-busy-after-takeover": "البورت المفضل ما تحررش بعد قفل النسخة القديمة",
 	"priv-mismatch":            "كانت فيه نسخة تانية شغالة بصلاحية مختلفة",
 	"app-second-copy-silent":   "كانت فيه نسخة تانية ماسكة اللوحة",
 	"older-instance-running":   "كانت فيه نسخة أقدم ماسكة اللوحة",

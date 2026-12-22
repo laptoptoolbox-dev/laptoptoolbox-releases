@@ -96,6 +96,9 @@ func TestStageNoPlanWritesResultAndRestarts(t *testing.T) {
 	oldFallback := stageFallbackExe
 	stageFallbackExe = fake
 	t.Cleanup(func() { stageFallbackExe = oldFallback })
+	oldExe := exePathOf
+	exePathOf = func() (string, error) { return fake, nil }
+	t.Cleanup(func() { exePathOf = oldExe })
 	_ = os.Remove(planPath())
 
 	if err := runUpdateStage(time.Now(), version); err == nil {

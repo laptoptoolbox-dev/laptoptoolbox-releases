@@ -110,7 +110,8 @@ func TestElevationUsesShellExecuteExAndLogs(t *testing.T) {
 	}
 }
 
-// TestSoftwareDistributionNoteIsHonest: البند لازم يقول إن اللي هيتحذف أقدم من ٤٨ ساعة بس.
+// TestSoftwareDistributionNoteIsHonest: 1.4.58 — النص لازم يقول إن مفيش شرط عمر،
+// وإن الملف المستخدم بيتخطى وبيتسجل.
 func TestSoftwareDistributionNoteIsHonest(t *testing.T) {
 	var note string
 	for _, it := range cleanItems() {
@@ -121,7 +122,7 @@ func TestSoftwareDistributionNoteIsHonest(t *testing.T) {
 	if note == "" {
 		t.Fatal("بند SoftwareDistribution مش موجود")
 	}
-	for _, want := range []string{"٤٨ ساعة", "المقفولة بتتترك", "أقل من الحجم المعروض"} {
+	for _, want := range []string{"مفيش شرط عمر", "بيتخطى", "بيتسجل"} {
 		if !strings.Contains(note, want) {
 			t.Fatalf("الملاحظة مش فيها %q: %s", want, note)
 		}

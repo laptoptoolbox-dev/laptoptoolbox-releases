@@ -25,6 +25,15 @@ case "$URL" in
   *) echo "خطأ: عنوان المانيفست لازم يبدأ بـ https:// — البناء مرفوض." >&2; exit 1 ;;
 esac
 
+# 1.4.68 (ملاحظة الـQA): البناء بأداة غير المثبتة في go.mod بيطلع ملف مختلف
+# (GOTOOLCHAIN=go1.22.12 طلع 13,890,048 بايت ببصمة تانية). البناء بيتوقف.
+PIN="$(awk '$1=="toolchain"{print $2}' go.mod)"
+GOT="$(go env GOVERSION)"
+if [ -n "$PIN" ] && [ "$GOT" != "$PIN" ]; then
+  echo "خطأ: البناء شغّال بـ$GOT والـgo.mod مثبّت $PIN — البناء مرفوض." >&2
+  exit 1
+fi
+
 export CGO_ENABLED=0
 export GOOS=windows
 export GOARCH=amd64
@@ -35,6 +44,22 @@ go build -trimpath -buildvcs=false -ldflags "-s -w -H=windowsgui -X main.default
 N=$(grep -ao "$URL" "$OUT" | wc -l | tr -d ' ')
 if [ "$N" = "0" ]; then
   echo "خطأ: العنوان مش موجود جوه الملف التنفيذي — البناء مرفوض ومش بيتسلّم." >&2
+  rm -f "$OUT"
+  exit 1
+fi
+
+# المانيفست اللي بيتنفّذ فعلًا هو اللي مدمج في الـexe من الـsyso، مش ملف
+# app.manifest النصي. البوابة رفضت بناءً كان الملف النصي فيه requireAdministrator
+# والـsyso لسه asInvoker — فالفحص هنا على الملف الناتج نفسه، ومقارن بالملف النصي.
+WANT_LEVEL=$(grep -o 'requestedExecutionLevel level="[a-zA-Z]*"' app.manifest | sed 's/.*level="//; s/"//')
+if [ -z "$WANT_LEVEL" ]; then
+  echo "خطأ: مفيش requestedExecutionLevel في app.manifest — البناء مرفوض." >&2
+  rm -f "$OUT"
+  exit 1
+fi
+GOT_LEVEL=$(grep -ao 'requestedExecutionLevel level="[a-zA-Z]*"' "$OUT" | sed 's/.*level="//; s/"//' | head -1)
+if [ "$GOT_LEVEL" != "$WANT_LEVEL" ]; then
+  echo "خطأ: المانيفست المدمج «$GOT_LEVEL» مش زي app.manifest «$WANT_LEVEL» — البناء مرفوض." >&2
   rm -f "$OUT"
   exit 1
 fi
