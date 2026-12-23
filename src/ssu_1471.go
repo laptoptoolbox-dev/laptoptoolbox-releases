@@ -70,11 +70,20 @@ func ssuVerdict(ssu string) (ok bool, why string) {
 		" افتح Windows Update، خلّص التحديثات، وبعدها ارجع ثبّت الحزمة."
 }
 
-// ssuCurrent: نسخة الـSSU على الجهاز من الريجستري (CBS\Version).
+// ssuCurrent: نسخة الـSSU على الجهاز — من الريجستري، ولو مش موجودة من قائمة
+// حزم dism (المصدر اللي بيشتغل على كل نسخ ويندوز، بما فيها السيرفر).
 func ssuCurrent() (string, bool) {
 	if runtime.GOOS != "windows" {
 		return "", false
 	}
+	if v, ok := ssuFromRegistry(); ok {
+		return v, true
+	}
+	return ssuFromDism()
+}
+
+// ssuFromRegistry: مفتاح CBS\Version — أسرع طريق على ويندوز 10/11.
+func ssuFromRegistry() (string, bool) {
 	key := `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Version`
 	res := runCmdTimeout("reg", []string{"query", key, "/ve"}, nil, 8*time.Second)
 	if res.Code != 0 {
@@ -94,6 +103,26 @@ func ssuCurrent() (string, bool) {
 		return "", false
 	}
 	return v, true
+}
+
+// ssuFromDism: اسم حزمة الـServicing Stack في قائمة الحزم — ده الرقم اللي
+// ويندوز نفسه بيحكم بيه على الحزمة التجميعية.
+var ssuPkgRe = regexp.MustCompile(`Package_for_ServicingStack[^\s]*?~(\d+\.\d+\.\d+\.\d+)`)
+
+func ssuFromDism() (string, bool) {
+	res := runCmdTimeout("dism", dismProbeArgs(), nil, 90*time.Second)
+	if res.Code != 0 && res.Out == "" {
+		return "", false
+	}
+	out := decodeCmdOut(res.Out)
+	m := ssuPkgRe.FindStringSubmatch(out)
+	if m == nil {
+		return "", false
+	}
+	if _, _, ok := parseSSU(m[1]); !ok {
+		return "", false
+	}
+	return m[1], true
 }
 
 // ssuGate: البوابة اللي بتتنادى قبل التثبيت. ok=false معناه وقف بالسبب.
