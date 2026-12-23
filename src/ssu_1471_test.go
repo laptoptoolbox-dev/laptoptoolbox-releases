@@ -65,3 +65,30 @@ func TestSSURoutesRegistered(t *testing.T) {
 		t.Fatalf("/api/ssu لازم يرد 200، رد %d", code)
 	}
 }
+
+// 1.4.71: اسم حزمة dism شكله مختلف عن الريجستري، والقراءة الغلط بتخلي الفحص
+// يعدّي وهو مش فاهم حاجة.
+func TestParseSSUBothFormats(t *testing.T) {
+	cases := []struct {
+		in       string
+		build    int
+		revision int
+	}{
+		{"10.0.19041.3636", 19041, 3636},
+		{"10.0.19045.4000", 19045, 4000},
+		{"26100.34029.1.15", 26100, 34029},
+		{"19041.3570.1.12", 19041, 3570},
+	}
+	for _, c := range cases {
+		b, r, ok := parseSSU(c.in)
+		if !ok || b != c.build || r != c.revision {
+			t.Fatalf("%q → (%d,%d,%v)، المفروض (%d,%d,true)", c.in, b, r, ok, c.build, c.revision)
+		}
+	}
+	if _, _, ok := parseSSU("مش رقم"); ok {
+		t.Fatal("نص مش رقم مايتقريش")
+	}
+	if ok, _ := ssuVerdict("19041.3570.1.12"); ok {
+		t.Fatal("SSU قديم بصيغة dism لازم يوقف التثبيت")
+	}
+}

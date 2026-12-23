@@ -38,18 +38,30 @@ var errWindowsUpdateOpen = errors.New("مقدرتش أفتح صفحة Windows Up
 
 var ssuVerRe = regexp.MustCompile(`(\d+)\.(\d+)\.(\d+)\.(\d+)`)
 
-// parseSSU: "10.0.19041.3636" → (build=19041, revision=3636).
+// parseSSU: بيفهم شكلين:
+//   - "10.0.19041.3636" (الريجستري: major.minor.build.revision)
+//   - "26100.34029.1.15" (اسم حزمة dism: build.revision.servicing.ssu)
+//
+// الأول بيتعرف عليه بالجزء الأول = 10، والتاني بالجزء الأول > 10000.
 func parseSSU(s string) (build, revision int, ok bool) {
 	m := ssuVerRe.FindStringSubmatch(s)
 	if m == nil {
 		return 0, 0, false
 	}
-	b, e1 := strconv.Atoi(m[3])
-	r, e2 := strconv.Atoi(m[4])
-	if e1 != nil || e2 != nil {
+	p0, e0 := strconv.Atoi(m[1])
+	p1, e1 := strconv.Atoi(m[2])
+	p2, e2 := strconv.Atoi(m[3])
+	p3, e3 := strconv.Atoi(m[4])
+	if e0 != nil || e1 != nil || e2 != nil || e3 != nil {
 		return 0, 0, false
 	}
-	return b, r, true
+	if p0 == 10 && p2 > 10000 {
+		return p2, p3, true
+	}
+	if p0 > 10000 {
+		return p0, p1, true
+	}
+	return 0, 0, false
 }
 
 // ssuVerdict: هل الـSSU كفاية؟ بيرجّع ok=false مع سبب عربي لما يكون أقدم.
