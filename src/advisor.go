@@ -284,15 +284,6 @@ func advisorFindings(m advisorMetrics, now time.Time, learned map[string]int) []
 				Confidence: "قاعدة ثابتة: أقل من " + ftoa(minPSVersion, 1), Tab: "tools",
 			})
 		}
-		if m.Admin {
-			out = append(out, advisorFinding{
-				ID: "running_admin", Level: levelLow, Title: "البرنامج يعمل كمسؤول",
-				Found:      "البرنامج شغال بصلاحية مسؤول.",
-				Why:        "في الوضع ده التحديث الذاتي مرفوض عندنا، وأي برنامج بيشتغل بصلاحية مسؤول بيبقى أخطر لو حصل خطأ.",
-				Step:       "اقفل البرنامج وافتحه عاديًا (من غير «تشغيل كمسؤول»)، إلا لو محتاج صلاحية مسؤول لخطوة معينة.",
-				Confidence: "قاعدة ثابتة: علامة المسؤول ظاهرة",
-			})
-		}
 	} else {
 		out = append(out, advisorFinding{
 			ID: "env_unknown", Level: levelNone, Title: "بيئة الفحص",

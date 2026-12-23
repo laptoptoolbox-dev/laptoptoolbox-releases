@@ -12,17 +12,23 @@ import (
 	"time"
 )
 
-// (أ-١) النص والكود متطابقين على ٤٨ ساعة.
+// (أ-١) 1.4.57 (طلب المستخدم): مفيش شرط عمر خلاص — النص والكود متطابقين
+// على «كل الملفات اللي مش مستخدمة»، والملف المستخدم بيتخطى وبيتسجل.
 func TestSwdistMinAgeMatchesItsPromise(t *testing.T) {
-	it, ok := findItem("swdist")
-	if !ok {
-		t.Fatal("بند swdist مش موجود")
-	}
-	if it.MinAge < 48*time.Hour {
-		t.Fatalf("النص بيوعد بـ٤٨ ساعة والكود MinAge = %v — وعد مش صح", it.MinAge)
-	}
-	if !strings.Contains(it.Note, "٤٨") {
-		t.Fatalf("النص مابقاش يذكر ٤٨ ساعة: %q", it.Note)
+	for _, id := range []string{"swdist", "usertemp", "wintemp"} {
+		it, ok := findItem(id)
+		if !ok {
+			t.Fatalf("بند %s مش موجود", id)
+		}
+		if it.MinAge != 0 {
+			t.Fatalf("%s لسه بشرط عمر %v — طلب المستخدم إلغاؤه", id, it.MinAge)
+		}
+		if strings.Contains(it.Note, "٤٨") || strings.Contains(it.Note, "يومين") {
+			t.Fatalf("%s النص لسه بيوعد بشرط عمر: %q", id, it.Note)
+		}
+		if !strings.Contains(it.Note, "مفيش شرط عمر") {
+			t.Fatalf("%s النص مش بيقول إن مفيش شرط عمر: %q", id, it.Note)
+		}
 	}
 }
 
