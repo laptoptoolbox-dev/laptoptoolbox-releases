@@ -35,15 +35,15 @@ const lcuDefaultKB = "5143583"
 
 // lcuState: حالة التنزيل/التثبيت اللي بتقراها القناة والواجهة.
 type lcuState struct {
-	Phase     string    `json:"phase"` // idle | download | verify | install | done | failed
-	KB        string    `json:"kb"`
-	Pct       int       `json:"pct"`
-	Got       int64     `json:"got"`
-	Total     int64     `json:"total"`
-	Verified  bool      `json:"verified"`
-	Installed bool      `json:"installed"`
-	Reboot    bool      `json:"reboot"`
-	Why       string    `json:"why"`
+	Phase     string `json:"phase"` // idle | download | verify | install | done | failed
+	KB        string `json:"kb"`
+	Pct       int    `json:"pct"`
+	Got       int64  `json:"got"`
+	Total     int64  `json:"total"`
+	Verified  bool   `json:"verified"`
+	Installed bool   `json:"installed"`
+	Reboot    bool   `json:"reboot"`
+	Why       string `json:"why"`
 	// SpaceNote: تحذير المساحة وقت بدء التنزيل — بيتخزن مع الحالة عشان
 	// lcu-progress تقدر تقوله للمستخدم في أي وقت، مش يتكتب في السجل وبس.
 	SpaceNote string    `json:"spaceNote"`
@@ -297,7 +297,7 @@ var (
 	}
 	// lcuIdleLimit: لو مفيش بايت جديد للمدة دي، التنزيل بيتحسب واقف وبيفشل
 	// بسبب واضح بدل ما يفضل معلّق.
-	lcuIdleLimit = 60 * time.Second
+	lcuIdleLimit   = 60 * time.Second
 	lcuCatalogBase = "https://www.catalog.update.microsoft.com"
 	lcuUA          = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 )
@@ -457,7 +457,9 @@ func lcuDownload(url, path string, total int64) (int64, error) {
 	if err == nil || !lcuStalled(err) {
 		return got, err
 	}
-	lcuSet(func(s *lcuState) { s.Why = "الاتصال بمايكروسوفت متعلّق — هنجرب تاني" })
+	lcuSet(func(s *lcuState) {
+		s.Why = "الاتصال بمايكروسوفت متعلّق — هنجرب تاني"
+	})
 	logEv("lcu-retry", map[string]any{"why": firstN(err.Error(), 200)})
 	_ = os.Remove(path)
 	got2, err2 := lcuDownloadOnce(url, path, total)
@@ -703,6 +705,13 @@ func lcuWorker(c *command, kb string) {
 		fail(why)
 		return
 	}
+	// 1.4.71: قبل أي تثبيت، نتأكد إن الـServicing Stack كفاية. لو أقدم من المطلوب،
+	// بنوقف قبل أي لمس وبقول السبب — بدل ما نستنى ٨٠ دقيقة ونطلع بكود 50.
+	if ssuOK, ssuWhy, ssuVer := ssuGate(kb); !ssuOK {
+		logEv("lcu-ssu-old", map[string]any{"ssu": ssuVer, "kb": kb, "why": ssuWhy})
+		fail(ssuWhy)
+		return
+	}
 	inst, err := installMSU(path, sha)
 	if err != nil {
 		fail(err.Error())
@@ -914,6 +923,8 @@ func dismCodeArabic(code int) string {
 		return "محتاج صلاحية مدير (كود 740)"
 	case 3010, 1641:
 		return "اتمم ومحتاج إعادة تشغيل"
+	case 50:
+		return "dism رفض الحزمة (كود 50): النظام محتاج تحديث Windows (SSU) قبلها. افتح Windows Update، خلّص التحديثات، وبعدها ارجع ثبّت الحزمة."
 	}
 	return "كود " + itoa(code)
 }

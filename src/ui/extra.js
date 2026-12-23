@@ -538,6 +538,31 @@ function twice(el, question) {
   });
   if (rpbox) rpLoad();
 
+  // ---------- 1.4.72: تحذير الـSSU وزرار «افتح Windows Update» ----------
+  // بيظهر بس لو GET /api/ssu قال إن الجهاز محتاج تحديث — مش دايم.
+  const ssuwarn = q('#ssuwarn'), ssurow = q('#ssurow'), bwuset = q('#bwuset');
+  async function ssuLoad() {
+    if (!ssuwarn || !ssurow) return;
+    try {
+      const r = await api('/api/ssu');
+      const needs = !!(r && r.needsWindowsUpdate);
+      ssuwarn.hidden = !needs;
+      ssurow.hidden = !needs;
+      if (needs) ssuwarn.textContent = r.why || 'جهازك محتاج تحديث Windows أول (SSU).';
+    } catch (e) {
+      ssuwarn.hidden = true;
+      ssurow.hidden = true;
+    }
+  }
+  window.ssuLoad = ssuLoad;
+  if (bwuset) bwuset.addEventListener('click', async () => {
+    try {
+      const r = await api('/api/windows/update-settings', {});
+      if (r && r.ok === false) banner(r.why || 'مقدرتش أفتح Windows Update.');
+    } catch (e) { banner(errText(e)); }
+  });
+  ssuLoad();
+
   const barrepair = q('#barrepair');
   if (barrepair) barrepair.addEventListener('click', async () => {
     if (!twice(barrepair, 'إعادة الاقتران بتولّد كود جديد وموضوع جديد، والكود القديم بيبقى لاغي.')) return;
