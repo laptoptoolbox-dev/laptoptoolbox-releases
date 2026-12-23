@@ -703,6 +703,13 @@ func lcuWorker(c *command, kb string) {
 		fail(why)
 		return
 	}
+	// 1.4.71: قبل أي تثبيت، نتأكد إن الـServicing Stack كفاية. لو أقدم من المطلوب،
+	// بنوقف قبل أي لمس وبقول السبب — بدل ما نستنى ٨٠ دقيقة ونطلع بكود 50.
+	if ssuOK, ssuWhy, ssuVer := ssuGate(); !ssuOK {
+		logEv("lcu-ssu-old", map[string]any{"ssu": ssuVer, "kb": kb, "why": ssuWhy})
+		fail(ssuWhy)
+		return
+	}
 	inst, err := installMSU(path, sha)
 	if err != nil {
 		fail(err.Error())
@@ -914,6 +921,8 @@ func dismCodeArabic(code int) string {
 		return "محتاج صلاحية مدير (كود 740)"
 	case 3010, 1641:
 		return "اتمم ومحتاج إعادة تشغيل"
+	case 50:
+		return "dism رفض الحزمة (كود 50): النظام محتاج تحديث Windows (SSU) قبلها. افتح Windows Update، خلّص التحديثات، وبعدها ارجع ثبّت الحزمة."
 	}
 	return "كود " + itoa(code)
 }
