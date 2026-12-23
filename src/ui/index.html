@@ -2,28 +2,9 @@
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'">
 <title>أدوات اللابتوب</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="mihrab.css"></head>
-<body>
+<body class="chatmode">
 <div class="app">
-<aside class="rail">
-  <div class="brand"><div class="brandtxt"><b>رعاية اللاب توب</b><span id="verline">الإصدار …</span></div><div class="brandico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M12 2.5c3.4 1.9 6.2 2.2 8.2 2.2v8.1c0 4.4-3.6 7.4-8.2 8.7-4.6-1.3-8.2-4.3-8.2-8.7V4.7c2 0 4.8-.3 8.2-2.2Z"/><path d="M8.6 16.4V9.6a1.6 1.6 0 0 1 1.6-1.6h3.6a1.6 1.6 0 0 1 1.6 1.6v6.8"/><path d="M10.7 13.4h2.6"/></svg></div></div>
-  <nav aria-label="أقسام البرنامج">
-    <button class="tab on" data-tab="health"><span class="dot"></span><span class="lbl">صحة الجهاز</span></button>
-    <button class="tab" data-tab="advisor"><span class="dot"></span><span class="lbl">المستشار</span></button>
-    <button class="tab" data-tab="accel"><span class="dot"></span><span class="lbl">التسريع</span></button>
-    <button class="tab" data-tab="space"><span class="dot"></span><span class="lbl">المساحة</span></button>
-    <button class="tab" data-tab="clean"><span class="dot"></span><span class="lbl">التنظيف</span></button>
-    <button class="tab" data-tab="sec"><span class="dot"></span><span class="lbl">الأمان</span></button>
-    <button class="tab" data-tab="tools"><span class="dot"></span><span class="lbl">التحديثات والفحص</span></button>
-    <button class="tab" data-tab="install"><span class="dot"></span><span class="lbl">تثبيت ويندوز</span></button>
-    <button class="tab" data-tab="remote"><span class="dot"></span><span class="lbl">التحكم من الهاتف</span></button>
-    <button class="tab" data-tab="autoagent"><span class="dot"></span><span class="lbl">تشخيص تلقائي</span></button>
-    <button class="tab" data-tab="log"><span class="dot"></span><span class="lbl">السجل</span></button>
-  </nav>
-  <div class="railfoot">
-    <div class="devcard"><span class="live" id="devlive" aria-hidden="true"></span><div class="t"><div class="n" id="devname">الجهاز</div><div class="s" id="devsub">—</div></div></div>
-    <div class="row" style="margin:0"><button id="reopen" class="btn ghost sm">افتح اللوحة في نافذة جديدة</button><button id="quitapp" class="btn ghost sm">إغلاق البرنامج</button></div>
-  </div>
-</aside>
+
 <div class="shell">
   <div class="warn-small" id="smallwarn">كرّب النافذة — أقل عرض مدعوم 900 بكسل.</div>
   <div class="hdrow">
@@ -32,16 +13,53 @@
   </div>
 
 <div id="errbar" class="errbar" hidden><b>مشكلة:</b> <span id="errtext"></span> <button id="errclose" class="x">×</button></div>
+<div id="pathbanner" class="note" hidden></div>
 <div id="updbanner" class="note" hidden></div>
 <div id="chanbanner" class="note" hidden></div>
 <div id="chanresult" class="note" hidden></div>
 <div id="envbar" class="note" hidden></div>
 <div class="note" id="unsignnote">البرنامج مش موقّع بشهادة توقيع (قرار متفق عليه لتوفير التكلفة). فلو ويندوز أو Defender حذّر إن الملف غير معروف، ده متوقع ومش دليل إن فيه فيروس — البرنامج مكتوب بلغة Go ومفيش فيه أي كود .NET.</div>
-<div id="deadbanner" class="dead" hidden><b>النسخة دي مقفولة.</b> <span id="deadtext">البرنامج اللي كان بيخدم الصفحة دي مش شغال دلوقتي، فأي رقم فوق قديم. اقفل التاب ده، وشغّل LaptopToolbox.exe مرة تانية — هو بيفتح تاب اللوحة الصح بنفسه.</span> <button id="bdeadretry" class="btn sm">جرّب الاتصال تاني</button></div>
+<!-- 1.4.56: بانر «النسخة مقفولة» اتشال من الواجهة — مفيش قفل ذاتي أصلًا. -->
 <div id="cfgbanner" class="note" hidden></div>
-<main>
+<main id="panels">
 <section id="health">
-  <div class="card" id="firstcheck">
+  <div class="note rolabel">مقترح — مش بيتنفّذ: القسم ده بيقيس ويعرض، ومابيغيّرش أي حاجة على الجهاز.</div>
+  <div class="numstrip" id="homenums"><span>الذاكرة <b id="hnram">…</b> <i id="hnramsub">…</i></span><span>القرص <b id="hndisk">…</b> <i id="hndisksub">…</i></span><span>بدء التشغيل <b id="hnstart">…</b> <i id="hnstartsub">…</i></span></div>
+  <div class="chat" id="chat">
+    <div class="chatlog" id="chatlog"><div class="bub bot">أقدر أعمل إيه؟ اختار من تحت — وأنا أنفّذ وأقولك النتيجة هنا، من غير ما تتنقّل بين التابات.</div></div>
+    <div class="chatopts" id="chatopts">
+      <button class="opt" id="bhomecheck" data-act="scan" data-tab="health">افحص الجهاز</button>
+      <button class="opt" data-act="space" data-tab="space">وفّر مساحة</button>
+      <button class="opt" data-tab="clean">نضّف الملفات</button>
+      <button class="opt" data-act="speed" data-tab="accel">سرّع الجهاز</button>
+      <button class="opt" data-tab="sec">الأمان</button>
+      <button class="opt" data-act="install" data-tab="install">سطّب ويندوز</button>
+      <button class="opt" data-act="update" data-tab="update">حدّث البرنامج</button>
+      <button class="opt" data-tab="remote">التحكم من الهاتف</button>
+      <button class="opt" data-tab="advisor">المستشار</button>
+      <button class="opt" data-tab="autoagent">تشخيص تلقائي</button>
+      <button class="opt" data-tab="ai">المحرك المحلي</button>
+      <button class="opt" data-tab="tools">التحديثات والفحص</button>
+      <button class="opt" data-chat="ops">السجل</button>
+      <button class="opt" data-chat="chan">القناة</button>
+      <button class="opt" data-chat="selftest">اختبر البرنامج</button>
+      <button class="opt" data-tab="log">التراجع والتشخيص</button>
+      <button class="opt" data-tab="approvals">الموافقات</button>
+    </div>
+    <div class="chatin" id="chatin">
+      <input id="chatask" type="text" placeholder="اكتب اللي محتاجه… مثلاً: وفّر مساحة" autocomplete="off">
+      <button id="bchatask" class="btn">ابعث</button>
+    </div>
+    <div class="chatfoot">
+      <span id="verline">الإصدار {{VER}}</span>
+      <span id="netline" class="netline">شغال محليًا</span>
+      <span class="dotlive" id="devlive" hidden></span>
+      <button id="reopen" class="btn ghost sm">افتح في نافذة</button><button id="quitapp" class="btn ghost sm">إغلاق البرنامج</button>
+    </div>
+  </div>
+  <div class="card" id="homesum" hidden></div>
+  <details class="adv"><summary>أدوات متقدمة (الفحص التفصيلي، العمليات، سجل Defender)</summary>
+<div class="card" id="firstcheck">
     <b>ابدأ من هنا: افحص نظامي</b>
     <div class="note">يعرض البرنامج ما يراه عن جهازك (نظام التشغيل وبناؤه)، وهل الفحوصات تعمل أم لا، في ثانية واحدة. وإذا لم يعمل فحص منها يذكر السبب نصًّا.</div>
     <div class="row"><button id="bsys2" class="btn">افحص نظامي</button></div>
@@ -61,6 +79,7 @@
     <div id="threatsbox" class="note">لسه ما قريتش السجل.</div>
     <div id="threatslist"></div>
   </div>
+</details>
 </section>
 <section id="accel" hidden>
   <div class="note">التاب ده قسمين: «إصلاح» بيغيّر حاجة فعلية على الجهاز بموافقتك وبتراجع، و«تشخيص» بيقيس ويعرض أرقام وتوصيات من غير ما يغيّر أي حاجة.</div>
@@ -73,6 +92,7 @@
   <div class="note">كل بند هنا في حسابك أنت (HKCU)، وبيتطبّق بموافقتك على الشاشة، وبيتسجّل في كارت التراجع. بنود مفاتيح النظام محتاجة صلاحية مدير ومش بتظهر هنا.</div>
   <div id="acts"></div>
   <h2>تشخيص — أرقام بس، مش تغيير</h2>
+  <div class="note">مقترح — مش بيتنفّذ: القسم ده بيقيس ويعرض أرقام وتوصيات بس، ومابيغيّرش أي حاجة.</div>
   <div class="note">بيقيس أسباب البطء الحقيقية على الجهاز: زمن الإقلاع، البرامج اللي بتفتح مع الويندوز، الخدمات اللي بتشتغل لوحدها، وسرعة القرص والرام والمعالج. كل رقم هنا مقيس من الجهاز دلوقتي، وأي حاجة مش مقاسة بتقول «مش قادر أقيس» وسببها. القسم ده مابيغيّرش أي حاجة — التغيير في قسم «إصلاح» فوق.</div>
   <div class="row"><button id="spmeasure" class="btn">اقيس الجهاز الآن</button><span id="spat" class="note"></span></div>
   <div class="cards four">
@@ -109,7 +129,7 @@
   </details>
   <div id="clstat" class="note" hidden></div>
   <div class="row" id="clcancelrow" hidden><button id="clcancel" class="btn ghost">إلغاء العملية</button></div>
-  <div class="row"><button id="bclscan" class="btn">اعرض البنود وأحجامها</button><button id="belevcl" class="btn">افتح جلسة صلاحية مؤقتة</button><button id="bhelperclose" class="btn ghost" hidden>اقفل الصلاحية</button><button id="belevold" class="btn ghost" hidden>الطريقة القديمة: شغّلني كمسؤول</button></div>
+  <div class="row"><button id="bclscan" class="btn">اعرض البنود وأحجامها</button><button id="belevcl" class="btn">افتح جلسة صلاحية مؤقتة</button><button id="bhelperclose" class="btn ghost" hidden>اقفل الصلاحية</button></div>
   <div id="clfree" class="note">اضغط «اعرض البنود».</div>
   <table class="tbl" id="cltbl">
     <colgroup><col style="width:16%"><col style="width:24%"><col style="width:10%"><col style="width:12%"><col style="width:9%"><col style="width:29%"></colgroup>
@@ -137,6 +157,7 @@
   </div>
 </section>
 <section id="advisor" hidden>
+  <div class="note">مقترح — مش بيتنفّذ: المستشار بيقرا ويقترح بس، وأي تنفيذ بيحصل بضغطة في تاب التسريع.</div>
   <h2>المستشار</h2>
   <div class="note">يقرأ أرقامًا من جهازك ويشرحها بالعربي: ما وجدته، ولماذا يهم، والخطوة المقترحة. القواعد ثابتة داخل البرنامج، ولا يوجد نموذج لغوي، ولا اتصال بالشبكة، ولا تنفيذ من هنا: كل خطوة تعملها في تابها بعد موافقتك، والبرنامج يسجل ما قبلته فقط ليرتب الاقتراحات في المرة القادمة.</div>
   <div class="row"><button id="badv" class="btn">افحص واقترح</button></div>
@@ -156,11 +177,13 @@
 </section>
 
 <section id="space" hidden>
-  <div class="note">قراءة فقط: يعرض الأحجام دون محتوى ملفاتك. ولا حذف ولا نقل من هنا. وما بعده يتم بموافقتك خطوة بخطوة.</div>
+  <div class="note">مقترح — مش بيتنفّذ: القسم ده بيقيس ويعرض بس، ومفيش حذف ولا نقل من هنا. وما بعده يتم بموافقتك خطوة بخطوة.</div>
   <div id="spbox" class="note">اضغط الزر.</div>
-  <div class="row"><button id="bsp" class="btn">اعرف ما يشغل المساحة</button></div>
+  <div class="row"><button id="bsp" class="btn">اعرف ما يشغل المساحة</button><button id="bspTop" class="btn ghost">أكبر المجلدات على القرص</button></div>
+  <div id="spctop" class="note" hidden></div>
 </section>
 <section id="sec" hidden>
+  <div class="note">مقترح — مش بيتنفّذ: القسم ده عرض بس.</div>
   <div class="note">عرض فقط من إعدادات ويندوز المدمجة، دون تغيير أو تعطيل لأي حماية. ولا يرفع البرنامج صلاحياته بنفسه: الفحوصات التي تحتاج صلاحية مدير تعود فارغة، وللحصول عليها كاملة شغّل البرنامج كمسؤول.</div>
   <div id="secbox" class="note">اضغط الزر.</div>
   <div class="row"><button id="bsec" class="btn">افحص الأمان</button><button id="bsecadm" class="btn ghost">افحص Secure Boot وBitLocker وSMBv1</button><button id="bsecupd" class="btn ghost">التحديثات الأمنية الناقصة</button></div>
@@ -168,9 +191,20 @@
 </section>
 <section id="tools" hidden>
   <h2>التقرير التلقائي</h2>
-  <div class="note">تقرير واحد في اليوم الساعة ٩ صباحًا بتوقيت الجهاز، ولو الجهاز كان مقفول الساعة ٩ بيتبعت بعد ما يفتح. المسار الأساسي موضوع ntfy خاص بالجهاز ده ومشفّر وموقّع، ولو تليجرام اتفعّل تحت بيبقى هو الأول. المحتوى بالحرف: إصدار البرنامج، وقت التقرير، قايمة الأقراص وأحجامها والمساحة الفاضية، ونتايج الفحوصات (نجح/فشل + السبب). ومفيش فيه أي مسار ولا اسم ملف ولا اسم برنامج ولا أي بيانات شخصية، ولا اسم ويندوز ولا إصدار PowerShell ولا حالة تشفير ولا إعدادات أمان. النص اللي تحت هو اللي بيتبعت فعلًا. والإيقاف من الزر اللي تحت، وبعده مفيش أي إرسال.</div>
+  <div id="arconsent" class="note">التقرير التلقائي مقفول، ومفيش أي حاجة بتتبعت منه غير لما تشغّله بنفسك.
+
+إيه اللي هيتبعت (مرة كل يوم، الساعة ٩ صباحًا بتوقيت الجهاز، ولو الجهاز كان مقفول بيتبعت أول ما يفتح):
+• إصدار البرنامج ووقت التقرير.
+• لكل قرص: حرفه، حجمه، والمساحة الفاضية.
+• نتيجة الفحوصات: عددها، وكام نجح وكام فشل، وسبب فشل أي فحص.
+
+مش هيتبعت: اسمك، اسم الجهاز، مسارات، أسماء ملفات أو برامج، إصدار ويندوز، ولا أي إعداد أمان.
+
+فين بيروح: على موضوع خاص بالجهاز على خدمة ntfy.sh، محتواه مشفّر وموقّع، ومحدش يقدر يقراه غير اللي معاه مفتاح الجهاز. ولو فعّلت تليجرام تحت، التقرير يروح هناك نص عادي (مش مشفّر) الأول، وntfy يبقى خطة بديلة لو تليجرام فشل.
+
+إيقافه في أي وقت: زرار «إيقاف التقرير التلقائي» في نفس المكان، وبعده مفيش أي إرسال.</div>
   <div id="arstate" class="note">بيقرأ…</div>
-  <div class="row"><button id="baron" class="btn ghost">إيقاف التقرير التلقائي</button><button id="barsend" class="btn ghost">ابعت تقرير الآن</button><button id="barrepair" class="btn ghost">إعادة اقتران</button></div>
+  <div class="row"><button id="baron" class="btn">أوافق وأشغّل التقرير التلقائي</button><button id="barsend" class="btn ghost">ابعت تقرير الآن</button><button id="barrepair" class="btn ghost">إعادة اقتران</button></div>
   <div id="arcode" class="note" hidden></div>
   <div class="row"><button id="arcopy" class="btn ghost" hidden>انسخ كود الاقتران</button></div>
   <pre id="artext" hidden></pre>
@@ -184,16 +218,6 @@
   <div class="row"><button id="bdiag" class="btn">شغّل التشخيص</button><button id="bdiagshare" class="btn ghost">أرسل التشخيص إلى أنيس (واتساب)</button></div>
   <div id="diagsharebox" class="note"></div>
   <div id="diagbox" class="note"></div>
-  <h2>تحديث البرنامج</h2>
-  <div class="note">يُنزَّل التحديث ويُتحقق من توقيعه وبصمته قبل أي شيء، ولا تثبيت دون ضغطك. ولا تحديث أثناء جلسة تحكم تعمل. وإذا لم تبدأ النسخة الجديدة يعود البرنامج إلى السابقة تلقائيًا.</div>
-  <div class="row"><button id="bupdchk" class="btn">ابحث عن تحديث</button><button id="bupdgo" class="btn" hidden>حمّل وثبّت هذه النسخة</button></div>
-  <div class="row"><button id="belev" class="btn">شغّلني كمسؤول</button><button id="bstartup" class="btn ghost">سجّلني مع بدء ويندوز</button><button id="bcloseupd" class="btn">اقفل وحدّث</button></div>
-  <div id="elevbox" class="note" hidden></div>
-  <div id="updinfo" class="note"></div>
-  <div id="updnotice" class="note" hidden></div>
-  <div class="note">إذا حجب النظام التحديث: أرسل إلى أنيس وسيرسل إليك النسخة لتشغيلها بنفسك. وإعداداتك وسجلك وتقاريرك في مجلد بيانات البرنامج لا تتأثر.</div>
-  <div class="note">فحص التحديث بيقرا رقم النسخة وبصمتها بس. لكن التحديث نفسه بيتنزّل ويتثبّت بضغطتك إنت على زر التثبيت، ومفيش تحديث بيتثبّت لوحده. وفحص تحديثات ويندوز بيجعل ويندوز نفسه يتصل بمايكروسوفت.</div>
-  <div class="note">أما الاتصال بالإنترنت: التقرير اليومي بيتبعت من نفسه (على تليجرام نص عادي لو اتفعّل، وعلى موضوع ntfy المشفّر لو تليجرام مقفول أو فشل)، وقناة الأوامر مقفولة افتراضيًا. والطلب التلقائي التاني هو فحص تحديث البرنامج: قراءة ملف مانيفست صغير من العنوان المدمج في البرنامج، أول مرة بعد دقيقتين من التشغيل وبعدها كل ٦ ساعات، والرد فيه رقم النسخة وبصمتها بس. والباقي بضغطك: تنزيل التحديث، وتنزيل أداة مايكروسوفت، وفحص تحديثات ويندوز. وكل طلب شبكة بيوصّل عنوان IP بتاع جهازك للخدمة اللي بيطلبها، وده طبيعي في أي اتصال بالإنترنت، ومفيش أي بيانات جهاز تانية بتتبعت معاه. وتحليل المثبّت جزئي: يعدّ الملفات والريجستري والخدمات لملفات MSI فقط، وفي غير ذلك «غير معروف».</div>
   <h2>نظامك</h2><div id="sysbox" class="note">اضغط الزر.</div>
   <div class="row"><button id="bsys" class="btn">افحص إصدار ويندوز ودعم العزل</button></div>
   <h2>التحديثات</h2><div id="updbox" class="note">يستغرق حتى دقيقتين.</div>
@@ -204,9 +228,32 @@
   <div class="row"><button id="bfile" class="btn">افحص الملف</button></div>
   <div id="filebox" class="note"></div>
 </section>
+<section id="update" hidden>
+  <h2>تحديث البرنامج</h2>
+  <div class="note">النسخة اللي عندك: <b id="updcur">—</b>. التحديث بيتنزّل ويتحقق من توقيعه وبصمته قبل أي شيء، ومفيش تثبيت غير بضغطتك إنت. ولو النسخة الجديدة ماشتغلتش، البرنامج بيرجع للقديمة لوحده.</div>
+  <div class="row"><button id="bupdchk" class="btn">ابحث عن تحديث</button><button id="bupdgo" class="btn" disabled>ثبّت النسخة الجديدة</button></div>
+  <div id="updhint" class="note">اضغط «ابحث عن تحديث» الأول. الزرار التاني بيفضل مقفول لحد ما يظهر تحديث فعلي.</div>
+  <div class="row"><button id="bstartup" class="btn ghost">سجّلني مع بدء ويندوز</button></div>
+  <div id="elevbox" class="note" hidden></div>
+  <div id="updinfo" class="note"></div>
+  <div id="updnotice" class="note" hidden></div>
+  <div class="note">إذا حجب النظام التحديث: أرسل إلى أنيس وسيرسل إليك النسخة لتشغيلها بنفسك. وإعداداتك وسجلك وتقاريرك في مجلد بيانات البرنامج لا تتأثر.</div>
+  <div class="note">فحص التحديث بيقرا رقم النسخة وبصمتها بس. لكن التحديث نفسه بيتنزّل ويتثبّت بضغطتك إنت على زر التثبيت، ومفيش تحديث بيتثبّت لوحده.</div>
+  <h2>إصلاح ويندوز (بضغطة واحدة)</h2>
+  <div class="note">التطبيق ينفّذ التسلسل بنفسه: نقطة استعادة (لو مفيش نقطة صالحة في تشغيل ويندوز الحالي) ثم <b>sfc /scannow</b> ثم <b>dism /online /cleanup-image /restorehealth</b>. المدة من نص ساعة لساعة ونص، ومحتاج نت للخطوة التالتة، ومفيش ريستارت تلقائي. ولو خطوة فشلت بيقف ويقول اسمها وسببها.</div>
+  <div class="row"><button id="brepair" class="btn">أصلح ويندوز دلوقتي</button></div>
+  <div id="repairstate" class="note"></div>
+  <div class="note">بعد ما الإصلاح يخلص، التحديث بيتعمل بكارت منفصل — مفيش تحديث بيتثبّت جوّه الإصلاح.</div>
+  <h2>تحديثات البرامج على الجهاز (winget)</h2>
+  <div class="note">بيتنفّذ: البرنامج بيعرض اللي محتاج تحديث، وبعد ضغطتك بينفّذ الترقية بند بند، وبعدها بيقرا winget تاني ويوريك النسخة قبل وبعد. مفيش تراجع لتحديث برامج: winget مش بيرجّع نسخة قديمة، والبرنامج بيقول ده بدل ما يوعد بتراجع مش موجود.</div>
+  <div class="row"><button id="bwglist" class="btn">اعرض اللي محتاج تحديث</button></div>
+  <div id="wgbox" class="note">لسه ما اتقراش.</div>
+  <div class="note">أما الاتصال بالإنترنت: التقرير اليومي بيتبعت من نفسه (على تليجرام نص عادي لو اتفعّل، وعلى موضوع ntfy المشفّر لو تليجرام مقفول أو فشل)، وقناة الأوامر مقفولة افتراضيًا. والطلب التلقائي التاني هو فحص تحديث البرنامج: قراءة ملف مانيفست صغير من العنوان المدمج في البرنامج، أول مرة بعد دقيقتين من التشغيل وبعدها كل ٦ ساعات، والرد فيه رقم النسخة وبصمتها بس. والباقي بضغطك: تنزيل التحديث، وتنزيل أداة مايكروسوفت، وفحص تحديثات ويندوز. وكل طلب شبكة بيوصّل عنوان IP بتاع جهازك للخدمة اللي بيطلبها، وده طبيعي في أي اتصال بالإنترنت، ومفيش أي بيانات جهاز تانية بتتبعت معاه. وتحليل المثبّت جزئي: يعدّ الملفات والريجستري والخدمات لملفات MSI فقط، وفي غير ذلك «غير معروف».</div>
+</section>
 <section id="install" hidden>
   <div class="note">فحص الجهاز للتثبيت: إصدار ويندوز، والمساحة، ونظام الإقلاع (UEFI)، وTPM، وSecure Boot، والفلاشة. وكله قراءة فقط. وتنزيل أداة مايكروسوفت الرسمية من سيرفرات مايكروسوفت مباشرة، دون أي حساب. ولا يُرفع شيء إلى الإنترنت.</div>
   <h2>النسخة المرشّحة ومسار التسطيب</h2>
+  <div class="note">مقترح — مش بيتنفّذ: التقرير ده توصية مبنية على قياسات الجهاز، ومابيغيّرش أي حاجة.</div>
   <div class="row"><button id="badvice" class="btn">اقرأ التقرير</button></div>
   <div id="advicebox" class="note">لسه ما اتقراش.</div>
   <h2>النسخة الاحتياطية قبل التسطيب</h2>
@@ -217,12 +264,39 @@
   <div id="bkbox" class="note">لسه ما اتحسبتش.</div>
   <pre id="bktext" hidden></pre>
   <div class="row"><button id="binst" class="btn">افحص الجهاز</button><button id="binststeps" class="btn ghost">احفظ الخطوات (ملف نصي)</button></div>
+  <h2>نقطة استعادة وتشخيص التحديث</h2>
+  <div class="note">نقطة الاستعادة بتتعمل قبل أي تغيير على النظام، والبرنامج بيتأكد إنها اتعملت فعلًا وبيرجّع اسمها ووقتها. لو حماية النظام مقفولة، البرنامج بيقول كده ومبيعملش أي خطوة بعدها.
+التشخيص قراءة فقط: كود ونص آخر محاولة تثبيت، وآخر Servicing Stack مثبت وتاريخه، وآخر أخطاء سجل ويندوز. مفيش أي تنزيل ولا تثبيت في النسخة دي.</div>
+  <div class="row"><button id="brp" class="btn">اعمل نقطة استعادة</button><button id="bwud" class="btn ghost">اقرأ سبب رفض التحديث</button></div>
+  <div id="ssuwarn" class="note" hidden></div>
+  <div class="row" id="ssurow" hidden><button id="bwuset" class="btn">افتح Windows Update</button></div>
+  <h2>قفل البرنامج</h2>
+  <div class="note">«خروج كامل» بيقفل العملية والقناة وأي نسخة في الخلفية. استخدمه قبل ما تحدّث البرنامج يدويًا أو قبل ما تستبدل الملف — ده يمنع رسالة إن الملف مشغول.</div>
+  <div class="row"><button id="bquit" class="btn ghost">خروج كامل من البرنامج</button></div>
+  <div id="quitbox" class="note"></div>
+  <div id="rpbox" class="note">لسه مفيش نقطة استعادة اتعملت من البرنامج في الجلسة دي.</div>
+  <pre id="wudtext" hidden></pre>
   <div id="instbox" class="note">اضغط «افحص الجهاز».</div>
   <h2>الخطوات</h2><div id="inststeps" class="note">لا يوجد فحص بعد.</div>
   <h2>أداة إنشاء الوسائط الرسمية</h2>
   <div class="note">تُنزَّل من download.microsoft.com مباشرة، وتصنع ذاكرة إقلاع رسمية دون حساب. وحجمها نحو ٢٠ ميجابايت (وتنزّل الأداة ويندوز بعد ذلك بنفسها).</div>
   <div class="row"><button id="bdl11" class="btn">حمّل أداة ويندوز ١١</button><button id="bdl10" class="btn ghost">حمّل أداة ويندوز ١٠</button><button id="bpage" class="btn ghost">افتح صفحة ISO الرسمية</button></div>
   <div id="dlbox" class="note">لا يوجد تنزيل جارٍ.</div>
+  <h2>نسخة ويندوز من غير فلاشة</h2>
+  <div id="isoram" class="note">الترقية لويندوز ١١ محتاجة ٤ جيجا رام على الأقل. رام جهازك بتتقرا من الجهاز نفسه وقت فتح التاب — مفيش رقم مطبوع هنا.</div>
+  <div class="note">بيتنفّذ: بيحاول يجيب رابط التنزيل الرسمي من مايكروسوفت، وبينزّل النسخة مع إمكانية إكمال التنزيل لو الاتصال اتقطع، وبيحسب بصمتها ويقارنها بالبصمة اللي تلصقها من صفحة مايكروسوفت. بعدها بيحمّل النسخة كقرص، بيتأكد إن setup.exe جواها موقّع من مايكروسوفت، وبيشغّل التسطيب بضغطتك. مفيش فلاشة ومفيش فورمات، ومفيش حاجة بتتنزّل من مكان غير سيرفرات مايكروسوفت.</div>
+  <div class="row"><button id="bisolang" class="btn ghost">هات اللغات من مايكروسوفت</button><button id="bisoopen" class="btn ghost">افتح صفحة مايكروسوفت</button></div>
+  <div class="row"><label class="note" for="isodest">مكان التنزيل</label><input id="isodest" class="in" dir="ltr" placeholder="فاضي = Downloads على C: · أو اكتب D:\"></div>
+  <div class="note">المكان اللي تكتبه هنا هو اللي النسخة هتتنزّل فيه — لو كتبت D:\ النسخة بتتكتب على D: بضغطتك إنت، ومفيش أي كتابة هناك من غير كده. والبرنامج بيتأكد الأول إن المجلد موجود وإن فيه مساحة تكفي.</div>
+  <div id="isomsg" class="note">اضغط «هات اللغات» الأول.</div>
+  <div class="row" id="isorow" hidden><label class="note" for="isosel">اللغة</label><select id="isosel"></select><button id="bisodl" class="btn">نزّل النسخة</button></div>
+  <div id="isoprog" class="note" hidden></div>
+  <div class="row" id="isohashrow" hidden><input id="isohash" class="in" dir="ltr" placeholder="البصمة المنشورة على صفحة مايكروسوفت"><button id="bisocmp" class="btn ghost">قارن البصمة</button></div>
+  <div id="isores" class="note" hidden></div>
+  <div class="row" id="isopreprow" hidden><button id="bisoprep" class="btn ghost">حمّل النسخة كقرص وافحص التوقيع</button></div>
+  <div id="isoprepbox" class="note" hidden></div>
+  <div class="row" id="isorunrow" hidden><button id="bisorun" class="btn">شغّل التسطيب</button></div>
+  <div id="isorunbox" class="note" hidden></div>
   <h2>ملفات ISO لديك</h2>
   <div id="isobox" class="note">…</div>
 </section>
@@ -243,6 +317,9 @@
 
   <div class="row"><button id="renable" class="btn">فعّل التحكم</button><button id="rlock" class="btn ghost">أغلق الجلسة الآن</button><button id="rcopy" class="btn ghost">انسخ العنوان</button><button id="rcopycode" class="btn ghost">انسخ الكود</button></div>
   <div id="rinfo" class="note"></div>
+
+  <div class="note">البرنامج بيفضل شغال لحد ما تقفله إنت — مفيش قفل تلقائي، ولا حتى بعد ساعات من غير استخدام.</div>
+  <div id="ridle" class="note"></div>
   <div class="row qrbox"><img id="rqr" width="170" height="170" alt="QR للتحكم من الموبايل" hidden><div><div class="note">امسح الكود بكاميرا الهاتف بدلًا من كتابة العنوان.</div><div class="fp" id="rshort">----</div><div class="note">يجب أن يطابق هذا الرقم ما سيظهر على الهاتف؛ وإن اختلف فلا تُكمل.</div></div></div>
   <div class="note">الاتصال مشفّر بـTLS بشهادة داخلية في الوضعين. وفي المرة الأولى فقط يعرض الهاتف تحذير شهادة: اضغط Advanced ثم Proceed، ويجب أن تطابق البصمة أعلاه البصمة الظاهرة على الهاتف.<br>بصمة الشهادة: <b id="rcert">…</b></div>
 
@@ -256,16 +333,49 @@
     <div class="note">«انسَ» يزيل الجهاز من القائمة فورًا، ويمنعه من الدخول مجددًا، ويمسح أي جلسة مفتوحة منه. وبدونه يبقى الهاتف المسروق موثوقًا إلى الأبد.</div>
   </div>
 </section>
+<section id="ai" hidden>
+  <div class="note">مقترح — مش بيتنفّذ: البرنامج بيدوّر ويعرض ويكلّم سيرفر شغال إنت اللي شغّلته، ومش بينزّل ولا بيشغّل حاجة.</div>
+  <p class="note">المحرك المحلي: البرنامج بيدوّر على سيرفر موديلات شغال على جهازك (LM Studio على المنفذ 1234، Ollama على 11434، llama.cpp على 8080)، بيعرض موديلاته، وبيكلّمه من هنا. كل حاجة على جهازك: مفيش إنترنت ومفيش أي بيانات بتطلع، ومفيش موديل بيتنزّل من غير ما تعمله إنت بنفسك.</p>
+  <div class="row"><button id="baiscan" class="btn">دوّر على سيرفر شغال</button><button id="baimodels" class="btn ghost" hidden>هات الموديلات</button></div>
+  <div id="aistate" class="note"></div>
+  <div id="airec" class="note"></div>
+  <div id="aicors" class="note"></div>
+  <div id="airow" class="row" hidden><label class="note" for="aimodel">الموديل</label><select id="aimodel"></select></div>
+  <div id="aichatbox" hidden>
+    <div id="aiout" class="note" style="min-height:90px;white-space:pre-wrap"></div>
+    <div class="row"><textarea id="aiin" rows="3" style="flex:1" placeholder="اكتب سؤالك هنا…"></textarea></div>
+    <div class="row"><button id="baisend" class="btn">ابعت</button><button id="baistop" class="btn ghost" hidden>اقف</button></div>
+  </div>
+  <div class="note" id="airo">قراءة فقط: البرنامج بيدوّر ويعرض ويكلّم سيرفر شغّال إنت اللي شغّلته. مفيش أي حاجة بتتشغّل أو بتتقفل أو بتتنزّل من هنا.</div>
+</section>
+<section id="approvals" hidden>
+  <div class="note">كل أمر مستني ضغطتك بيتجمع هنا في مكان واحد. «نفّذ» بيشغّله، «إلغاء» بيرميه. البند بيختفي أول ما تخلص منه.</div>
+  <div class="row"><button id="bapprrefresh" class="btn ghost">حدّث القايمة</button></div>
+  <div id="apprlist" class="note">مفيش أوامر مستنية.</div>
+</section>
 <section id="log" hidden>
+  <div class="note">مقترح — مش بيتنفّذ: السجل عرض بس، مابيغيّرش أي حاجة.</div>
   <p class="note">يُسجَّل هنا كل فحص وكل محاولة إجراء (على جهازك فقط).</p>
   <h2>قناة أوامر أنيس</h2>
   <div id="chanstate" class="note">مقفولة. لا يحدث أي اتصال خارجي.</div>
   <div class="row"><button id="bchantoggle" class="btn">افتح قناة أنيس</button><button id="bchanregen" class="btn ghost">إعادة توليد رمز القناة</button></div>
+  <h2>نفّذ من غير ما تسألني</h2>
+  <div id="autorunstate" class="note">مقفول. كل حاجة بتقف على ضغطتك.</div>
+  <div class="row"><button id="bautorun" class="btn">افتح: نفّذ من غير ما تسألني</button></div>
+  <div class="note"><b>اللي بيعمله وهو مفتوح — بصراحة:</b> بيمسح ملفات مؤقتة وكاش، والحذف ده نهائي ومش بيرجع. وممكن كمان ياخد ملكية مجلد مقفول جوه مجلد المؤقتات وبعدها يمسحه — وده كمان نهائي. <b>عمره ما بيلمس سلة المحذوفات، ولا Windows.old، ولا MSOCache، ولا تحديث البرنامج.</b> تقدر تقفله في أي لحظة، والقفل بيوقف أي تنفيذ جديد فورًا — بس مش بيرجّع اللي اتمسح خلاص. <b>وانت فاتحه كمان، أوامر التنظيف والتسريع اللي بتيجي من قناة أنيس بتتنفّذ من غير كارت موافقة ومن غير وقت انتهاء — لحد ما تقفله إنت.</b> إعادة تشغيل البرنامج وتحديثه بيفضلوا على ضغطتك مهما كان المفتاح.</div>
+  <h2>صلاحية تنفيذ مؤقتة</h2>
+  <div id="grantstate" class="note">مقفولة. كل أمر بيقف على ضغطتك.</div>
+  <div class="row"><button id="bgrant4" class="btn">افتح صلاحية ٤ ساعات</button><button id="bgrant8" class="btn ghost">٨ ساعات</button><button id="bgrantoff" class="btn ghost" hidden>اقفلها الآن</button></div>
+  <div class="note">وهي مفتوحة: التنظيف وبنود التسريع بيتنفّذوا لوحدهم من غير ما تسألك كل مرة — وكل تنفيذ بيتسجل بوقته. التنظيف بيمسح ملفات نهائي ومش بيرجع، والقفل بيوقف التنفيذ الجاي بس مش بيرجّع اللي اتمسح. سلة المحذوفات وWindows.old وMSOCache وتحديث البرنامج وإعادة التشغيل بيفضلوا يقفوا على ضغطتك دايمًا. أول ما الوقت يخلص بترجع مقفولة لوحدها.</div>
   <div id="chantopicrow" class="note" hidden>رمز القناة: <b id="chantopic" dir="ltr"></b> <button id="bchantopiccopy" class="btn ghost sm">انسخ رمز القناة</button></div>
   <div id="chandevrow" class="note" hidden>معرّف الجهاز: <b id="chandev" dir="ltr"></b> <button id="bchandevcopy" class="btn ghost sm">انسخ معرّف الجهاز</button></div>
   <div class="note">القناة مقفولة افتراضيًا، والفتح بضغطك إنت وممكن تقفلها في أي وقت. لما تفتحها، البرنامج بيقرا ملف المانيفست الموقّع مرة واحدة عشان يجيب منه المفتاح العام بتاع أنيس، وبعدها بيسمع على موضوع خاص بالجهاز رمزه فوق. مفيش أي سر توقيع على جهازك، ومفيش موضوع ثابت ولا مفتاح ثابت جوه البرنامج.</div>
   <div class="note">الأوامر المسموحة نوعان. قراءة فقط: فحص، تفاصيل آخر فحص، عدّاد أحداث السجل، تشخيص، ping، وقوائم التسريع والتنظيف. وأوامر بتغيّر حاجة فعلًا: تنفيذ بنود التسريع، وتنفيذ بنود التنظيف (وده بيمسح ملفات نهائيًا مش بيحطها في سلة المحذوفات)، والتحديث الذاتي، وإعادة التشغيل. كل أمر من النوع التاني ما بينفّذش غير لما توافق عليه هنا على الشاشة، والطلب بيفضل مستني موافقتك أو رفضك. والنتايج اللي بترجع مشفّرة.</div>
   <div id="chanpend"></div>
+  <h2>سجل العمليات</h2>
+  <div class="note">كل عملية تنظيف أو إصلاح اتنفّذت، بسطر واحد: إيه اللي اتحرر، وكام ملف اتمسح، وفيه تراجع ولا لأ. مفيش مسارات ولا أسماء ملفات هنا.</div>
+  <div class="row"><button id="bopslog" class="btn ghost">حدّث السجل</button></div>
+  <div id="opslog" class="note">جارٍ القراءة…</div>
   <h2>التراجع عن تغييرات نفّذتها</h2>
   <div id="undobox" class="note">مفيش تغييرات محتاجة تراجع.</div>
   <div id="chancmds" class="note"></div>

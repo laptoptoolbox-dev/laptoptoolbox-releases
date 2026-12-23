@@ -41,7 +41,10 @@ func runCmdTimeout(name string, args []string, env []string, timeout time.Durati
 	var errBuf bytes.Buffer
 	cmd.Stderr = &errBuf
 	out, err := cmd.Output()
-	r := cmdResult{Out: strings.TrimSpace(string(out)), Err: strings.TrimSpace(errBuf.String())}
+	// 1.4.51: أدوات ويندوز (sfc) بتكتب UTF-16، وقراءتها كنص عادي بتطلع حروف
+	// مفكوكة بينها أصفار. بنفك الترميز هنا مرة واحدة، فاللي بيوصل للمستخدم
+	// واللي بيتسجل في السجل يبقى نص مفهوم.
+	r := cmdResult{Out: strings.TrimSpace(decodeCmdOut(string(out))), Err: strings.TrimSpace(decodeCmdOut(errBuf.String()))}
 	if ctx.Err() == context.DeadlineExceeded {
 		r.TimedOut = true
 		return r
@@ -51,6 +54,32 @@ func runCmdTimeout(name string, args []string, env []string, timeout time.Durati
 		r.Code = ee.ExitCode()
 	}
 	return r
+}
+
+// decodeCmdOut: بيفك UTF-16LE لو النص فيه أصفار كتير (زي مخرج sfc)، وبيرجّع
+// النص زي ما هو لو UTF-8 عادي. مش بنخمّن: بنقيس نسبة الأصفار.
+func decodeCmdOut(s string) string {
+	if len(s) < 8 {
+		return s
+	}
+	nul := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] == 0 {
+			nul++
+		}
+	}
+	if nul*4 < len(s) {
+		return s
+	}
+	b := []byte(s)
+	if len(b) >= 2 && b[0] == 0xFF && b[1] == 0xFE {
+		b = b[2:]
+	}
+	runes := make([]rune, 0, len(b)/2)
+	for i := 0; i+1 < len(b); i += 2 {
+		runes = append(runes, rune(uint16(b[i])|uint16(b[i+1])<<8))
+	}
+	return string(runes)
 }
 
 // timeoutReason نص عربي موحّد لسبب التوقف.

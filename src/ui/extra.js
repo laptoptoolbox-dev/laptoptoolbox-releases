@@ -162,7 +162,7 @@
   if (d10) d10.addEventListener('click', () => startDl('10'));
   const bp = q('#bpage');
   if (bp) bp.addEventListener('click', async () => {
-    try { const r = await api('/api/install/openpage?ver=11', {}); setT('#dlbox', 'فُتحت صفحة مايكروسوفت الرسمية: ' + r.url); }
+    try { const r = await api('/api/install/openpage?ver=10', {}); setT('#dlbox', 'فُتحت صفحة مايكروسوفت الرسمية: ' + r.url); }
     catch (e) { banner(errText(e)); }
   });
 
@@ -262,6 +262,12 @@
     } else {
       box.textContent = 'التحكم مفعّل وبانتظار. الكود: ' + (s.used ? '(مستخدم، يتغير بعد الإغلاق)' : (s.code || '…'));
     }
+    const idleBox = q('#ridle');
+    if (idleBox && s.idleexit) {
+      idleBox.textContent = s.idleexit.line || '';
+    }
+    const ka = q('#rkeepalive');
+    if (ka && typeof s.keepalive === 'boolean') ka.checked = s.keepalive;
     const info = q('#rinfo');
     if (info) {
       if (s.enabled && s.port) {
@@ -342,7 +348,30 @@
   });
   const rfa = q('#rforgetall');
   if (rfa) rfa.addEventListener('click', () => {
-    if (confirm('أنسى كل الأجهزة المعتمدة؟ أي هاتف سيعود يحتاج اعتمادًا من جديد.')) forgetDev('', true);
+    // 1.4.20: مفيش دايالوج. أول دوسة تحذير على الزرار نفسه، وتاني دوسة تنفّذ.
+    if (rfa.dataset.armed !== '1') {
+      rfa.dataset.armed = '1';
+      rfa.textContent = 'متأكد؟ دوس تاني — كل الأجهزة هتحتاج اقتران جديد';
+      banner('هتفقد اعتماد كل الأجهزة المعتمدة. دوس تاني على نفس الزرار في ١٥ ثانية.');
+      setTimeout(() => {
+        if (rfa.dataset.armed === '1') {
+          delete rfa.dataset.armed;
+          rfa.textContent = 'انسَ كل الأجهزة (إعادة اقتران)';
+        }
+      }, 15000);
+      return;
+    }
+    delete rfa.dataset.armed;
+    rfa.textContent = 'انسَ كل الأجهزة (إعادة اقتران)';
+    forgetDev('', true);
+  });
+  const rka = null; // 1.4.56: مفيش مفتاح خروج تلقائي — البرنامج مبيقفلش نفسه.
+  if (rka) rka.addEventListener('change', async () => {
+    try {
+      const st = await api('/api/r/keepalive', { on: !!rka.checked });
+      drawRemote(st);
+      banner('البرنامج بيفضل شغال لحد ما تقفله إنت.');
+    } catch (e) { banner(errText(e)); }
   });
   async function pullRemote() {
     try { drawRemote(await api('/api/r/state')); } catch (e) { /* البرنامج قافل */ }
@@ -384,7 +413,9 @@
       const r = await api('/api/autoreport');
       arOn = !!r.enabled;
       const b = q('#baron');
-      if (b) b.textContent = arOn ? 'إيقاف التقرير التلقائي' : 'تشغيل التقرير التلقائي';
+      if (b) b.textContent = arOn ? 'إيقاف التقرير التلقائي' : 'أوافق وأشغّل التقرير التلقائي';
+      const cons = q('#arconsent');
+      if (cons) cons.hidden = arOn;
       const st = q('#arstate');
       if (st) {
         let line = r.broken
@@ -441,9 +472,100 @@
     copyText(arCode, 'نُسخ كود الاقتران');
     try { await api('/api/autoreport', { CodeShown: true }); await arLoad(); } catch (e) { banner(errText(e)); }
   });
+// 1.4.20: تأكيد بدون أي دايالوج — دوسة تانية على نفس الزرار في 15 ثانية.
+function twice(el, question) {
+  if (el.dataset.armed === '1') {
+    delete el.dataset.armed;
+    el.textContent = el.dataset.label || el.textContent;
+    return true;
+  }
+  el.dataset.label = el.textContent;
+  el.dataset.armed = '1';
+  el.textContent = 'متأكد؟ دوس تاني';
+  banner(question + ' — دوس تاني على نفس الزرار في ١٥ ثانية.');
+  setTimeout(() => {
+    if (el.dataset.armed === '1') {
+      delete el.dataset.armed;
+      el.textContent = el.dataset.label || el.textContent;
+    }
+  }, 15000);
+  return false;
+}
+
+  // ---------- 1.4.43: خروج كامل ----------
+  const bquit = q('#bquit'), quitbox = q('#quitbox');
+  if (bquit) bquit.addEventListener('click', async () => {
+    if (!twice(bquit, 'البرنامج هيتقفل بالكامل — القناة واللوحة وأي نسخة في الخلفية.')) return;
+    try {
+      await api('/api/quit', {});
+      if (quitbox) quitbox.textContent = 'البرنامج بيتقفل… تقدر تقفل الصفحة دي.';
+    } catch (e) {
+      if (quitbox) quitbox.textContent = errText(e) + ' — أو اقفله من التاسك مانجر: taskkill /F /IM LaptopToolbox.exe';
+    }
+  });
+
+  // ---------- 1.4.41: نقطة استعادة وتشخيص رفض التحديث ----------
+  const brp = q('#brp'), bwud = q('#bwud'), rpbox = q('#rpbox'), wudtext = q('#wudtext');
+  async function rpLoad() {
+    try {
+      const r = await api('/api/restore');
+      if (rpbox) rpbox.textContent = r.line || '';
+      return r;
+    } catch (e) { if (rpbox) rpbox.textContent = errText(e); return null; }
+  }
+  if (brp) brp.addEventListener('click', async () => {
+    if (!twice(brp, 'هنعمل نقطة استعادة نظام قبل أي تغيير. العملية مابتغيّرش أي إعداد، بس ممكن تاخد دقيقة.')) return;
+    try {
+      const r = await api('/api/restore', {});
+      if (rpbox) rpbox.textContent = r.started ? 'نقطة الاستعادة بتتعمل…' : (r.why || '');
+      // بنسأل لحد ما تخلص — مفيش وعود، الحالة من البرنامج نفسه.
+      for (let i = 0; i < 90; i++) {
+        await new Promise((ok) => setTimeout(ok, 2000));
+        const st = await rpLoad();
+        if (!st || !st.running) break;
+      }
+      const fin = await rpLoad();
+      if (fin && fin.phase === 'done') banner('نقطة الاستعادة اتعملت: ' + fin.name);
+      else if (fin && fin.phase === 'failed') banner('نقطة الاستعادة فشلت: ' + (fin.why || ''));
+    } catch (e) { banner(errText(e)); }
+  });
+  if (bwud) bwud.addEventListener('click', async () => {
+    if (wudtext) { wudtext.hidden = false; wudtext.textContent = 'بيقرا…'; }
+    try {
+      const r = await api('/api/wudiag');
+      if (wudtext) wudtext.textContent = r.text || r.why || '';
+    } catch (e) { if (wudtext) wudtext.textContent = errText(e); }
+  });
+  if (rpbox) rpLoad();
+
+  // ---------- 1.4.72: تحذير الـSSU وزرار «افتح Windows Update» ----------
+  // بيظهر بس لو GET /api/ssu قال إن الجهاز محتاج تحديث — مش دايم.
+  const ssuwarn = q('#ssuwarn'), ssurow = q('#ssurow'), bwuset = q('#bwuset');
+  async function ssuLoad() {
+    if (!ssuwarn || !ssurow) return;
+    try {
+      const r = await api('/api/ssu');
+      const needs = !!(r && r.needsWindowsUpdate);
+      ssuwarn.hidden = !needs;
+      ssurow.hidden = !needs;
+      if (needs) ssuwarn.textContent = r.why || 'جهازك محتاج تحديث Windows أول (SSU).';
+    } catch (e) {
+      ssuwarn.hidden = true;
+      ssurow.hidden = true;
+    }
+  }
+  window.ssuLoad = ssuLoad;
+  if (bwuset) bwuset.addEventListener('click', async () => {
+    try {
+      const r = await api('/api/windows/update-settings', {});
+      if (r && r.ok === false) banner(r.why || 'مقدرتش أفتح Windows Update.');
+    } catch (e) { banner(errText(e)); }
+  });
+  ssuLoad();
+
   const barrepair = q('#barrepair');
   if (barrepair) barrepair.addEventListener('click', async () => {
-    if (!confirm('إعادة الاقتران بتولّد كود جديد وموضوع جديد، والكود القديم بيبقى لاغي. تكمل؟')) return;
+    if (!twice(barrepair, 'إعادة الاقتران بتولّد كود جديد وموضوع جديد، والكود القديم بيبقى لاغي.')) return;
     try { await api('/api/autoreport/repair', {}); await arLoad(); } catch (e) { banner(errText(e)); }
   });
   const barsend = q('#barsend');
@@ -506,19 +628,59 @@
     return e.returnValue;
   });
 
-  // إغلاق البرنامج
+  // 1.4.9: الإغلاق الحقيقي. التاب لما يتقفل، البرنامج بيقفل معاه — مفيش بقاء
+  // صامت في الخلفية. لو فيه فحص شغال، البرنامج بيكمّل الفحص وبعدها بيقفل،
+  // والكارت بيقول ده في سطر واحد.
+  const quitDone = '<div class="closedone">أُغلق. يمكنك إغلاق هذا التبويب.<br><br>' +
+    '<span>إن أردت تشغيله مرة أخرى: افتح LaptopToolbox.exe من المجلد نفسه.</span></div>';
+  async function doQuit() {
+    try { await api('/api/quit', {}); } catch (e) { /* عادي: السيرفر بيقفل قبل الرد */ }
+    document.body.innerHTML = quitDone;
+  }
+  function closeCard() {
+    const ov = document.createElement('div');
+    ov.className = 'closeov';
+    const c = document.createElement('div');
+    c.className = 'closecard';
+    c.innerHTML = '<b>فيه فحص شغال</b>' +
+      '<p>لو قفلت دلوقتي: أكمّله في الخلفية وأقفل لما يخلص، ولا أوقفه وأقفل حالًا؟</p>';
+    const row = document.createElement('div');
+    row.className = 'row closecardrow';
+    const b1 = document.createElement('button');
+    b1.className = 'btn';
+    b1.textContent = 'أكمّله في الخلفية وأقفل';
+    b1.addEventListener('click', async () => {
+      try { await api('/api/bye', {}); } catch (e) {}
+      document.body.innerHTML = '<div class="closedone">البرنامج شغال في الخلفية لحد ما الفحص يخلص، أو لحد ما تقفل قناة الأوامر لو كانت مفتوحة — وبعدها بيقفل لوحده.<br><br>' +
+        '<span>تقفل التاب دلوقتي عادي.</span></div>';
+    });
+    const b2 = document.createElement('button');
+    b2.className = 'btn ghost';
+    b2.textContent = 'أوقفه وأقفل';
+    b2.addEventListener('click', doQuit);
+    row.appendChild(b1); row.appendChild(b2);
+    c.appendChild(row);
+    ov.appendChild(c);
+    document.body.appendChild(ov);
+  }
+  window.__closeCard = closeCard; // للاختبار وللقطات بس
   const bq = q('#quitapp');
   if (bq) bq.addEventListener('click', async () => {
-    if (!confirm('أغلق أدوات اللابتوب الآن؟ وأي جلسة تحكم مفتوحة ستُغلق معه.')) return;
-    try { await api('/api/quit', {}); } catch (e) { /* عادي: السيرفر بيقفل قبل الرد */ }
-    document.body.innerHTML = '<div style="padding:40px;font:18px system-ui;text-align:center">أُغلق. يمكنك إغلاق هذا التبويب.<br><br>' +
-      '<span style="color:#9fb3c8;font-size:15px">إن أردت تشغيله مرة أخرى: افتح LaptopToolbox.exe من المجلد نفسه.</span></div>';
+    let scan = false;
+    try { const p = await api('/api/busy', {}); scan = !!(p && p.scan); } catch (e) {}
+    if (scan) { closeCard(); return; }
+    await doQuit();
+  });
+  // التاب لما يتقفل: نبضة وداع بسيطة، والبرنامج بيقفل بدل ما يفضل شغال في الخلفية.
+  window.addEventListener('pagehide', () => {
+    if (sessionActive) return;
+    try { navigator.sendBeacon('/api/bye'); } catch (e) {}
   });
 
   // مسح السجل
   const bcl = q('#bclearlog');
   if (bcl) bcl.addEventListener('click', async () => {
-    if (!confirm('أمسح محتوى السجل؟ (يبقى الملف نفسه، لكنه يُفرَّغ)')) return;
+    if (!twice(bcl, 'أمسح محتوى السجل؟ (الملف نفسه يبقى، لكنه يُفرَّغ)')) return;
     try { const r = await api('/api/log/clear', {}); banner('مُسح السجل (' + (r.files || 0) + ' ملف)'); const box = q('#diagboxlog'); if (box) box.hidden = true; }
     catch (e) { banner(errText(e)); }
   });
@@ -528,6 +690,26 @@
     const b = document.querySelector('.tab[data-tab="' + id + '"]');
     if (b) b.click();
   }
+  // 1.3.54: لو قايمة التابات أطول من المساحة، بنعلّمها عشان التلاشي السفلي
+  // يقول للمستخدم إن فيه المزيد، بدل ما القايمة تبان خلصت.
+  function navOverflowMark() {
+    const nav = document.querySelector('.rail nav');
+    if (!nav) return;
+    // 1.3.55: بنقيس الاتجاهين. قبل كده كان بيقيس الطول بس، والتابات كانت
+    // بتلفّ لعمود تاني على الجنب فما كانش فيه فايض رأسي أصلًا، فالعلامة
+    // ما كانتش بتظهر والتاب كان مختفي من غير أثر.
+    const tall = nav.scrollHeight - nav.clientHeight > 4;
+    const wide = nav.scrollWidth - nav.clientWidth > 4;
+    nav.classList.toggle('more', tall || wide);
+  }
+  navOverflowMark();
+  window.addEventListener('resize', navOverflowMark);
+  window.addEventListener('load', navOverflowMark);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(navOverflowMark).catch(() => {});
+  if (window.ResizeObserver) {
+    try { new ResizeObserver(navOverflowMark).observe(document.querySelector('.rail nav')); } catch (e) { /* مش مشكلة */ }
+  }
+
   const hash = (location.hash || '').replace('#', '');
   if (hash) selectTab(hash);
   // أول ما تفتح تبويب التسطيب أو التحكم: نقرا الحالة
@@ -570,7 +752,8 @@
       if (bkrunB) bkrunB.disabled = !bkReady;
       if (!r.ok) { if (bkbox) bkbox.textContent = 'مش جاهز: ' + (r.blocked || 'سبب غير معروف'); return; }
       if (bkbox) bkbox.textContent = 'هيتنسخ ' + r.files + ' ملف (' + r.bytesText + ') من ' + (r.srcs || []).length +
-        ' مجلد إلى ' + r.dst + ' · المطلوب ' + r.needText + ' · الفاضي ' + r.freeText + ' · ' + (r.why || '');
+        ' مجلد إلى ' + r.dst + ' · المطلوب ' + r.needText + ' · الفاضي ' + r.freeText + ' · ' + (r.why || '') +
+        (r.warn ? (' ⚠ ' + r.warn) : '');
     } catch (e) {
       bkReady = false;
       if (bkrunB) bkrunB.disabled = true;
