@@ -776,7 +776,7 @@ document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click
   if (id === 'accel') { showRepairs(); showSpeed(); showActs(); }
   if (id === 'clean') cleanListLoad();
   if (id === 'autoagent') aaLoad();
-  if (id === 'install') isoRamNote();
+  if (id === 'install') { isoRamNote(); if (window.ssuLoad) window.ssuLoad(); }
   if (id === 'approvals') apprLoad();
   if (id === 'log') {
     try {
