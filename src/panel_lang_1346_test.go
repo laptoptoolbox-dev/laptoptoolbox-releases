@@ -55,7 +55,7 @@ func TestPanelHasNoReasonlessErrors(t *testing.T) {
 func TestPanelButtonsHaveHandlers(t *testing.T) {
 	html := readUI(t, "index.html")
 	js := readUI(t, "app.js") + readUI(t, "extra.js")
-	start := strings.Index(html, "<main>")
+	start := strings.Index(html, "<main")
 	end := strings.Index(html, "</main>")
 	if start < 0 || end < 0 {
 		t.Fatal("مفيش <main> في الصفحة")

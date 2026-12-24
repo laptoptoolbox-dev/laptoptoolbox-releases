@@ -48,9 +48,9 @@ func setChanLast(t *testing.T, at time.Time) {
 }
 
 func TestChannelStaleWhenLoopStopped(t *testing.T) {
-	oldOn := appCfg.ChannelOn
-	appCfg.ChannelOn = true
-	t.Cleanup(func() { appCfg.ChannelOn = oldOn })
+	oldOff := appCfg.ChannelOff
+	appCfg.ChannelOff = false
+	t.Cleanup(func() { appCfg.ChannelOff = oldOff })
 	setChanRunning(t, false)
 	setChanLast(t, time.Now())
 	if !channelStale(time.Now()) {
@@ -71,9 +71,9 @@ func TestChannelStaleWhenLastPollOld(t *testing.T) {
 }
 
 func TestChannelStateReportsStale(t *testing.T) {
-	oldOn := appCfg.ChannelOn
-	appCfg.ChannelOn = true
-	t.Cleanup(func() { appCfg.ChannelOn = oldOn })
+	oldOff := appCfg.ChannelOff
+	appCfg.ChannelOff = false
+	t.Cleanup(func() { appCfg.ChannelOff = oldOff })
 	setChanRunning(t, true)
 	setChanLast(t, time.Now().Add(-5*time.Minute))
 	on, _, _, stale := channelState()
@@ -83,9 +83,9 @@ func TestChannelStateReportsStale(t *testing.T) {
 }
 
 func TestWatchdogRestartsStaleChannel(t *testing.T) {
-	oldOn := appCfg.ChannelOn
-	appCfg.ChannelOn = true
-	t.Cleanup(func() { appCfg.ChannelOn = oldOn })
+	oldOff := appCfg.ChannelOff
+	appCfg.ChannelOff = false
+	t.Cleanup(func() { appCfg.ChannelOff = oldOff })
 	pub := base64.StdEncoding.EncodeToString(make([]byte, 32))
 	if err := saveChanID(chanIdentity{Suffix: "testsuffix11", Pub: pub}); err != nil {
 		t.Fatalf("هوية القناة: %v", err)
@@ -117,9 +117,9 @@ func TestWatchdogRestartsStaleChannel(t *testing.T) {
 }
 
 func TestWatchdogQuietWhenFresh(t *testing.T) {
-	oldOn := appCfg.ChannelOn
-	appCfg.ChannelOn = true
-	t.Cleanup(func() { appCfg.ChannelOn = oldOn })
+	oldOff := appCfg.ChannelOff
+	appCfg.ChannelOff = false
+	t.Cleanup(func() { appCfg.ChannelOff = oldOff })
 	setChanRunning(t, true)
 	setChanLast(t, time.Now().Add(-2*time.Second))
 	if checkChannelWatchdog(time.Now()) {
@@ -128,9 +128,9 @@ func TestWatchdogQuietWhenFresh(t *testing.T) {
 }
 
 func TestWatchdogQuietWhenChannelClosed(t *testing.T) {
-	oldOn := appCfg.ChannelOn
-	appCfg.ChannelOn = false
-	t.Cleanup(func() { appCfg.ChannelOn = oldOn })
+	oldOff := appCfg.ChannelOff
+	appCfg.ChannelOff = true
+	t.Cleanup(func() { appCfg.ChannelOff = oldOff })
 	setChanRunning(t, false)
 	if checkChannelWatchdog(time.Now()) {
 		t.Fatal("الواك دوغ فتح قناة المستخدم قافلها")

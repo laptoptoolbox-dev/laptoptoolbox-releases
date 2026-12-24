@@ -183,6 +183,10 @@ func TestNextAutoRun(t *testing.T) {
 // الحالة اللي بتروح للواجهة: مفيش موضوع ولا مفاتيح، والكود بيظهر مرة واحدة بس.
 func TestAutoStatusHidesSecrets(t *testing.T) {
 	withDataDir(t)
+	// 1.4.39: التقرير مقفول افتراضيًا، والسر بيتولّد بعد الموافقة بس.
+	if err := setAutoReportEnabled(true); err != nil {
+		t.Fatal(err)
+	}
 	st := autoStatusJSON()
 	code, _ := st["code"].(string)
 	if code == "" {

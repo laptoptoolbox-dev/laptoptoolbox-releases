@@ -18,12 +18,11 @@ func TestBackupDstRefusesEmpty(t *testing.T) {
 	}
 }
 
-// D: مستثنى دائمًا، حتى لو الطلب جه بمساره صريح.
-func TestBackupDstRefusesForbiddenVolume(t *testing.T) {
+// D: مسموح دلوقتي بقرار صريح من صاحب البرنامج (1.4.26)، والآلية (أي قرص يتحط في القايمة يتمنع) متغطية في backup_126_test.go.
+func TestBackupDstAllowsDVolume(t *testing.T) {
 	for _, dst := range []string{`D:\Backups`, `d:\`, `D:`} {
-		why := backupDstProblem(dst, nil)
-		if why == "" || !strings.Contains(why, "D:") || !strings.Contains(why, "مستثنى") {
-			t.Fatalf("المسار %q ما اترفضش كقرص مستثنى: %q", dst, why)
+		if why := backupVolumeForbidden(dst); why != "" {
+			t.Fatalf("%q لازم يكون مسموح: %q", dst, why)
 		}
 	}
 }

@@ -1,0 +1,112 @@
+//go:build windows
+
+package main
+
+// 1.4.71: قراءة الـSSU على ويندوز حقيقي — الفحص لازم يشتغل فعلًا على الجهاز،
+// مش يعدّي وهو مش قادر يقرا.
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"testing"
+)
+
+func TestWindowsInstallReadersSSURead(t *testing.T) {
+	if os.Getenv("LTB_WIN_READERS") != "1" {
+		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
+	}
+	v, ok := ssuCurrent()
+	if !ok {
+		t.Fatal("مش قادر أقرا نسخة الـServicing Stack من الريجستري على ويندوز")
+	}
+	b, rev, parsed := parseSSU(v)
+	if !parsed || b == 0 || rev == 0 {
+		t.Fatalf("نسخة الـSSU مش مفهومة: %q", v)
+	}
+	gateOK, why, got := ssuGate(lcuDefaultKB)
+	if got != v {
+		t.Fatalf("البوابة قرأت %q والقراءة المباشرة %q", got, v)
+	}
+	if !gateOK {
+		t.Fatalf("البوابة وقفت التثبيت على جهاز حديث: %s", why)
+	}
+	t.Logf("REAL-WINDOWS ssu ok version=%s build=%d revision=%d gate=pass", v, b, rev)
+}
+
+// 1.4.72: المسارات نفسها على ويندوز حقيقي — قراءة الحالة، وزرار الفتح بيرد.
+func TestWindowsInstallReadersSSUApi(t *testing.T) {
+	if os.Getenv("LTB_WIN_READERS") != "1" {
+		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
+	}
+	mux := http.NewServeMux()
+	registerSSU(mux)
+	code, body := guardedGet(t, mux, "/api/ssu")
+	if code != 200 {
+		t.Fatalf("/api/ssu رد %d", code)
+	}
+	var st map[string]any
+	if err := json.Unmarshal(body, &st); err != nil {
+		t.Fatalf("رد /api/ssu مش JSON: %v", err)
+	}
+	if st["measured"] != true {
+		t.Fatalf("القراءة مش مقاسة على ويندوز: %s", string(body))
+	}
+	if st["requirementKnown"] != true {
+		t.Fatalf("الحزمة الافتراضية لازم يكون لها رقم شرط: %s", string(body))
+	}
+	needs, _ := st["needsWindowsUpdate"].(bool)
+	t.Logf("SSU-API ssu=%v required=%v needs=%v", st["ssu"], st["required"], needs)
+
+	// الزرار: POST لازم يرد JSON بحقل ok (فتح الإعدادات نفسه بيعتمد على جلسة سطح مكتب).
+	r := httptest.NewRequest("POST", "/api/windows/update-settings", nil)
+	r.RemoteAddr = "127.0.0.1:5555"
+	r.AddCookie(&http.Cookie{Name: "lc", Value: token})
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, r)
+	if w.Code != 200 {
+		t.Fatalf("زرار Windows Update رد %d", w.Code)
+	}
+	var btn map[string]any
+	if err := json.Unmarshal(w.Body.Bytes(), &btn); err != nil {
+		t.Fatalf("رد الزرار مش JSON: %v", err)
+	}
+	if _, ok := btn["ok"]; !ok {
+		t.Fatalf("رد الزرار مالوش ok: %s", w.Body.String())
+	}
+	t.Logf("REAL-WINDOWS ssu-button ok=%v why=%v", btn["ok"], btn["why"])
+}
+
+// 1.4.73: القرار لازم يطلع على ويندوز حقيقي، ومتسق مع الأرقام المقاسة.
+func TestWindowsInstallReadersNextStep(t *testing.T) {
+	if os.Getenv("LTB_WIN_READERS") != "1" {
+		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
+	}
+	old := dataDirPath()
+	setDataDir(t.TempDir())
+	defer setDataDir(old)
+	if _, err := writeSpaceReport1469(); err != nil {
+		t.Fatalf("تقرير المساحة: %v", err)
+	}
+	mux := http.NewServeMux()
+	registerNextStep(mux)
+	code, body := guardedGet(t, mux, "/api/nextstep")
+	if code != 200 {
+		t.Fatalf("/api/nextstep رد %d", code)
+	}
+	var ns map[string]any
+	if err := json.Unmarshal(body, &ns); err != nil {
+		t.Fatalf("رد القرار مش JSON: %v", err)
+	}
+	id, _ := ns["id"].(string)
+	switch id {
+	case "windows-update", "free-space", "install", "none":
+	default:
+		t.Fatalf("قرار مش معروف: %q", id)
+	}
+	if why, _ := ns["why"].(string); why == "" {
+		t.Fatal("القرار من غير سبب مكتوب")
+	}
+	t.Logf("REAL-WINDOWS next-step id=%s percent=%v title=%v", id, ns["percent"], ns["title"])
+}
