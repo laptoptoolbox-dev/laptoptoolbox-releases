@@ -562,6 +562,22 @@ function twice(el, question) {
     } catch (e) { banner(errText(e)); }
   });
   ssuLoad();
+  // 1.4.73: الخطوة الجاية اللي البرنامج وصّى بيها — قرار بأرقام، مش تقدير.
+  const nextbox = q('#nextstep');
+  async function nextStepLoad() {
+    if (!nextbox) return;
+    try {
+      const r = await api('/api/nextstep');
+      if (r && r.title) {
+        nextbox.hidden = false;
+        nextbox.textContent = 'الخطوة الجاية: ' + r.title + ' — ' + (r.why || '');
+      } else {
+        nextbox.hidden = true;
+      }
+    } catch (e) { nextbox.hidden = true; }
+  }
+  window.nextStepLoad = nextStepLoad;
+  nextStepLoad();
 
   const barrepair = q('#barrepair');
   if (barrepair) barrepair.addEventListener('click', async () => {

@@ -77,3 +77,36 @@ func TestWindowsInstallReadersSSUApi(t *testing.T) {
 	}
 	t.Logf("REAL-WINDOWS ssu-button ok=%v why=%v", btn["ok"], btn["why"])
 }
+
+// 1.4.73: القرار لازم يطلع على ويندوز حقيقي، ومتسق مع الأرقام المقاسة.
+func TestWindowsInstallReadersNextStep(t *testing.T) {
+	if os.Getenv("LTB_WIN_READERS") != "1" {
+		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
+	}
+	old := dataDirPath()
+	setDataDir(t.TempDir())
+	defer setDataDir(old)
+	if _, err := writeSpaceReport1469(); err != nil {
+		t.Fatalf("تقرير المساحة: %v", err)
+	}
+	mux := http.NewServeMux()
+	registerNextStep(mux)
+	code, body := guardedGet(t, mux, "/api/nextstep")
+	if code != 200 {
+		t.Fatalf("/api/nextstep رد %d", code)
+	}
+	var ns map[string]any
+	if err := json.Unmarshal(body, &ns); err != nil {
+		t.Fatalf("رد القرار مش JSON: %v", err)
+	}
+	id, _ := ns["id"].(string)
+	switch id {
+	case "windows-update", "free-space", "install", "none":
+	default:
+		t.Fatalf("قرار مش معروف: %q", id)
+	}
+	if why, _ := ns["why"].(string); why == "" {
+		t.Fatal("القرار من غير سبب مكتوب")
+	}
+	t.Logf("REAL-WINDOWS next-step id=%s percent=%v title=%v", id, ns["percent"], ns["title"])
+}
