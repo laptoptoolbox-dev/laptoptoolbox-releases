@@ -349,7 +349,8 @@ func TestWindowsInstallReadersReclaimMutate(t *testing.T) {
 		if !res.NeedsReboot {
 			t.Fatal("نقل ملف الترحيل لازم يقول إنه محتاج ريستارت")
 		}
-		if res.After > 0 && (res.FreedOK || res.Freed != 0) {
+		// قبل الريستارت مفيش مساحة بتتحرر: صفر مقاس مسموح، وأي رقم أكبر مرفوض.
+		if res.Freed != 0 {
 			t.Fatalf("ادّعى مساحة قبل الريستارت: freed=%d measured=%v", res.Freed, res.FreedOK)
 		}
 	} else {
