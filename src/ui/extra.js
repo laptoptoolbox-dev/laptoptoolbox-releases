@@ -664,6 +664,47 @@ function twice(el, question) {
   if (bplan) bplan.addEventListener('click', planLoad);
   window.planLoad = planLoad;
 
+  // ---------- 1.4.81: خطوات التفضية الكبيرة — كل خطوة بكارت موافقة ----------
+  const breclaim = q('#breclaim'), reclaimlist = q('#reclaimlist');
+  async function reclaimLoad() {
+    if (!reclaimlist) return;
+    reclaimlist.textContent = 'بيقرا وبيقيّس الخطوات…';
+    try {
+      const r = await api('/api/reclaim/list');
+      reclaimlist.innerHTML = '';
+      (r.items || []).forEach((it) => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const size = it.done
+          ? 'معمولة أصلًا — مفيش حاجة تتفضّى'
+          : (it.measured ? gbT(it.bytes) : ('مش مقاس' + (it.measureWhy ? ' — ' + it.measureWhy : '')));
+        row.textContent = it.name + ': ' + size + (it.needsReboot ? ' · بعد ريستارت' : '') + ' ';
+        if (it.done) { reclaimlist.appendChild(row); return; }
+        const b = document.createElement('button');
+        b.className = 'btn';
+        b.textContent = 'نفّذ';
+        b.addEventListener('click', async () => {
+          const msg = it.name + ' (' + size + '). ' + (it.warn || '') + ' نكمل؟';
+          if (!twice(b, msg)) return;
+          b.disabled = true;
+          try {
+            const res = await api('/api/reclaim/run', { ID: it.id, Confirmed: true });
+            const line = document.createElement('div');
+            line.className = 'note';
+            line.textContent = res.ok
+              ? ('تم: قبل ' + gbT(res.before) + ' · بعد ' + gbT(res.after) + (res.freedMeasured ? (' · اتفرّج ' + gbT(res.freed)) : '') + (res.needsReboot ? ' · محتاج ريستارت' : ''))
+              : ('فشل: ' + (res.why || 'سبب غير معروف'));
+            reclaimlist.insertBefore(line, row.nextSibling);
+            setTimeout(reclaimLoad, 3000);
+          } catch (e) { b.disabled = false; reclaimlist.textContent = errText(e); }
+        });
+        row.appendChild(b);
+        reclaimlist.appendChild(row);
+      });
+    } catch (e) { reclaimlist.textContent = errText(e); }
+  }
+  if (breclaim) breclaim.addEventListener('click', reclaimLoad);
+
   const barrepair = q('#barrepair');
   if (barrepair) barrepair.addEventListener('click', async () => {
     if (!twice(barrepair, 'إعادة الاقتران بتولّد كود جديد وموضوع جديد، والكود القديم بيبقى لاغي.')) return;
