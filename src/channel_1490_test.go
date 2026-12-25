@@ -7,6 +7,8 @@ package main
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base32"
 	"encoding/base64"
 	"os"
 	"strings"
@@ -16,6 +18,9 @@ import (
 
 func TestChannelStateLineSaysTopicMissing(t *testing.T) {
 	resetChannelState(t)
+	oldFn := deviceIDFn
+	t.Cleanup(func() { deviceIDFn = oldFn })
+	deviceIDFn = func() string { return "" }
 	_ = saveChanID(chanIdentity{})
 	line := channelStateLine(time.Now())
 	if !strings.Contains(line, "رمز الموضوع") {
@@ -123,5 +128,36 @@ func TestAfterUpdateMarkerClearedOnPulse(t *testing.T) {
 	}
 	if strings.Contains(channelStateLine(time.Now()), "بعد التحديث") {
 		t.Fatalf("السطر لسه بيقول بعد التحديث: %q", channelStateLine(time.Now()))
+	}
+}
+
+// 1.4.90: رمز الموضوع مشتق من معرّف الجهاز — أقدر أحسبه من برّه.
+func TestChanTopicDerivedFromDeviceID(t *testing.T) {
+	resetChannelState(t)
+	d := deviceID()
+	if d == "" {
+		t.Skip("مفيش معرّف جهاز في البيئة دي")
+	}
+	sum := sha256.Sum256([]byte("ltb-chan-v1|" + d))
+	want := "ltb-c-" + strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(sum[:8]))
+	if got := chanTopic(); got != want {
+		t.Fatalf("رمز الموضوع مش مشتق من معرّف الجهاز: %q != %q", got, want)
+	}
+	if chanOutTopic() != "ltb-r-"+strings.TrimPrefix(want, "ltb-c-") {
+		t.Fatalf("موضوع النتايج مش نفس الاشتقاق: %q", chanOutTopic())
+	}
+}
+
+// ولو ملف هوية القناة ضاع (اللي بيحصل بعد تحديث/إعادة تشغيل)، الرمز بيفضل
+// معروف — مش سكوت.
+func TestChanTopicSurvivesLostChannelID(t *testing.T) {
+	resetChannelState(t)
+	before := chanTopic()
+	_ = saveChanID(chanIdentity{})
+	if before == "" {
+		t.Fatal("مفيش رمز موضوع أصلًا")
+	}
+	if got := chanTopic(); got != before {
+		t.Fatalf("الرمز اتغيّر بعد ضياع ملف الهوية: %q != %q", got, before)
 	}
 }

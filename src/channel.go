@@ -2909,20 +2909,35 @@ func ensureChanSuffix() (string, error) {
 	return suf, nil
 }
 
+// deviceIDFn: نقطة استبدال للاختبار (1.4.90).
+var deviceIDFn = deviceID
+
+// chanSuffixNow (1.4.90): رمز الموضوع مشتق من معرّف الجهاز، مش عشوائي.
+// السبب: الرمز العشوائي محدش يعرفه غير بشاشة المستخدم، فلو اتغيّر أو ضاع
+// الجهاز بيسكت ومفيش طريقة أكتشفه. المشتق بيتحسب من برّه بمعرّف الجهاز.
+func chanSuffixNow() string {
+	if d := strings.TrimSpace(deviceIDFn()); d != "" {
+		sum := sha256.Sum256([]byte("ltb-chan-v1|" + d))
+		return strings.ToLower(base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(sum[:8]))
+	}
+	// مفيش معرّف جهاز (نادر): نرجع للرمز المخزون بدل ما نسكت.
+	return loadChanID().Suffix
+}
+
 func chanTopic() string {
-	c := loadChanID()
-	if c.Suffix == "" {
+	sfx := chanSuffixNow()
+	if sfx == "" {
 		return ""
 	}
-	return chanInPrefix + c.Suffix
+	return chanInPrefix + sfx
 }
 
 func chanOutTopic() string {
-	c := loadChanID()
-	if c.Suffix == "" {
+	sfx := chanSuffixNow()
+	if sfx == "" {
 		return ""
 	}
-	return chanOutPrefix + c.Suffix
+	return chanOutPrefix + sfx
 }
 
 // refreshChanKeysFn: نقطة استبدال للاختبار (1.4.90) — السحب من المانيفست
