@@ -44,7 +44,10 @@ func decideNextStep(in nextStepInput) nextStep {
 			Action: "", Percent: 0}
 	}
 
-	if in.SSUMeasured && in.SSURequired != "" {
+	// بوابة الـSSU: الحكم على «كفاية» بيتطلب قراءة فعلية ورقم مطلوب معروف.
+	// من غيرهم مفيش حكم — ومفيش «جاهز» ولا 100%.
+	ssuKnown := in.SSUMeasured && in.SSURequired != ""
+	if ssuKnown {
 		if ok, why := ssuVerdictForKB(lcuDefaultKB, in.SSUVersion); !ok {
 			return nextStep{ID: "windows-update",
 				Title:   "حدّث Windows الأول",
@@ -64,16 +67,29 @@ func decideNextStep(in nextStepInput) nextStep {
 				Action:  "وفّر مساحة",
 				Percent: 50}
 		}
+		// المساحة تمام، بس نسخة التحديث مش مقروءة أو المطلوب مش معروف:
+		// مفيش «جاهز» ومفيش 100% على غير قياس.
+		if !ssuKnown {
+			return nextStep{ID: "ssu-read",
+				Title:   "محتاج قراءة نسخة التحديث",
+				Why:     "المساحة تمام، بس نسخة التحديث (SSU) مش مقروءة أو الرقم المطلوب للحزمة مش معروف — فمش هقول إن الجهاز جاهز للتسطيب من غير قياس.",
+				Action:  "اقرأ نسخة التحديث",
+				Percent: 0}
+		}
 		return nextStep{ID: "install",
 			Title:   "الجهاز جاهز للتسطيب",
-			Why:     "الفاضي على C " + fmtB(float64(in.FreeBytes)) + " والمطلوب " + fmtB(float64(in.NeededBytes)) + "، ونسخة التحديث كفاية.",
+			Why:     "الفاضي على C " + fmtB(float64(in.FreeBytes)) + " والمطلوب " + fmtB(float64(in.NeededBytes)) + "، ونسخة التحديث " + in.SSUVersion + " كفاية (المطلوب " + in.SSURequired + " أو أحدث).",
 			Action:  "سطّب ويندوز",
 			Percent: 100}
 	}
 
-	// المساحة مش مقاسة بس الـSSU مقاس وكفاية.
+	// المساحة مش مقاسة: مفيش قرار تسطيب من غير قراءة.
+	why := "نسخة التحديث كفاية، بس مفيش قراءة مساحة على C فمش هقرر التسطيب."
+	if !ssuKnown {
+		why = "مفيش قراءة مساحة على C، ونسخة التحديث مش مقروءة كفاية — محتاج القراءتين قبل أي قرار."
+	}
 	return nextStep{ID: "none", Title: "محتاج قراءة المساحة",
-		Why:     "نسخة التحديث كفاية، بس مفيش قراءة مساحة على C فمش هقرر التسطيب.",
+		Why:     why,
 		Action:  "افحص المساحة",
 		Percent: 0}
 }

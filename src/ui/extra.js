@@ -598,11 +598,23 @@ function twice(el, question) {
   }
   if (bwuread) bwuread.addEventListener('click', wuLoad);
   if (bwuinstall) bwuinstall.addEventListener('click', async () => {
-    if (!twice(bwuinstall, 'التثبيت ده بيغيّر ملفات النظام، وممكن يحتاج إعادة تشغيل. نكمل؟')) return;
+    // الترخيص (EULA) بيبان للمستخدم قبل الضغط، ومابيتقبلش من نفسه.
+    let eula = 0;
+    try { const st = await api('/api/windows-update/state'); eula = Number((st && st.eula) || 0); } catch (e) { eula = 0; }
+    const msg = 'التثبيت ده بيغيّر ملفات النظام، وممكن يحتاج إعادة تشغيل.'
+      + (eula > 0 ? (' وفيه ' + eula + ' تحديث محتاج موافقة ترخيص مايكروسوفت — الموافقة عليها جزء من التثبيت.') : '')
+      + ' نكمل؟';
+    if (!twice(bwuinstall, msg)) return;
     wubox.textContent = 'بيثبّت تحديثات ويندوز… ده ممكن ياخد وقت.';
     try {
-      const r = await api('/api/windows-update/install?confirm=1', {});
-      wubox.textContent = r && r.ok ? ('تم: ' + (r.why || '')) : ('ما تمّش: ' + ((r && r.why) || 'سبب غير معروف'));
+      const url = '/api/windows-update/install?confirm=1' + (eula > 0 ? '&eula=1' : '');
+      const r = await api(url, {});
+      if (r && r.ok) wubox.textContent = 'تم: ' + (r.why || '');
+      else if (r && r.partial) wubox.textContent = 'نجح جزئي: ' + (r.why || '');
+      else if (r && Number(r.eulaNeeded || 0) > 0) {
+        wubox.textContent = 'لسه محتاج موافقتك على ترخيص مايكروسوفت لـ' + Number(r.eulaNeeded)
+          + ' تحديث. اضغط «ثبّت تحديثات ويندوز» تاني وأنا هعرضها عليك قبل التنفيذ.';
+      } else wubox.textContent = 'ما تمّش: ' + ((r && r.why) || 'سبب غير معروف');
     } catch (e) { wubox.textContent = errText(e); }
   });
 

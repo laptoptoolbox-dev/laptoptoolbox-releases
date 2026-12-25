@@ -55,10 +55,16 @@ func TestNextStepNeverGuesses(t *testing.T) {
 	if s.Why == "" {
 		t.Fatal("حتى حالة «مش مقاس» لازم تتشرح")
 	}
-	// مساحة مقاسة بس الـSSU مش مقاس: مفيش منع للتسطيب (زي بوابة الـSSU نفسها).
+	// مساحة مقاسة بس الـSSU مش مقاس: مفيش «جاهز» ولا 100% — محتاج قراءة نسخة التحديث.
 	s2 := decideNextStep(nextStepInput{SpaceMeasure: true, FreeBytes: 30 << 30, NeededBytes: 25 << 30})
-	if s2.ID != "install" {
-		t.Fatalf("SSU مش مقاس مايمنعش، طلع %q", s2.ID)
+	if s2.ID != "ssu-read" {
+		t.Fatalf("SSU مش مقاس لازم ssu-read، طلع %q", s2.ID)
+	}
+	if s2.Percent != 0 {
+		t.Fatalf("من غير قراءة SSU مفيش نسبة، طلع %d", s2.Percent)
+	}
+	if !strings.Contains(s2.Title, "نسخة التحديث") {
+		t.Fatalf("العنوان لازم يقول محتاج قراءة نسخة التحديث: %q", s2.Title)
 	}
 }
 

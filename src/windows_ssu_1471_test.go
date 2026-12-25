@@ -127,7 +127,7 @@ func TestWindowsInstallReadersWindowsUpdateState(t *testing.T) {
 		t.Fatalf("الرد مش JSON: %v", err)
 	}
 	measured, _ := st["measured"].(bool)
-	t.Logf("REAL-WINDOWS wu-state measured=%v service=%v pending=%v err=%v", measured, st["service"], st["pending"], st["err"])
+	t.Logf("REAL-WINDOWS wu-state measured=%v service=%v pending=%v eula=%v err=%v", measured, st["service"], st["pending"], st["eula"], st["err"])
 	if !measured {
 		if s, _ := st["err"].(string); s == "" {
 			t.Fatalf("قراءة فاشلة من غير سبب مكتوب: %s", string(body))
