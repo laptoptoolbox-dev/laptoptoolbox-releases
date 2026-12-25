@@ -120,6 +120,10 @@ func TestWatchdogQuietWhenFresh(t *testing.T) {
 	oldOff := appCfg.ChannelOff
 	appCfg.ChannelOff = false
 	t.Cleanup(func() { appCfg.ChannelOff = oldOff })
+	// 1.4.90: الحارس بقى بيدوّر على رمز الموضوع والمفتاح كمان، فالقناة
+	// «الشغالة» في الاختبار لازم تكون مضبوطة فعلًا.
+	withDataDir(t)
+	_ = saveChanID(chanIdentity{Suffix: "testsuffix01", Pub: chanPubTest})
 	setChanRunning(t, true)
 	setChanLast(t, time.Now().Add(-2*time.Second))
 	if checkChannelWatchdog(time.Now()) {

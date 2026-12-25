@@ -227,3 +227,27 @@ func TestHibernateUnmeasuredBeforeIsNotSuccess(t *testing.T) {
 		t.Fatalf("قال تم والقياس قبل فاشل: %+v", res)
 	}
 }
+
+// 1.4.90 (تحفظ الـQA بعد 1.4.89): ترتيب «D الأول وبعدين C» لازم يكون محروس.
+// الـQA ورّى إن إزالة C قبل التحقق من D بتسيب السويت خضراء — والنتيجة جهاز
+// من غير ملف ترحيل خالص (ond=0 regd=0). الاختبار ده بيثبت الترتيب بالنص.
+func TestPagefileScriptAddsDBeforeRemovingC(t *testing.T) {
+	src := pagefileMoveScript()
+	iAddD := strings.Index(src, "New-CimInstance -ClassName Win32_PageFileSetting")
+	iVerifyD := strings.Index(src, "إعداد D مااتظبطش")
+	iRemoveC := strings.Index(src, "Remove-CimInstance")
+	switch {
+	case iAddD < 0:
+		t.Fatal("مفيش إضافة إعداد D في السكربت")
+	case iVerifyD < 0:
+		t.Fatal("مفيش تحقق من إعداد D في السكربت")
+	case iRemoveC < 0:
+		t.Fatal("مفيش إزالة لإعداد قرص النظام في السكربت")
+	}
+	if !(iAddD < iVerifyD) {
+		t.Fatalf("إضافة D لازم تكون قبل التحقق منه: addD@%d verifyD@%d", iAddD, iVerifyD)
+	}
+	if !(iVerifyD < iRemoveC) {
+		t.Fatalf("التحقق من D لازم يبقى قبل إزالة إعداد قرص النظام: verifyD@%d removeC@%d", iVerifyD, iRemoveC)
+	}
+}

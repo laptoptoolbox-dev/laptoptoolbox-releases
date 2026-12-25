@@ -857,6 +857,9 @@ func runUpdateStage(now time.Time, current string) error {
 	// «نسخة جديدة شغالة ومفيش رجوع»، واللوحة كانت بتقراها كفشل وتقول للمستخدم
 	// «أغلق البرنامج وافتحه» وهو أصلًا على أحدث نسخة — بانر متناقض.
 	writeResult(updateResult{OK: true, Version: m.Version, State: "installed"})
+	// 1.4.90: علامة إن التحديث خلص — عشان النسخة الجديدة تقول على الشاشة
+	// إن القناة اشتغلت بعده، بدل سكوت المستخدم مايعرفش سببه.
+	writeAfterUpdateMarker(m.Version)
 	return nil
 }
 
