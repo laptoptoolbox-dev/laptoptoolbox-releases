@@ -12,15 +12,21 @@ import (
 func TestRecycleRootsOnlySystemDrive(t *testing.T) {
 	old := listFixedDriveRoots
 	t.Cleanup(func() { listFixedDriveRoots = old })
-	listFixedDriveRoots = func() []string { return []string{`C:\`, `D:\`} }
-	roots := recycleRootsC()
-	if len(roots) != 1 || !strings.EqualFold(roots[0], `C:\`) {
-		t.Fatalf("لازم C بس، طلع %v", roots)
+	sys := sysDriveLetter()
+	other := "D"
+	if sys == "D" {
+		other = "E"
 	}
-	listFixedDriveRoots = func() []string { return []string{`D:\`} }
+	listFixedDriveRoots = func() []string { return []string{sys + `:\`, other + `:\`} }
+	roots := recycleRootsC()
+	if len(roots) != 1 || !strings.HasPrefix(strings.ToUpper(roots[0]), sys+":") {
+		t.Fatalf("لازم قرص النظام %s بس، طلع %v", sys, roots)
+	}
+	// لو الأقراص ما رجعتش قرص النظام (حالة غريبة)، بنرجع لقرص النظام ومش بناخد غيره.
+	listFixedDriveRoots = func() []string { return []string{other + `:\`} }
 	roots2 := recycleRootsC()
-	if len(roots2) != 1 || strings.HasPrefix(strings.ToUpper(roots2[0]), "D:") {
-		t.Fatalf("ممنوع ناخد D: %v", roots2)
+	if len(roots2) != 1 || strings.HasPrefix(strings.ToUpper(roots2[0]), other+":") {
+		t.Fatalf("ممنوع ناخد %s: %v", other, roots2)
 	}
 }
 

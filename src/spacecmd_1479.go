@@ -43,15 +43,19 @@ type spaceCmdReply struct {
 	NeedsDecision bool           `json:"needsDecision"`
 	Items         []spaceCmdItem `json:"items"`
 	Top           []spaceCmdTop  `json:"top10"`
+	TopWhy        string         `json:"top10Why,omitempty"`
 	Recycle       spaceCmdRec    `json:"recycle"`
 	OtherCmd      bool           `json:"otherCmdRunning"`
 }
 
-// spaceCmdTop: أكبر مجلد.
+// spaceCmdTop: أكبر مجلد. المجلد المقاس بصفر بايت يفضل مقاس، واللي مايتقاسش
+// بيطلع measured=false مع سبب.
 type spaceCmdTop struct {
 	Name     string `json:"name"`
 	Bytes    int64  `json:"bytes"`
 	Measured bool   `json:"measured"`
+	Partial  bool   `json:"partial,omitempty"`
+	Why      string `json:"why,omitempty"`
 }
 
 // spaceCmdRec: حالة السلة على قرص النظام.
@@ -94,33 +98,15 @@ func buildSpaceCmdReply() spaceCmdReply {
 		})
 	}
 	// أكبر المجلدات — نفس القياس المستخدم في space-top.
-	top := topFoldersPayload()
-	if items, ok := top["items"].([]map[string]any); ok {
-		for i, it := range items {
-			if i >= 10 {
-				break
-			}
-			b, _ := it["bytes"].(int64)
-			name, _ := it["name"].(string)
-			r.Top = append(r.Top, spaceCmdTop{Name: name, Bytes: b, Measured: b > 0})
+	r.Top, r.TopWhy = topFromPayload(topFoldersPayload())
+	// السلة: نفس رقم بند الخطة بالحرف — مفيش سكان تاني يطلع رقم مختلف لنفس البند.
+	r.Recycle.Drive = sysDriveLetter()
+	for _, it := range p.Items {
+		if it.ID == "recycle" {
+			r.Recycle.Bytes, r.Recycle.Measured, r.Recycle.Why = it.Bytes, it.Measured, it.Why
+			break
 		}
 	}
-	// سلة قرص النظام بس.
-	var total int64
-	known := false
-	var why string
-	for _, root := range recycleRootsC() {
-		d := recycleDriveScan(root)
-		total += d.Bytes
-		if d.Err == "" {
-			known = true
-			r.Recycle.Files += int64(d.Files)
-		} else if why == "" {
-			why = d.Err
-		}
-	}
-	r.Recycle.Bytes, r.Recycle.Measured = total, known
-	r.Recycle.Drive, r.Recycle.Why = sysDriveLetter(), why
 	return r
 }
 
@@ -135,16 +121,42 @@ func spaceCmdJSON(r spaceCmdReply) string {
 
 // spaceCmdText: سطر عربي قصير جنب الـJSON (لو حد قرا الرد بعينه).
 func spaceCmdText(r spaceCmdReply) string {
-	s := "قياس المساحة: الفاضي على " + r.Drive + " " + fmtB(float64(r.FreeC))
-	if r.FreeCMeasured {
-		s += "، المتوقع بعد البنود " + fmtB(float64(r.Projected))
+	var s string
+	if !r.FreeCMeasured {
+		// ممنوع نطبع رقم مش مقاس — ولا صفر.
+		s = "قياس المساحة: الفاضي على " + r.Drive + " مش مقاس"
+	} else {
+		s = "قياس المساحة: الفاضي على " + r.Drive + " " + fmtB(float64(r.FreeC)) +
+			"، المتوقع بعد البنود " + fmtB(float64(r.Projected))
 		if r.Enough {
 			s += " (كفاية)"
 		} else if r.Short > 0 {
 			s += " (ناقص " + fmtB(float64(r.Short)) + ")"
 		}
-	} else {
-		s += " (مش مقاس)"
 	}
 	return s + " · " + spaceCmdJSON(r)
+}
+
+// topFromPayload: بيحوّل مخرج space-top لقايمة الخطة. المجلد اللي اتقاس بيفضل
+// مقاس حتى لو صفر بايت، واللي مايتقاسش بياخد سبب.
+func topFromPayload(top map[string]any) ([]spaceCmdTop, string) {
+	out := []spaceCmdTop{}
+	items, _ := top["items"].([]map[string]any)
+	if len(items) == 0 {
+		why, _ := top["why"].(string)
+		if why == "" {
+			why = "مقدرتش أقرا مجلدات قرص النظام"
+		}
+		return out, why
+	}
+	for i, it := range items {
+		if i >= 10 {
+			break
+		}
+		b, _ := it["bytes"].(int64)
+		name, _ := it["name"].(string)
+		partial, _ := it["partial"].(bool)
+		out = append(out, spaceCmdTop{Name: name, Bytes: b, Measured: true, Partial: partial})
+	}
+	return out, ""
 }

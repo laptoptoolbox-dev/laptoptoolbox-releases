@@ -658,6 +658,7 @@ func topFoldersPayload() map[string]any {
 		partial bool
 	}
 	rows := []row{}
+	readWhy := ""
 	deadline := time.Now().Add(80 * time.Second)
 	if ents, err := os.ReadDir(root); err == nil {
 		for _, e := range ents {
@@ -677,6 +678,8 @@ func topFoldersPayload() map[string]any {
 				rows = append(rows, row{e.Name(), n, partial})
 			}
 		}
+	} else {
+		readWhy = "مقدرتش أقرا مجلدات قرص النظام: " + errWhy(err)
 	}
 	for _, f := range []string{"hiberfil.sys", "pagefile.sys", "swapfile.sys"} {
 		if st, err := os.Stat(filepath.Join(root, f)); err == nil {
@@ -692,7 +695,11 @@ func topFoldersPayload() map[string]any {
 		out = append(out, map[string]any{"name": r.name, "bytes": r.bytes, "partial": r.partial})
 	}
 	free, total, ok := freeBytes(root)
-	return map[string]any{"items": out, "n": len(rows), "free": free, "total": total, "free_ok": ok}
+	res := map[string]any{"items": out, "n": len(rows), "free": free, "total": total, "free_ok": ok}
+	if readWhy != "" {
+		res["why"] = readWhy
+	}
+	return res
 }
 
 // cleanApply: تنفيذ بنود تنظيف صادرة من قائمة، بلا بنود نهائية وبلا بنود محتاجة مدير.
