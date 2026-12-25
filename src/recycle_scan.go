@@ -387,9 +387,9 @@ func recycleEmptyDrives(roots []string, official func(string) error, remove func
 	return freed, deleted, failed, fails, rows, err
 }
 
-// recycleItemRun: البند نفسه على أقراص الجهاز الحقيقية.
+// recycleItemRun: البند نفسه على قرص النظام (C) بس — مفيش أي قرص تاني.
 func recycleItemRun() (int64, int, []string, error) {
-	roots := recycleRoots()
+	roots := recycleRootsC()
 	freed, deleted, failed, fails, rows, err := recycleEmptyDrives(roots, recycleBinEmptyRoot, recycleRemove)
 	lastRecycleMu.Lock()
 	allSkipped := []string{}

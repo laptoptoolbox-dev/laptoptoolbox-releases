@@ -618,6 +618,52 @@ function twice(el, question) {
     } catch (e) { wubox.textContent = errText(e); }
   });
 
+  // ---------- 1.4.76: خطة التفضية — كل بند مقاس، والتنفيذ بضغطة ----------
+  const bplan = q('#bplan'), planlist = q('#planlist'), planverdict = q('#planverdict');
+  async function planLoad() {
+    if (!planlist) return;
+    planlist.textContent = 'بيقرا ويقيس البنود… ده ممكن ياخد دقيقة.';
+    try {
+      const p = await api('/api/space/plan');
+      if (planverdict) {
+        planverdict.hidden = false;
+        planverdict.textContent = p.verdict || 'مفيش حكم.';
+      }
+      planlist.innerHTML = '';
+      (p.items || []).forEach((it) => {
+        const row = document.createElement('div');
+        row.className = 'row';
+        const size = it.measured
+          ? gbT(it.bytes) + (it.partial ? ' (على الأقل)' : '')
+          : 'مش مقاس' + (it.why ? ' — ' + it.why : '');
+        const after = it.afterMeasured ? ' · الفاضي بعده: ' + gbT(it.after) : '';
+        const danger = it.reversible ? '' : ' · مفيش رجوع';
+        row.textContent = it.name + ': ' + size + after + danger + ' ';
+        if (it.kind === 'clean' && it.measured && it.bytes > 0) {
+          const b = document.createElement('button');
+          b.className = it.reversible ? 'btn ghost' : 'btn';
+          b.textContent = 'نفّذ';
+          b.addEventListener('click', async () => {
+            const msg = it.reversible
+              ? ('هيتفضّى: ' + it.name + ' (' + gbT(it.bytes) + '). نكمل؟')
+              : ('هيتفضّى نهائيًا: ' + it.name + ' (' + gbT(it.bytes) + ') — مفيش رجوع بعد كده. نكمل؟');
+            if (!twice(b, msg)) return;
+            b.disabled = true;
+            try {
+              const r = await api('/api/clean/run', { ID: it.id, Confirmed: true });
+              planlist.insertBefore(document.createTextNode((r && r.ok ? 'بدأ: ' : 'ما بدأش: ') + ((r && (r.why || r.reason)) || '') + ' '), row.nextSibling);
+              setTimeout(planLoad, 4000);
+            } catch (e) { b.disabled = false; planverdict.textContent = errText(e); }
+          });
+          row.appendChild(b);
+        }
+        planlist.appendChild(row);
+      });
+    } catch (e) { planlist.textContent = errText(e); }
+  }
+  if (bplan) bplan.addEventListener('click', planLoad);
+  window.planLoad = planLoad;
+
   const barrepair = q('#barrepair');
   if (barrepair) barrepair.addEventListener('click', async () => {
     if (!twice(barrepair, 'إعادة الاقتران بتولّد كود جديد وموضوع جديد، والكود القديم بيبقى لاغي.')) return;
