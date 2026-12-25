@@ -287,20 +287,91 @@ func TestWindowsInstallReadersReclaimMutate(t *testing.T) {
 		t.Logf("REAL-WINDOWS reclaim-run hibernate-off skipped: مفيش hiberfil.sys على الرنر")
 	}
 
-	// ٣) ملف الترحيل: بنجرّب الإعداد الحقيقي على قرص النظام، وبعدها بنرجّع
-	// الإدارة التلقائية. مفيش ريستارت في الـCI، فالتغيير مش بيتفعّل هنا.
+	// ٣) ملف الترحيل: الرنر مالوش D، فبنعمل VHD ونركّبه كـD: وننفّذ عليه
+	// بجد، وبعدها بنرجّع كل حاجة ونفصله. لو الـVHD نفسه مش ممكن، بنسجّل السبب
+	// ونفشل — مش بنقول تم.
 	before, _, okBefore := pagefileSizeNow()
 	t.Logf("REAL-WINDOWS pagefile before=%d measured=%v", before, okBefore)
+	haveD := ensureDriveD(t)
+	if !haveD {
+		t.Fatal("مقدرتش أجهّز قرص D على الرنر، فمسار ملف الترحيل مااتجرّبش")
+	}
 	res := reclaimRunOne("pagefile-d")
 	t.Logf("REAL-WINDOWS reclaim-run pagefile-d ok=%v before=%d after=%d why=%q steps=%v", res.OK, res.Before, res.After, res.Why, res.Steps)
-	// الرجوع: إدارة تلقائية تاني، عشان الرنر يفضل سليم.
+	if !res.OK {
+		t.Fatalf("إعداد ملف الترحيل على D فشل: %s", res.Why)
+	}
+	// التحقق من ويندوز نفسه: إعداد على D، ومفيش إعداد على قرص النظام.
+	out, _ := runPSRaw(`$d = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like 'D:*' })
+$c = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like "$env:SystemDrive:*" })
+"OND=" + $d.Count + " ONC=" + $c.Count`, 60*time.Second)
+	t.Logf("REAL-WINDOWS pagefile-settings %q", strings.TrimSpace(out))
+	// D لازم يبقى متظبط. إعداد C ممكن يفضل ظاهر لحد الريستارت — ده سلوك
+	// ويندوز نفسه: إعداد الملف الشغال مايتشالش غير بعد إعادة التشغيل.
+	if !strings.Contains(out, "OND=1") {
+		t.Fatalf("إعداد D مش موجود بعد التنفيذ: %q", out)
+	}
+	if strings.Contains(out, "ONC=1") && !res.NeedsReboot {
+		t.Fatalf("إعداد C لسه موجود والبرنامج ماقالش إنه محتاج ريستارت: %q", out)
+	}
+	// الرجوع: إدارة تلقائية تاني، وإزالة إعداد D، وفصل الـVHD.
 	if out, code := runPSRaw(`$cs = Get-CimInstance Win32_ComputerSystem
 if (-not $cs.AutomaticManagedPagefile) { $cs | Set-CimInstance -Property @{AutomaticManagedPagefile=$true} }
-Get-CimInstance Win32_PageFileSetting -Filter "Name='D:\\pagefile.sys'" | Remove-CimInstance -ErrorAction SilentlyContinue
+Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like 'D:*' } | Remove-CimInstance -ErrorAction SilentlyContinue
 'REVERTED'`, 2*time.Minute); !strings.Contains(out, "REVERTED") {
 		t.Logf("تحذير: رجوع إعدادات ملف الترحيل مردّش تأكيد (كود %d): %q", code, lastN(out, 120))
 	}
-	if !res.OK && res.Why == "" {
-		t.Fatal("تنفيذ ملف الترحيل فشل من غير سبب")
+	detachDriveD(t)
+}
+
+// ensureDriveD: بيرجّع true لو فيه D: قرص ثابت قابل للكتابة. لو لأ (زي رنر
+// فيه D: للـCD)، بيحوّل الـCD لحرف Z وبيعمل VHD ويركّبه كـD:.
+func ensureDriveD(t *testing.T) bool {
+	t.Helper()
+	usable := func() bool {
+		p := `D:\ltb-write-test.tmp`
+		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
+			return false
+		}
+		_ = os.Remove(p)
+		return true
 	}
+	if usable() {
+		t.Logf("REAL-WINDOWS vhd-d skip: D: موجود وقابل للكتابة")
+		return true
+	}
+	vhd := os.Getenv("TEMP") + `\ltb-d.vhd`
+	script := `$ErrorActionPreference='Stop'
+try {
+  # لو D محجوز لـCD/DVD، بنحوله لحرف تاني عشان نفضل نستخدم D للـVHD.
+  $cd = Get-CimInstance Win32_CDROMDrive | Where-Object { $_.Drive -eq 'D:' }
+  if ($cd) {
+    $vol = Get-CimInstance Win32_Volume | Where-Object { $_.DriveLetter -eq 'D:' }
+    if ($vol) { Set-CimInstance -InputObject $vol -Property @{DriveLetter='Z:'} }
+  }
+  $vhd = '` + vhd + `'
+  if (Test-Path $vhd) { Remove-Item $vhd -Force }
+  New-VHD -Path $vhd -SizeBytes 2GB -Dynamic -ErrorAction Stop | Out-Null
+  $m = Mount-VHD -Path $vhd -Passthru -ErrorAction Stop
+  $d = $m | Get-Disk
+  Initialize-Disk -Number $d.Number -PartitionStyle MBR -ErrorAction Stop
+  $null = New-Partition -DiskNumber $d.Number -UseMaximumSize -DriveLetter D -ErrorAction Stop
+  Format-Volume -DriveLetter D -FileSystem NTFS -Confirm:$false -Force -ErrorAction Stop | Out-Null
+  'D_OK'
+} catch { 'ERR:' + $_.Exception.Message }`
+	out, code := runPSRaw(script, 6*time.Minute)
+	t.Logf("REAL-WINDOWS vhd-d setup code=%d out=%q", code, lastN(strings.TrimSpace(out), 400))
+	if !strings.Contains(out, "D_OK") {
+		return false
+	}
+	return usable()
+}
+
+// detachDriveD: بيفصل الـVHD اللي عملناه (لو موجود).
+func detachDriveD(t *testing.T) {
+	t.Helper()
+	vhd := os.Getenv("TEMP") + `\ltb-d.vhd`
+	out, _ := runPSRaw(`$vhd = '`+vhd+`'
+try { Dismount-VHD -Path $vhd -ErrorAction SilentlyContinue; Remove-Item $vhd -Force -ErrorAction SilentlyContinue; 'DETACHED' } catch { 'ERR:' + $_.Exception.Message }`, 3*time.Minute)
+	t.Logf("REAL-WINDOWS vhd-d detach %q", lastN(strings.TrimSpace(out), 200))
 }
