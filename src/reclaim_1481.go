@@ -115,6 +115,14 @@ try {
     if ($c0.Count -gt 0) {
       try { $c0 | Remove-CimInstance -ErrorAction Stop } catch { 'ERR:إزالة إعداد قرص النظام فشلت: ' + $_.Exception.Message }
     }
+    # ٢ب) ويندوز بيرجّع إعداد قرص النظام من الريجستري، فبنكتب القيمة النهائية
+    # (D بس) في PagingFiles — المصدر اللي ويندوز بيقرا منه فعلًا.
+    $pfNow = Get-PfReg
+    $keep = @($pfNow | Where-Object { $_ -notlike "$env:SystemDrive\*" })
+    if (@($keep | Where-Object { $_ -like 'D:*' }).Count -eq 0) { $keep += ($dPath + ' 0 0') }
+    New-ItemProperty -Path $reg -Name PagingFiles -PropertyType MultiString -Value ([string[]]$keep) -Force | Out-Null
+    $c1 = @(Get-PfCim | Where-Object { $_.Name -like "$env:SystemDrive:*" })
+    if ($c1.Count -gt 0) { try { $c1 | Remove-CimInstance -ErrorAction Stop } catch {} }
     Add-D
     $c2 = @(Get-PfCim | Where-Object { $_.Name -like "$env:SystemDrive:*" })
     $d2 = @(Get-PfCim | Where-Object { $_.Name -like 'D:*' })
