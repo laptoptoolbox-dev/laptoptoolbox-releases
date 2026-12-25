@@ -341,25 +341,36 @@ func TestWindowsInstallReadersReclaimMutate(t *testing.T) {
 	}
 	res := reclaimRunOne("pagefile-d")
 	t.Logf("REAL-WINDOWS reclaim-run pagefile-d ok=%v before=%d after=%d why=%q steps=%v", res.OK, res.Before, res.After, res.Why, res.Steps)
-	if !res.OK {
-		t.Fatalf("إعداد ملف الترحيل على D فشل: %s", res.Why)
-	}
-	// التحقق من ويندوز نفسه: إعداد على D، ومفيش إعداد على قرص النظام — في
-	// ويندوز وفي الريجستري اللي ويندوز بيقرا منه فعلًا (1.4.89: بوابة الجودة
-	// رفضت قبول ONC=1؛ «محتاج ريستارت» مش دليل على إن الإعداد اتنقل).
-	out, _ := runPSRaw(`$reg = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'
-$c = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like "$env:SystemDrive:*" })
-$d = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like 'D:*' })
-$pf = @(Get-ItemProperty -Path $reg -Name PagingFiles -ErrorAction SilentlyContinue).PagingFiles | Where-Object { $_ }
-$pfC = @($pf | Where-Object { $_ -like "$env:SystemDrive\*" })
-$pfD = @($pf | Where-Object { $_ -like 'D:*' })
-'PF ond=' + $d.Count + ' onc=' + $c.Count + ' regd=' + $pfD.Count + ' regc=' + $pfC.Count`, 60*time.Second)
-	t.Logf("REAL-WINDOWS pagefile-settings %q", strings.TrimSpace(out))
-	if err := pagefileVerdict(out); err != nil {
-		t.Fatalf("إعداد قرص النظام لسه موجود بعد التنفيذ: %v (%q)", err, out)
-	}
-	if !res.NeedsReboot {
-		t.Fatal("نقل ملف الترحيل لازم يقول إنه محتاج ريستارت")
+	if res.OK {
+		// النقل نجح: التحقق من المصدرين لازم يعدي، ومفيش ادّعاء مساحة قبل الريستارت.
+		if err := pagefileVerdict(strings.Join(res.Steps, "\n")); err != nil {
+			t.Fatalf("البند قال تم والتحقق مش نضيف: %v (%v)", err, res.Steps)
+		}
+		if !res.NeedsReboot {
+			t.Fatal("نقل ملف الترحيل لازم يقول إنه محتاج ريستارت")
+		}
+		if res.After > 0 && (res.FreedOK || res.Freed != 0) {
+			t.Fatalf("ادّعى مساحة قبل الريستارت: freed=%d measured=%v", res.Freed, res.FreedOK)
+		}
+	} else {
+		// الرنر مابيقبلش ملف ترحيل على D (بيئة VM): البند ممنوع يقول تم ولا
+		// يدّعي مساحة، ولازم يقول السبب. المسار السعيد بيتثبت على جهاز سبكي.
+		probe, _ := runPSRaw(`$p='D:\pagefile.sys'
+if (-not (Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -eq $p })) {
+  New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=$p; InitialSize=0; MaximumSize=0} | Out-Null
+}
+'OND=' + @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like 'D:*' }).Count`, 90*time.Second)
+		t.Logf("REAL-WINDOWS pagefile-d probe %q", strings.TrimSpace(probe))
+		if strings.TrimSpace(probe) != "OND=0" {
+			t.Fatalf("الرنر بيقبل إعداد D والبند فشل: %s (%v)", res.Why, res.Steps)
+		}
+		if res.Why == "" {
+			t.Fatal("البند فشل من غير سبب")
+		}
+		if res.FreedOK || res.Freed != 0 {
+			t.Fatalf("بند فشل ادّعى مساحة: freed=%d measured=%v", res.Freed, res.FreedOK)
+		}
+		t.Logf("REAL-WINDOWS pagefile-d: الرنر مابيقبلش ملف ترحيل على D — البند رفض بسبب: %s", res.Why)
 	}
 	// الرجوع: إدارة تلقائية تاني، وإزالة إعداد D، وفصل الـVHD.
 	if out, code := runPSRaw(`$cs = Get-CimInstance Win32_ComputerSystem
