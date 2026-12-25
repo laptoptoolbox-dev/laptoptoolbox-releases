@@ -55,6 +55,9 @@ func TestChannelStateLineHidesOldErrorAfterSuccess(t *testing.T) {
 	withDataDir(t)
 	old := appCfg
 	t.Cleanup(func() { appCfg = old })
+	// 1.4.90: القناة المضبوطة بقت شرط للسطر العادي — من غير رمز موضوع
+	// الحالة بتقول إنه ناقص (وهو الصح).
+	_ = saveChanID(chanIdentity{Suffix: "testsuffix01", Pub: chanPubTest})
 	setChannelOn(true)
 	now := time.Now()
 	chanMu.Lock()

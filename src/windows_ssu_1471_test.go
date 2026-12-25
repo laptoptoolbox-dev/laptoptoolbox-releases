@@ -349,7 +349,8 @@ func TestWindowsInstallReadersReclaimMutate(t *testing.T) {
 		if !res.NeedsReboot {
 			t.Fatal("نقل ملف الترحيل لازم يقول إنه محتاج ريستارت")
 		}
-		if res.After > 0 && (res.FreedOK || res.Freed != 0) {
+		// قبل الريستارت مفيش مساحة بتتحرر: صفر مقاس مسموح، وأي رقم أكبر مرفوض.
+		if res.Freed != 0 {
 			t.Fatalf("ادّعى مساحة قبل الريستارت: freed=%d measured=%v", res.Freed, res.FreedOK)
 		}
 	} else {
@@ -357,7 +358,7 @@ func TestWindowsInstallReadersReclaimMutate(t *testing.T) {
 		// يدّعي مساحة، ولازم يقول السبب. المسار السعيد بيتثبت على جهاز سبكي.
 		probe, _ := runPSRaw(`$p='D:\pagefile.sys'
 if (-not (Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -eq $p })) {
-  New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=$p; InitialSize=0; MaximumSize=0} | Out-Null
+  New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=$p; InitialSize=[uint32]0; MaximumSize=[uint32]0} | Out-Null
 }
 'OND=' + @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like 'D:*' }).Count`, 90*time.Second)
 		t.Logf("REAL-WINDOWS pagefile-d probe %q", strings.TrimSpace(probe))

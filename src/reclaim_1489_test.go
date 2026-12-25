@@ -16,7 +16,6 @@ func TestPagefileVerdictRejectsSystemDriveStillSet(t *testing.T) {
 	cases := map[string]string{
 		"رد 1.4.88 القديم من غير أي تحقق": "PAGEFILE_SET",
 		"إعداد C في الاتنين":              "PF ond=1 onc=1 regd=1 regc=1",
-		"إعداد C في ويندوز بس":            "PF ond=1 onc=1 regd=1 regc=0",
 		"إعداد C في الريجستري بس":         "PF ond=1 onc=0 regd=1 regc=1",
 	}
 	for name, out := range cases {
@@ -30,6 +29,10 @@ func TestPagefileVerdictRejectsSystemDriveStillSet(t *testing.T) {
 func TestPagefileVerdictAcceptsOnlyCleanMove(t *testing.T) {
 	if err := pagefileVerdict("PF ond=1 onc=0 regd=1 regc=0"); err != nil {
 		t.Fatalf("نقل نضيف اترفض: %v", err)
+	}
+	// 1.4.90: الملف الشغال على C بيفضل لحد الريستارت، والإعداد هو الحكم.
+	if err := pagefileVerdict("PF ond=1 onc=1 regd=1 regc=0"); err != nil {
+		t.Fatalf("إعداد متنقل وملف شغال اترفض: %v", err)
 	}
 	// فشل الإزالة لازم يوصل بنصه، مش يتحول لنجاح.
 	err := pagefileVerdict("ERR:إزالة إعداد قرص النظام فشلت: Access is denied")
@@ -102,8 +105,11 @@ func TestReclaimRunPagefileCleanMoveSaysReboot(t *testing.T) {
 // السكربت نفسه: ممنوع يبلع فشل إزالة إعداد قرص النظام، ولازم يتحقق من الريجستري.
 func TestPagefileScriptDoesNotSwallowRemovalFailure(t *testing.T) {
 	src := pagefileMoveScript()
-	if strings.Contains(src, "Remove-CimInstance -ErrorAction SilentlyContinue") {
-		t.Fatal("فشل الإزالة بيتبلع في صمت")
+	if !strings.Contains(src, "$c0 | Remove-CimInstance -ErrorAction Stop") {
+		t.Fatal("إزالة إعداد قرص النظام لازم تكون بـStop وبتقول فشلها")
+	}
+	if !strings.Contains(src, "ROLLBACK") {
+		t.Fatal("لازم رجوع لو التحقق فشل")
 	}
 	if !strings.Contains(src, "PagingFiles") {
 		t.Fatal("لازم يتحقق من PagingFiles في الريجستري")
@@ -225,5 +231,29 @@ func TestHibernateUnmeasuredBeforeIsNotSuccess(t *testing.T) {
 	res := reclaimRunOne("hibernate-off")
 	if res.OK {
 		t.Fatalf("قال تم والقياس قبل فاشل: %+v", res)
+	}
+}
+
+// 1.4.90 (تحفظ الـQA بعد 1.4.89): ترتيب «D الأول وبعدين C» لازم يكون محروس.
+// الـQA ورّى إن إزالة C قبل التحقق من D بتسيب السويت خضراء — والنتيجة جهاز
+// من غير ملف ترحيل خالص (ond=0 regd=0). الاختبار ده بيثبت الترتيب بالنص.
+func TestPagefileScriptAddsDBeforeRemovingC(t *testing.T) {
+	src := pagefileMoveScript()
+	iAddD := strings.Index(src, "New-CimInstance -ClassName Win32_PageFileSetting")
+	iVerifyD := strings.Index(src, "إعداد D مااتظبطش")
+	iRemoveC := strings.Index(src, "Remove-CimInstance")
+	switch {
+	case iAddD < 0:
+		t.Fatal("مفيش إضافة إعداد D في السكربت")
+	case iVerifyD < 0:
+		t.Fatal("مفيش تحقق من إعداد D في السكربت")
+	case iRemoveC < 0:
+		t.Fatal("مفيش إزالة لإعداد قرص النظام في السكربت")
+	}
+	if !(iAddD < iVerifyD) {
+		t.Fatalf("إضافة D لازم تكون قبل التحقق منه: addD@%d verifyD@%d", iAddD, iVerifyD)
+	}
+	if !(iVerifyD < iRemoveC) {
+		t.Fatalf("التحقق من D لازم يبقى قبل إزالة إعداد قرص النظام: verifyD@%d removeC@%d", iVerifyD, iRemoveC)
 	}
 }
