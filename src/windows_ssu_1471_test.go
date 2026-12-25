@@ -274,21 +274,43 @@ func TestWindowsInstallReadersReclaimMutate(t *testing.T) {
 		}
 	}
 
-	// ٢) الإسبات: بنقيس، بنطفي، بنتأكد إن الملف مشي، وبعدها بنرجّعه.
-	if _, err := os.Stat(letter + `:\hiberfil.sys`); err == nil {
-		res := reclaimRunOne("hibernate-off")
-		t.Logf("REAL-WINDOWS reclaim-run hibernate-off ok=%v before=%d after=%d freed=%d why=%q", res.OK, res.Before, res.After, res.Freed, res.Why)
-		if !res.OK {
-			t.Fatalf("إطفاء الإسبات فشل: %s", res.Why)
+	// ٢) الإسبات: بنفعّله الأول عشان الملف يتخلق فعلًا، وبعدها البند لازم
+	// يشيله. لو الرنر رفض التفعيل، بنفشل بسبب مكتوب — مش بنقول تم ومش بنسكت
+	// (1.4.89: بوابة الجودة رفضت «skipped» على مسار مااتجرّبش).
+	if out, code := runPSRaw(`powercfg /h on; if ($LASTEXITCODE -eq 0) { 'HON' } else { 'HFAIL=' + $LASTEXITCODE }`, 2*time.Minute); !strings.Contains(out, "HON") {
+		t.Fatalf("الرنر رفض تفعيل الإسبات (كود %d): %q — مسار الإسبات مااتجرّبش", code, lastN(out, 200))
+	}
+	hib := letter + `:\hiberfil.sys`
+	deadline := time.Now().Add(90 * time.Second)
+	var hibSize int64
+	for {
+		if st, err := os.Stat(hib); err == nil && st.Size() > 0 {
+			hibSize = st.Size()
+			break
 		}
-		if _, err := os.Stat(letter + `:\hiberfil.sys`); !os.IsNotExist(err) {
-			t.Fatalf("hiberfil.sys لسه موجود: %v", err)
+		if time.Now().After(deadline) {
+			t.Fatalf("hiberfil.sys ماتخلقش بعد powercfg /h on — مسار الإسبات مااتجرّبش")
 		}
-		if out, code := runPSRaw("powercfg /h on; 'REVERTED'", 2*time.Minute); !strings.Contains(out, "REVERTED") {
-			t.Logf("تحذير: الرجوع لتفعيل الإسبات مردّش تأكيد (كود %d): %q", code, lastN(out, 120))
-		}
-	} else {
-		t.Logf("REAL-WINDOWS reclaim-run hibernate-off skipped: مفيش hiberfil.sys على الرنر")
+		time.Sleep(2 * time.Second)
+	}
+	t.Logf("REAL-WINDOWS hiberfil before=%d", hibSize)
+	hb := reclaimRunOne("hibernate-off")
+	t.Logf("REAL-WINDOWS reclaim-run hibernate-off ok=%v before=%d beforeMeasured=%v after=%d afterMeasured=%v freed=%d why=%q",
+		hb.OK, hb.Before, hb.BeforeOK, hb.After, hb.AfterOK, hb.Freed, hb.Why)
+	if !hb.OK {
+		t.Fatalf("إطفاء الإسبات فشل: %s", hb.Why)
+	}
+	if !hb.BeforeOK || hb.Before <= 0 {
+		t.Fatalf("الحجم قبل الإطفاء مش مقاس: before=%d measured=%v", hb.Before, hb.BeforeOK)
+	}
+	if !hb.AfterOK || hb.After != 0 {
+		t.Fatalf("الحجم بعد الإطفاء مش مقاس أو مش صفر: after=%d measured=%v", hb.After, hb.AfterOK)
+	}
+	if _, err := os.Stat(hib); !os.IsNotExist(err) {
+		t.Fatalf("hiberfil.sys لسه موجود: %v", err)
+	}
+	if out, code := runPSRaw("powercfg /h on; 'REVERTED'", 2*time.Minute); !strings.Contains(out, "REVERTED") {
+		t.Logf("تحذير: الرجوع لتفعيل الإسبات مردّش تأكيد (كود %d): %q", code, lastN(out, 120))
 	}
 
 	// ٣) ملف الترحيل: الرنر مالوش D، فبنعمل VHD ونركّبه كـD: وننفّذ عليه
@@ -305,18 +327,22 @@ func TestWindowsInstallReadersReclaimMutate(t *testing.T) {
 	if !res.OK {
 		t.Fatalf("إعداد ملف الترحيل على D فشل: %s", res.Why)
 	}
-	// التحقق من ويندوز نفسه: إعداد على D، ومفيش إعداد على قرص النظام.
-	out, _ := runPSRaw(`$d = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like 'D:*' })
+	// التحقق من ويندوز نفسه: إعداد على D، ومفيش إعداد على قرص النظام — في
+	// ويندوز وفي الريجستري اللي ويندوز بيقرا منه فعلًا (1.4.89: بوابة الجودة
+	// رفضت قبول ONC=1؛ «محتاج ريستارت» مش دليل على إن الإعداد اتنقل).
+	out, _ := runPSRaw(`$reg = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'
 $c = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like "$env:SystemDrive:*" })
-"OND=" + $d.Count + " ONC=" + $c.Count`, 60*time.Second)
+$d = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like 'D:*' })
+$pf = @(Get-ItemProperty -Path $reg -Name PagingFiles -ErrorAction SilentlyContinue).PagingFiles | Where-Object { $_ }
+$pfC = @($pf | Where-Object { $_ -like "$env:SystemDrive\*" })
+$pfD = @($pf | Where-Object { $_ -like 'D:*' })
+'PF ond=' + $d.Count + ' onc=' + $c.Count + ' regd=' + $pfD.Count + ' regc=' + $pfC.Count`, 60*time.Second)
 	t.Logf("REAL-WINDOWS pagefile-settings %q", strings.TrimSpace(out))
-	// D لازم يبقى متظبط. إعداد C ممكن يفضل ظاهر لحد الريستارت — ده سلوك
-	// ويندوز نفسه: إعداد الملف الشغال مايتشالش غير بعد إعادة التشغيل.
-	if !strings.Contains(out, "OND=1") {
-		t.Fatalf("إعداد D مش موجود بعد التنفيذ: %q", out)
+	if err := pagefileVerdict(out); err != nil {
+		t.Fatalf("إعداد قرص النظام لسه موجود بعد التنفيذ: %v (%q)", err, out)
 	}
-	if strings.Contains(out, "ONC=1") && !res.NeedsReboot {
-		t.Fatalf("إعداد C لسه موجود والبرنامج ماقالش إنه محتاج ريستارت: %q", out)
+	if !res.NeedsReboot {
+		t.Fatal("نقل ملف الترحيل لازم يقول إنه محتاج ريستارت")
 	}
 	// الرجوع: إدارة تلقائية تاني، وإزالة إعداد D، وفصل الـVHD.
 	if out, code := runPSRaw(`$cs = Get-CimInstance Win32_ComputerSystem

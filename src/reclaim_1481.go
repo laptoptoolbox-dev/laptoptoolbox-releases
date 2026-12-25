@@ -84,28 +84,105 @@ func reclaimPlanFor(id string) reclaimPlan {
 }
 
 // pagefileMoveScript: نفس الخطوات الرسمية على ويندوز ١٠/١١.
+//
+// 1.4.89 (ملاحظة الـQA على 1.4.88): «فيه إعداد D» مش دليل إن النقل حصل.
+// السكربت القديم كان بيتأكد من D بس، وكان بيبلع فشل إزالة إعداد قرص النظام
+// بـ-ErrorAction SilentlyContinue — فطلع «تم» والملف لسه متظبط على C.
+// دلوقتي: الإزالة بتحصل والخطأ بيتقال، والتحقق من المصدرين (CIM + الريجستري
+// اللي ويندوز بيقرا منه فعلًا)، والرد بيرجّع العدّادات عشان الحكم يتحسب في Go.
 // أي فشل بيطلّع "ERR:" + نص الاستثناء، عشان السبب يوصل للمستخدم مش فاضي.
 func pagefileMoveScript() string {
 	return `$ErrorActionPreference='Stop'
+$reg = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'
+$sys = "$env:SystemDrive\pagefile.sys"
+$dPath = 'D:\pagefile.sys'
+function Get-PfReg { @(Get-ItemProperty -Path $reg -Name PagingFiles -ErrorAction SilentlyContinue).PagingFiles | Where-Object { $_ } }
 try {
   $cs = Get-CimInstance Win32_ComputerSystem
   if ($cs.AutomaticManagedPagefile) {
     $cs | Set-CimInstance -Property @{AutomaticManagedPagefile=$false}
   }
-  $sys = "$env:SystemDrive\pagefile.sys"
   # مفيش -Filter هنا: مسار ويندوز فيه \ واحد، وWQL بيفسّره غلط (Invalid query).
-  # Where-Object بيقارن النص زي ما هو.
-  Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -eq $sys } | Remove-CimInstance -ErrorAction SilentlyContinue
-  $dPath = 'D:\pagefile.sys'
-  $hasD = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -eq $dPath })
-  if ($hasD.Count -eq 0) {
+  # Where-Object بيقارن النص زي ما هو. وفشل الإزالة بيتقال، مش بيتبلع.
+  $c0 = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -eq $sys })
+  if ($c0.Count -gt 0) {
+    try { $c0 | Remove-CimInstance -ErrorAction Stop } catch { 'ERR:إزالة إعداد قرص النظام فشلت: ' + $_.Exception.Message }
+  }
+  # المصدر اللي ويندوز بيقرا منه فعلًا: PagingFiles في الريجستري.
+  $keep = @(Get-PfReg | Where-Object { $_ -notlike "$env:SystemDrive\*" })
+  if (@($keep | Where-Object { $_ -like 'D:*' }).Count -eq 0) { $keep += ($dPath + ' 0 0') }
+  New-ItemProperty -Path $reg -Name PagingFiles -PropertyType MultiString -Value ([string[]]$keep) -Force | Out-Null
+  # إعداد D لو مش موجود.
+  if (@(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -eq $dPath }).Count -eq 0) {
     New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=$dPath; InitialSize=0; MaximumSize=0} | Out-Null
   }
-  $got = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like 'D:*' })
-  if ($got.Count -eq 0) { 'ERR:الإعداد مش موجود بعد الأمر' } else { 'PAGEFILE_SET' }
+  # تحقق تاني من المصدرين، ومحاولة إزالة أخيرة لو إعداد C لسه ظاهر.
+  $c1 = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like "$env:SystemDrive:*" })
+  if ($c1.Count -gt 0) { try { $c1 | Remove-CimInstance -ErrorAction Stop } catch {} }
+  $c2 = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like "$env:SystemDrive:*" })
+  $d2 = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like 'D:*' })
+  $pf = Get-PfReg
+  $pfC = @($pf | Where-Object { $_ -like "$env:SystemDrive\*" })
+  $pfD = @($pf | Where-Object { $_ -like 'D:*' })
+  'PF ond=' + $d2.Count + ' onc=' + $c2.Count + ' regd=' + $pfD.Count + ' regc=' + $pfC.Count
 } catch {
   'ERR:' + $_.Exception.Message
 }`
+}
+
+// pagefileVerifyLine: سطر التحقق اللي السكربت بيرجّعه، للعرض في الخطوات.
+func pagefileVerifyLine(out string) string {
+	for _, ln := range strings.Split(out, "\n") {
+		ln = strings.TrimSpace(ln)
+		if strings.HasPrefix(ln, "PF ") {
+			return strings.TrimPrefix(ln, "PF ")
+		}
+	}
+	return ""
+}
+
+// pagefileVerdict: الحكم على رد السكربت. النقل مايتحسبش ناجح إلا لو إعداد قرص
+// النظام اتشال من الاتنين (CIM والريجستري) وإعداد D موجود في الاتنين.
+// ده اللي بيمنع «تم» وملف الترحيل لسه متظبط على C.
+func pagefileVerdict(out string) error {
+	if i := strings.Index(out, "ERR:"); i >= 0 {
+		why := strings.TrimSpace(out[i+4:])
+		if j := strings.IndexByte(why, '\n'); j >= 0 {
+			why = strings.TrimSpace(why[:j])
+		}
+		if why == "" {
+			why = "ويندوز مارجّعش سبب"
+		}
+		return errString(why)
+	}
+	line := pagefileVerifyLine(out)
+	if line == "" {
+		return errString("مفيش تحقق من إعدادات ملف الترحيل في رد ويندوز")
+	}
+	vals := map[string]int{}
+	for _, f := range strings.Fields(line) {
+		kv := strings.SplitN(f, "=", 2)
+		if len(kv) != 2 {
+			continue
+		}
+		n, err := strconv.Atoi(kv[1])
+		if err != nil {
+			continue
+		}
+		vals[kv[0]] = n
+	}
+	for _, k := range []string{"ond", "onc", "regd", "regc"} {
+		if _, ok := vals[k]; !ok {
+			return errString("تحقق ملف الترحيل ناقص: " + k)
+		}
+	}
+	if vals["onc"] > 0 || vals["regc"] > 0 {
+		return errString("إعداد ملف الترحيل على قرص النظام لسه موجود بعد الإزالة")
+	}
+	if vals["ond"] == 0 || vals["regd"] == 0 {
+		return errString("إعداد ملف الترحيل على D مش موجود بعد الأمر")
+	}
+	return nil
 }
 
 // reclaimFind: بند بالمعرّف.
@@ -120,6 +197,11 @@ func reclaimFind(id string) (reclaimAction, bool) {
 
 // reclaimOnWindows: نقطة استبدال للاختبار — القياس الحقيقي على ويندوز بس.
 var reclaimOnWindows = func() bool { return runtime.GOOS == "windows" }
+
+// reclaimPSRaw وreclaimElevated: نقاط استبدال للاختبار، عشان مسار التنفيذ
+// يتحرّب بالرد الحقيقي من غير ويندوز (1.4.89).
+var reclaimPSRaw = runPSRaw
+var reclaimElevated = isElevated
 
 // reclaimMeasure: قياس البند دلوقتي — قراءة بس.
 func reclaimMeasure(id string) (int64, bool, string) {
@@ -222,6 +304,7 @@ type reclaimResult struct {
 	Before      int64    `json:"before"`
 	BeforeOK    bool     `json:"beforeMeasured"`
 	After       int64    `json:"after"`
+	AfterOK     bool     `json:"afterMeasured"`
 	Freed       int64    `json:"freed"`
 	FreeBefore  int64    `json:"freeBefore"`
 	FreeAfter   int64    `json:"freeAfter"`
@@ -244,7 +327,7 @@ func reclaimRunOne(id string) reclaimResult {
 		res.Why = "التنفيذ ده على ويندوز بس"
 		return res
 	}
-	if !isElevated() {
+	if !reclaimElevated() {
 		res.Why = errNotElevated
 		return res
 	}
@@ -257,7 +340,7 @@ func reclaimRunOne(id string) reclaimResult {
 	var stepErr error
 	switch id {
 	case "hibernate-off":
-		out, code := runPSRaw(`$ErrorActionPreference='Stop'; `+strings.Join(plan.Commands, "; ")+`; if (Test-Path "$env:SystemDrive\hiberfil.sys") { 'STILL_THERE' } else { 'GONE' }`, 2*time.Minute)
+		out, code := reclaimPSRaw(`$ErrorActionPreference='Stop'; `+strings.Join(plan.Commands, "; ")+`; if (Test-Path "$env:SystemDrive\hiberfil.sys") { 'STILL_THERE' } else { 'GONE' }`, 2*time.Minute)
 		res.Steps = append(res.Steps, "powercfg /h off (كود "+itoa(code)+")")
 		if strings.Contains(out, "GONE") {
 			res.Steps = append(res.Steps, "hiberfil.sys اتشال")
@@ -281,17 +364,13 @@ func reclaimRunOne(id string) reclaimResult {
 			res.Steps = append(res.Steps, "اتمسح المجلد "+p)
 		}
 	case "pagefile-d":
-		out, code := runPSRaw(strings.Join(plan.Commands, "\n"), 3*time.Minute)
+		out, code := reclaimPSRaw(strings.Join(plan.Commands, "\n"), 3*time.Minute)
 		res.Steps = append(res.Steps, "إعداد ملف الترحيل على D (كود "+itoa(code)+")")
-		if !strings.Contains(out, "PAGEFILE_SET") {
-			why := lastN(strings.TrimSpace(out), 200)
-			if i := strings.Index(why, "ERR:"); i >= 0 {
-				why = strings.TrimSpace(why[i+4:])
-			}
-			if why == "" {
-				why = "مفيش رد من ويندوز (كود " + itoa(code) + ")"
-			}
-			stepErr = errString("ويندوز ماردّش بتأكيد إعداد ملف الترحيل: " + why)
+		if v := pagefileVerifyLine(out); v != "" {
+			res.Steps = append(res.Steps, "تحقق ويندوز: "+v)
+		}
+		if err := pagefileVerdict(out); err != nil {
+			stepErr = errString("ملف الترحيل مااتنقلش: " + err.Error())
 		}
 	default:
 		stepErr = errString("بند غير معروف")
@@ -299,7 +378,7 @@ func reclaimRunOne(id string) reclaimResult {
 
 	freeAfter, _, freeAfterOK := freeBytes(letter + `:\`)
 	res.FreeAfter = freeAfter
-	res.After, _, _ = reclaimMeasure(id)
+	res.After, res.AfterOK, _ = reclaimMeasure(id)
 	if stepErr != nil {
 		res.Why = errWhy(stepErr)
 	} else {
@@ -317,6 +396,11 @@ func reclaimRunOne(id string) reclaimResult {
 	}
 	if !res.BeforeOK {
 		res.Steps = append(res.Steps, "الحجم قبل التنفيذ مش مقاس — الرقم ده من فاضي القرص بس")
+	}
+	// 1.4.89: ملف الترحيل بيفضل على قرص النظام لحد الريستارت حتى بعد ما
+	// الإعداد يتنقل، فممنوع نقول إن المساحة اتفرّجت دلوقتي.
+	if id == "pagefile-d" && res.OK && res.After > 0 {
+		res.Steps = append(res.Steps, "ملف الترحيل لسه على "+letter+" لحد الريستارت — المساحة بتتحرر بعد إعادة التشغيل، مش قبله")
 	}
 	logEv("reclaim", map[string]any{"id": id, "ok": res.OK, "before": res.Before,
 		"after": res.After, "freed": res.Freed, "freeBefore": res.FreeBefore,
