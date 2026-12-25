@@ -52,20 +52,23 @@ var reCmdID = regexp.MustCompile(`^[a-f0-9]{16,64}$`)
 // الأوامر المسموحة — مفيش غيرها. كلها قراءة ما عدا restart.
 // 1.3.8: patch و config اتشالوا خالص لأنهم بيكتبوا ملف على القرص.
 var allowedCmds = map[string]string{
-	"ping":            "تأكيد أن القناة تعمل",
-	"scan":            "فحص كامل للجهاز",
-	"scan-detail":     "تفاصيل آخر فحص: أسماء القياسات التي فشلت ونوع الفشل، دون أي مسار أو اسم برنامج",
-	"log":             "عدّاد أنواع أحداث السجل، دون أي نص",
-	"diag":            "تشخيص كامل",
-	"restart":         "إعادة تشغيل البرنامج",
-	"detail":          "تفاصيل آخر فحص: أرقام مقيسة وفئات ثابتة، دون أي نص حر أو مسار أو اسم برنامج",
-	"speed-list":      "قائمة بنود تسريع الجهاز الصادرة من الجهاز نفسه (قراءة فقط)",
-	"clean-list":      "قائمة بنود التنظيف بالحجم والحالة (قراءة فقط)",
-	"clean-last":      "نتيجة آخر تنفيذ تنظيف: أرقام وأسباب الفشل بالعربي، دون أي مسار (قراءة فقط)",
-	"clean-skips":     "قايمة الملفات اللي ما اتمسحتش في آخر تنفيذ تنظيف: اسم الملف وحجمه وسببه، الأكبر الأول، بصفحات (قراءة فقط، اسم الملف فقط بلا مسار)",
-	"recycle-probe":   "فحص سلة المحذوفات: عدّ الملفات القابلة للمسح والمرفوضة وسبب كل رفض، دون أي مسار (قراءة فقط)",
-	"space-top":       "أكبر المجلدات على قرص النظام بأحجامها (قراءة فقط، أسماء مجلدات فقط بلا مسارات)",
-	"space":           "قياس المساحة الكامل في رد واحد: الفاضي على قرص النظام، خطة التفضية ببنودها وأحجامها، أكبر المجلدات، وسلة المحذوفات — قراءة فقط، JSON بالقيم",
+	"ping":          "تأكيد أن القناة تعمل",
+	"scan":          "فحص كامل للجهاز",
+	"scan-detail":   "تفاصيل آخر فحص: أسماء القياسات التي فشلت ونوع الفشل، دون أي مسار أو اسم برنامج",
+	"log":           "عدّاد أنواع أحداث السجل، دون أي نص",
+	"diag":          "تشخيص كامل",
+	"restart":       "إعادة تشغيل البرنامج",
+	"detail":        "تفاصيل آخر فحص: أرقام مقيسة وفئات ثابتة، دون أي نص حر أو مسار أو اسم برنامج",
+	"speed-list":    "قائمة بنود تسريع الجهاز الصادرة من الجهاز نفسه (قراءة فقط)",
+	"clean-list":    "قائمة بنود التنظيف بالحجم والحالة (قراءة فقط)",
+	"clean-last":    "نتيجة آخر تنفيذ تنظيف: أرقام وأسباب الفشل بالعربي، دون أي مسار (قراءة فقط)",
+	"clean-skips":   "قايمة الملفات اللي ما اتمسحتش في آخر تنفيذ تنظيف: اسم الملف وحجمه وسببه، الأكبر الأول، بصفحات (قراءة فقط، اسم الملف فقط بلا مسار)",
+	"recycle-probe": "فحص سلة المحذوفات: عدّ الملفات القابلة للمسح والمرفوضة وسبب كل رفض، دون أي مسار (قراءة فقط)",
+	"space-top":     "أكبر المجلدات على قرص النظام بأحجامها (قراءة فقط، أسماء مجلدات فقط بلا مسارات)",
+	"space":         "قياس المساحة الكامل في رد واحد: الفاضي على قرص النظام، خطة التفضية ببنودها وأحجامها، أكبر المجلدات، وسلة المحذوفات — قراءة فقط، JSON بالقيم",
+	// 1.4.81: خطوات التفضية الكبيرة — قايمة قراءة، وتنفيذ بكارت موافقة.
+	"reclaim-list":    "خطوات تفضية المساحة الكبيرة: الإسبات وMSOCache وملف الترحيل — الحجم المقاس وحالة كل خطوة (قراءة فقط)",
+	"reclaim-apply":   "تنفيذ خطوة تفضية واحدة بمعرّفها. بيقف على موافقة المستخدم على الشاشة، وبيرجّع المساحة قبل/بعد",
 	"facts":           "أرقام الجهاز المطلقة: الرام كلها وفاضيها، كل قرص بحجمه وفاضيه، وعدد بنود بدء التشغيل (قراءة فقط، أرقام فقط بلا أي اسم برنامج)",
 	"repair-list":     "قايمة بنود الإصلاح بحالتها (قراءة فقط، بأسماء البنود فقط)",
 	"repair-apply":    "تنفيذ بند إصلاح واحد بمعرّفه من القايمة، مع تسجيل التراجع. بيقف على موافقة المستخدم على الشاشة",
@@ -117,6 +120,8 @@ var cmdTitles = map[string]string{
 	"recycle-probe":        "فحص سلة المحذوفات",
 	"space-top":            "أكبر مجلدات القرص",
 	"space":                "قياس المساحة الكامل",
+	"reclaim-list":         "خطوات تفضية المساحة",
+	"reclaim-apply":        "تنفيذ خطوة تفضية",
 	"facts":                "أرقام الجهاز",
 	"repair-list":          "قايمة بنود الإصلاح",
 	"repair-apply":         "تنفيذ بند إصلاح واحد",
@@ -180,7 +185,9 @@ var readOnly = map[string]bool{
 	"diag": true, "detail": true, "speed-list": true, "clean-list": true, "iso-progress": true,
 	"clean-last": true, "clean-skips": true, "recycle-probe": true, "space-top": true,
 	"facts": true, "repair-list": true, "selftest": true, "channel-state": true,
-	"space":          true,
+	"space": true,
+	// 1.4.81: قايمة خطوات التفضية — قراءة بس (التنفيذ reclaim-apply بكارت).
+	"reclaim-list":   true,
 	"install-advice": true,
 	// 1.4.26: نتيجة آخر نسخة احتياطية — قراءة من الحالة المحفوظة، مابتغيّرش حاجة.
 	"backup-progress": true,
@@ -206,6 +213,8 @@ var approvalCmds = map[string]bool{
 	// 1.4.61: أخذ ملكية وحذف — موافقة على الشاشة إلزامية.
 	"clean-own":    true,
 	"repair-apply": true,
+	// 1.4.81: خطوات التفضية الكبيرة — موافقة على الشاشة إلزامية.
+	"reclaim-apply": true,
 	// 1.4.26: النسخة الاحتياطية بتكتب ملفات — موافقة على الشاشة إلزامية.
 	"backup-start": true,
 	// 1.4.28: تثبيت تحديث ويندوز بيغيّر النظام — موافقة على الشاشة إلزامية.
@@ -436,6 +445,16 @@ func pendingPreview(c *command) string {
 			return "فحص وإصلاح ملفات نظام ويندوز (sfc /scannow). بياخد ١٠–٢٠ دقيقة، مابيحتاجش نت، ومابيعملش ريستارت. مابيمسحش أي ملف من ملفاتك."
 		}
 		return "إصلاح مخزن مكوّنات ويندوز (dism /online /cleanup-image /restorehealth). بيسحب ملفات الإصلاح من Windows Update، فمحتاج اتصال بالإنترنت، وبياخد ١٥–٤٠ دقيقة. مابيعملش ريستارت، ومابيمسحش أي ملف من ملفاتك."
+	case "reclaim-apply":
+		a, ok := reclaimFind(c.Arg)
+		if !ok {
+			return "خطوة تفضية غير معروفة."
+		}
+		size := "الحجم مش مقاس"
+		if b, m, _ := reclaimMeasure(a.ID); m {
+			size = "الحجم " + fmtB(float64(b))
+		}
+		return a.Name + " — " + size + ". " + a.Warn
 	case "restore-enable":
 		return "تفعيل حماية النظام على القرص C عشان نقدر نعمل نقطة استعادة: Enable-ComputerRestore، وبعده vssadmin resize shadowstorage /for=C: /on=C: /maxsize=" + restoreMaxSizeEnv() + "% اللي بيحدد أقصى مساحة الظل ٥٪ من حجم القرص. مابيمسحش أي ملف."
 	}
@@ -464,6 +483,22 @@ func pendingContent(c *command) string {
 			"لو حماية النظام مقفولة أو ويندوز رفض، البرنامج بيقول السبب بالعربي ومبيعملش أي خطوة تانية. مفيش أي إعداد في ويندوز بيتغيّر."
 	case "repair-flow":
 		return "هيتنفّذ الإصلاح كامل جوه البرنامج بالترتيب: (١) نقطة استعادة لو مفيش نقطة صالحة في تشغيل الويندوز الحالي، (٢) sfc /scannow على ملفات النظام، (٣) dism /online /cleanup-image /restorehealth لمخزن المكوّنات — والخطوة (٣) بتسحب ملفات الإصلاح من Windows Update فمحتاج اتصال بالإنترنت، والبرنامج بيتأكد من النت قبل ما يبدأها. المدة المتوقعة من نص ساعة لساعة ونص على القرص ده. مفيش ريستارت تلقائي، ومفيش أي ملف من ملفاتك بيتمسح، ومفيش تحديث ويندوز بيتثبّت هنا. لو خطوة فشلت، المسار بيقف ويقول اسمها وسببها بالعربي، ومابيكمّلش."
+	case "reclaim-apply":
+		a, ok := reclaimFind(c.Arg)
+		if !ok {
+			return "خطوة تفضية غير معروفة (الأمر: reclaim-apply)"
+		}
+		line := "هيتنفّذ: " + a.Name + ". " + a.Warn
+		if a.WritesD {
+			line += " وده البند الوحيد اللي بيكتب على D."
+		} else {
+			line += " ومفيش أي كتابة على D."
+		}
+		if a.NeedsReboot {
+			line += " التغيير مابياخدش مفعول غير بعد ريستارت."
+		}
+		line += " وبعد التنفيذ البرنامج بيرجّع المساحة قبل/بعد."
+		return line
 	case "dism-repair":
 		if step, err := dismRepairArg(c.Arg); err == nil && step == dismStepSFC {
 			return "هيتنفّذ sfc /scannow على ويندوز: بيفحص ملفات النظام ويصلّح التالف منها من النسخة المحلية على القرص. مابيحتاجش إنترنت، ومابيعملش ريستارت. " +
@@ -1675,6 +1710,18 @@ func runCommand(c *command) (map[string]any, error) {
 		// 1.4.79: قياس كامل في رد واحد — قراءة بس.
 		r := buildSpaceCmdReply()
 		return map[string]any{"reply": r}, nil
+	case "reclaim-list":
+		items := []reclaimAction{}
+		for _, a := range reclaimActionsList() {
+			b, m, why := reclaimMeasure(a.ID)
+			a.Bytes, a.Measured, a.MeasureWhy = b, m, why
+			a.Done = m && b == 0
+			items = append(items, a)
+		}
+		return map[string]any{"items": items, "drive": sysDriveLetter()}, nil
+	case "reclaim-apply":
+		res := reclaimRunOne(c.Arg)
+		return map[string]any{"result": res}, nil
 	case "facts":
 		// 1.4.6: أرقام مطلقة مقيسة دلوقتي — رام وأقراص وبدء تشغيل.
 		return factsPayload(time.Now())
@@ -2176,6 +2223,42 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 	case "recycle-probe":
 		rep := recycleProbe(recycleRoots(), currentUserSID(), openForDeleteWindows)
 		return rep.Summary
+	case "reclaim-list":
+		items, _ := sum["items"].([]reclaimAction)
+		if len(items) == 0 {
+			return "خطوات التفضية غير متاحة"
+		}
+		parts := []string{}
+		for _, it := range items {
+			s := it.ID + "="
+			if it.Measured {
+				s += fmtB(float64(it.Bytes))
+			} else {
+				s += "مش مقاس"
+			}
+			if it.NeedsReboot {
+				s += " (بعد ريستارت)"
+			}
+			parts = append(parts, s)
+		}
+		return "خطوات التفضية على " + fmt.Sprint(sum["drive"]) + ": " + strings.Join(parts, " · ")
+	case "reclaim-apply":
+		r, _ := sum["result"].(reclaimResult)
+		line := r.Name + ": "
+		if r.OK {
+			line += "تم"
+		} else {
+			line += "فشل — " + r.Why
+		}
+		line += " · قبل " + fmtB(float64(r.Before)) + " · بعد " + fmtB(float64(r.After))
+		if r.FreedOK {
+			line += " · اتفرّج " + fmtB(float64(r.Freed))
+		}
+		line += " · فاضي " + sysDriveLetter() + " من " + fmtB(float64(r.FreeBefore)) + " لـ" + fmtB(float64(r.FreeAfter))
+		if r.NeedsReboot {
+			line += " · محتاج ريستارت"
+		}
+		return line
 	case "space":
 		if r, ok := sum["reply"].(spaceCmdReply); ok {
 			return spaceCmdText(r)
