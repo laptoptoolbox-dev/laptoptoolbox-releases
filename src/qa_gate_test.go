@@ -23,8 +23,18 @@ func TestQAVersionBindingRejected(t *testing.T) {
 		t.Fatalf("النسخة الحالية %s، الاختبار محتاج نسخة مختلفة", version)
 	}
 	c.Sig = base64.StdEncoding.EncodeToString(ed25519.Sign(useCmdKey(t), []byte(c.canonical())))
-	if err := verifyCommand(c, time.Now()); err == nil {
-		t.Fatal("أمر موقّع لنسخة برنامج تانية اتقبل")
+	// 1.4.91: مطابقة النسخة الحرفية اتشالت بطلب صريح — كانت بترفض أي أمر
+	// جاي من نسخة مختلفة في صمت (سكوت كامل على جهاز المستخدم). الأمان من
+	// التوقيع + معرّف الجهاز + الانتهاء + منع التكرار، مش من رقم النسخة.
+	if err := verifyCommand(c, time.Now()); err != nil {
+		t.Fatalf("أمر موقّع من نسخة تانية اترفض: %v", err)
+	}
+	// والنسخة اللي مش بشكل رقم تترفض.
+	bad := signedCmd(t, "ping", "", "", "", 0)
+	bad.Ver = "latest"
+	bad.Sig = base64.StdEncoding.EncodeToString(ed25519.Sign(useCmdKey(t), []byte(bad.canonical())))
+	if err := verifyCommand(bad, time.Now()); err == nil {
+		t.Fatal("نسخة مش رقم اتقبلت")
 	}
 	// والسليم يفضل مقبول، عشان الاختبار ما يبقاش بيعدّي بأي رفض.
 	good := signedCmd(t, "ping", "", "", "", 0)
@@ -80,6 +90,8 @@ func TestQAEveryNonReadOnlyCommandNeedsClick(t *testing.T) {
 		"space": true,
 		// 1.4.81: قايمة خطوات التفضية — قراءة بس (التنفيذ reclaim-apply بكارت).
 		"reclaim-list": true,
+		// 1.4.91: تحقق إعدادات ملف الترحيل — قراءة بس.
+		"reclaim-verify": true,
 		// 1.4.6: أرقام الجهاز — رام وأقراص وعدد بنود بدء التشغيل، قراءة فقط.
 		"facts": true,
 		// 1.4.7: قايمة بنود الإصلاح — أسماء وحالات بس، قراءة فقط. (التنفيذ
