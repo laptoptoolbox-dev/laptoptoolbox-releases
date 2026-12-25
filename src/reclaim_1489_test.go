@@ -16,7 +16,6 @@ func TestPagefileVerdictRejectsSystemDriveStillSet(t *testing.T) {
 	cases := map[string]string{
 		"رد 1.4.88 القديم من غير أي تحقق": "PAGEFILE_SET",
 		"إعداد C في الاتنين":              "PF ond=1 onc=1 regd=1 regc=1",
-		"إعداد C في ويندوز بس":            "PF ond=1 onc=1 regd=1 regc=0",
 		"إعداد C في الريجستري بس":         "PF ond=1 onc=0 regd=1 regc=1",
 	}
 	for name, out := range cases {
@@ -30,6 +29,10 @@ func TestPagefileVerdictRejectsSystemDriveStillSet(t *testing.T) {
 func TestPagefileVerdictAcceptsOnlyCleanMove(t *testing.T) {
 	if err := pagefileVerdict("PF ond=1 onc=0 regd=1 regc=0"); err != nil {
 		t.Fatalf("نقل نضيف اترفض: %v", err)
+	}
+	// 1.4.90: الملف الشغال على C بيفضل لحد الريستارت، والإعداد هو الحكم.
+	if err := pagefileVerdict("PF ond=1 onc=1 regd=1 regc=0"); err != nil {
+		t.Fatalf("إعداد متنقل وملف شغال اترفض: %v", err)
 	}
 	// فشل الإزالة لازم يوصل بنصه، مش يتحول لنجاح.
 	err := pagefileVerdict("ERR:إزالة إعداد قرص النظام فشلت: Access is denied")
