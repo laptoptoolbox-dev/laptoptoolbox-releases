@@ -18,6 +18,8 @@ var pinnedReadOnly = []string{
 	"space-top", "facts", "repair-list", "iso-progress",
 	// 1.4.79: قياس المساحة الكامل في رد واحد — قراءة بس.
 	"space",
+	// 1.4.81: قايمة خطوات التفضية — قراءة بس.
+	"reclaim-list",
 	// 1.4.22: آخر نتيجة فحص ذاتي — قراءة نص من الذاكرة، مابيغيّرش حاجة.
 	"selftest",
 	// 1.4.23: حالة القناة — حساب محلي من آخر نبضة، مابيغيّرش حاجة.
@@ -59,6 +61,8 @@ var pinnedApproval = []string{
 	"repair-flow",
 	// 1.4.61: أخذ ملكية وحذف جوه المؤقتات — موافقة على الشاشة إلزامية.
 	"clean-own",
+	// 1.4.81: خطوات التفضية الكبيرة بتغيّر النظام/بتكتب على D — موافقة إلزامية.
+	"reclaim-apply",
 }
 
 func TestChannelCommandListsArePinned(t *testing.T) {
