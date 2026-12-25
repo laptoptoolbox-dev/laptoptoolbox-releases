@@ -134,16 +134,16 @@ func TestReclaimRunPagefileRejectsOldStyleSuccess(t *testing.T) {
 	}
 }
 
-// 1.4.89: الإسبات — الأمر اللي ويندوز رفضه ممنوع يتحول لنجاح، وممنوع يدّعي
-// مساحة. على 1.4.88 كان أي رد فيه GONE بيتحسب «تم» حتى لو powercfg فشل.
+// 1.4.89: الإسبات — الأمر اللي ويندوز رفضه ممنوع يتحول لنجاح.
 func TestHibernateRefusedIsNotSuccess(t *testing.T) {
-	oldWin, oldElev, oldRaw := reclaimOnWindows, reclaimElevated, reclaimPSRaw
-	t.Cleanup(func() { reclaimOnWindows, reclaimElevated, reclaimPSRaw = oldWin, oldElev, oldRaw })
+	oldWin, oldElev, oldRaw, oldHib := reclaimOnWindows, reclaimElevated, reclaimPSRaw, hibernateSize
+	t.Cleanup(func() {
+		reclaimOnWindows, reclaimElevated, reclaimPSRaw, hibernateSize = oldWin, oldElev, oldRaw, oldHib
+	})
 	reclaimOnWindows = func() bool { return true }
 	reclaimElevated = func() bool { return true }
-	reclaimPSRaw = func(string, time.Duration) (string, int) {
-		return "PWRFAIL=1", 1
-	}
+	hibernateSize = func() (int64, string, bool) { return 1610612736, "", true }
+	reclaimPSRaw = func(string, time.Duration) (string, int) { return "PWRFAIL=1", 1 }
 	res := reclaimRunOne("hibernate-off")
 	if res.OK {
 		t.Fatalf("أمر ويندوز فشل والبرنامج قال تم: %+v", res)
@@ -153,21 +153,77 @@ func TestHibernateRefusedIsNotSuccess(t *testing.T) {
 	}
 }
 
-// ومفيش ملف إسبات أصلًا: البند مابيدّعيش مساحة اتفرّجت.
-func TestHibernateNothingToRemoveClaimsNoSpace(t *testing.T) {
-	oldWin, oldElev, oldRaw, oldSize := reclaimOnWindows, reclaimElevated, reclaimPSRaw, pagefileSize
+// المسار السعيد: قبل ١.٥ جيجا مقاس → الأمر نجح → الملف اتشال → بعد صفر مقاس.
+// لازم «تم» و«اتفرّج» = الحجم اللي قبل بالظبط.
+func TestHibernateHappyPathMeasuresFreed(t *testing.T) {
+	oldWin, oldElev, oldRaw, oldHib := reclaimOnWindows, reclaimElevated, reclaimPSRaw, hibernateSize
 	t.Cleanup(func() {
-		reclaimOnWindows, reclaimElevated, reclaimPSRaw = oldWin, oldElev, oldRaw
-		pagefileSize = oldSize
+		reclaimOnWindows, reclaimElevated, reclaimPSRaw, hibernateSize = oldWin, oldElev, oldRaw, oldHib
 	})
 	reclaimOnWindows = func() bool { return true }
 	reclaimElevated = func() bool { return true }
+	const before = int64(1610612736) // 1.5 جيجا
+	calls := 0
+	hibernateSize = func() (int64, string, bool) {
+		calls++
+		if calls == 1 {
+			return before, "", true
+		}
+		return 0, "", true
+	}
 	reclaimPSRaw = func(string, time.Duration) (string, int) { return "GONE", 0 }
 	res := reclaimRunOne("hibernate-off")
+	if !res.OK {
+		t.Fatalf("مسار سعيد اتقال عليه فشل: %s", res.Why)
+	}
+	if !res.BeforeOK || res.Before != before {
+		t.Fatalf("القياس قبل غلط: before=%d measured=%v", res.Before, res.BeforeOK)
+	}
+	if !res.AfterOK || res.After != 0 {
+		t.Fatalf("القياس بعد غلط: after=%d measured=%v", res.After, res.AfterOK)
+	}
+	if !res.FreedOK || res.Freed != before {
+		t.Fatalf("اللي اتحرر لازم يساوي اللي قبل: freed=%d measured=%v", res.Freed, res.FreedOK)
+	}
+	if !strings.Contains(strings.Join(res.Steps, " | "), "hiberfil.sys اتشال") {
+		t.Fatalf("الخطوات لازم تقول إن الملف اتشال: %v", res.Steps)
+	}
+}
+
+// ومفيش ملف إسبات أصلًا: مفيش «تم» ومفيش ادّعاء مساحة.
+func TestHibernateNothingToRemoveIsNotSuccess(t *testing.T) {
+	oldWin, oldElev, oldRaw, oldHib := reclaimOnWindows, reclaimElevated, reclaimPSRaw, hibernateSize
+	t.Cleanup(func() {
+		reclaimOnWindows, reclaimElevated, reclaimPSRaw, hibernateSize = oldWin, oldElev, oldRaw, oldHib
+	})
+	reclaimOnWindows = func() bool { return true }
+	reclaimElevated = func() bool { return true }
+	hibernateSize = func() (int64, string, bool) { return 0, "", true }
+	reclaimPSRaw = func(string, time.Duration) (string, int) { return "GONE", 0 }
+	res := reclaimRunOne("hibernate-off")
+	if res.OK {
+		t.Fatalf("قال تم من غير ملف إسبات: %+v", res)
+	}
+	if !strings.Contains(res.Why, "مفيش ملف إسبات") {
+		t.Fatalf("السبب لازم يقول إن مفيش ملف إسبات: %q", res.Why)
+	}
 	if res.FreedOK || res.Freed != 0 {
 		t.Fatalf("ادّعى مساحة من غير ملف: freed=%d measured=%v", res.Freed, res.FreedOK)
 	}
-	if !strings.Contains(strings.Join(res.Steps, " | "), "مفيش ملف إسبات") {
-		t.Fatalf("لازم يقول إن مفيش ملف إسبات: %v", res.Steps)
+}
+
+// ولو القياس قبل نفسه فشل: مفيش تم كمان.
+func TestHibernateUnmeasuredBeforeIsNotSuccess(t *testing.T) {
+	oldWin, oldElev, oldRaw, oldHib := reclaimOnWindows, reclaimElevated, reclaimPSRaw, hibernateSize
+	t.Cleanup(func() {
+		reclaimOnWindows, reclaimElevated, reclaimPSRaw, hibernateSize = oldWin, oldElev, oldRaw, oldHib
+	})
+	reclaimOnWindows = func() bool { return true }
+	reclaimElevated = func() bool { return true }
+	hibernateSize = func() (int64, string, bool) { return 0, "مقدرتش أقرا ملف الإسبات", false }
+	reclaimPSRaw = func(string, time.Duration) (string, int) { return "GONE", 0 }
+	res := reclaimRunOne("hibernate-off")
+	if res.OK {
+		t.Fatalf("قال تم والقياس قبل فاشل: %+v", res)
 	}
 }
