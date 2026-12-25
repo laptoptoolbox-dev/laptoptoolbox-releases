@@ -10,7 +10,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestWindowsInstallReadersSSURead(t *testing.T) {
@@ -238,5 +240,67 @@ func TestWindowsInstallReadersReclaimList(t *testing.T) {
 		if why == "" && n != 0 {
 			t.Fatalf("قياس فاشل من غير سبب: n=%d why=%q", n, why)
 		}
+	}
+}
+
+// 1.4.83: تنفيذ مسار التفضية فعلًا على ويندوز حقيقي — مش قايمة بس.
+// بيتشغّل في نفس الوظيفة (LTB_WIN_READERS=1)، وكل خطوة بترجع حالتها الأصلية.
+func TestWindowsInstallReadersReclaimMutate(t *testing.T) {
+	if os.Getenv("LTB_WIN_READERS") != "1" {
+		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
+	}
+	if !isElevated() {
+		t.Skip("محتاج صلاحية مدير")
+	}
+	letter := sysDriveLetter()
+
+	// ١) MSOCache: بنعمل مجلد بمحتوياته ونتأكد إن البند بيمسحه فعلًا.
+	msPath := letter + `:\MSOCache`
+	if _, err := os.Stat(msPath); os.IsNotExist(err) {
+		if err := os.MkdirAll(msPath+`\fake`, 0o755); err == nil {
+			_ = os.WriteFile(msPath+`\fake\a.bin`, make([]byte, 4096), 0o644)
+			res := reclaimRunOne("msocache")
+			t.Logf("REAL-WINDOWS reclaim-run msocache ok=%v before=%d after=%d freed=%d why=%q", res.OK, res.Before, res.After, res.Freed, res.Why)
+			if !res.OK {
+				t.Fatalf("مسح MSOCache فشل: %s", res.Why)
+			}
+			if _, err := os.Stat(msPath); !os.IsNotExist(err) {
+				t.Fatalf("المجلد لسه موجود بعد التنفيذ: %v", err)
+			}
+		}
+	}
+
+	// ٢) الإسبات: بنقيس، بنطفي، بنتأكد إن الملف مشي، وبعدها بنرجّعه.
+	if _, err := os.Stat(letter + `:\hiberfil.sys`); err == nil {
+		res := reclaimRunOne("hibernate-off")
+		t.Logf("REAL-WINDOWS reclaim-run hibernate-off ok=%v before=%d after=%d freed=%d why=%q", res.OK, res.Before, res.After, res.Freed, res.Why)
+		if !res.OK {
+			t.Fatalf("إطفاء الإسبات فشل: %s", res.Why)
+		}
+		if _, err := os.Stat(letter + `:\hiberfil.sys`); !os.IsNotExist(err) {
+			t.Fatalf("hiberfil.sys لسه موجود: %v", err)
+		}
+		if out, code := runPSRaw("powercfg /h on; 'REVERTED'", 2*time.Minute); !strings.Contains(out, "REVERTED") {
+			t.Logf("تحذير: الرجوع لتفعيل الإسبات مردّش تأكيد (كود %d): %q", code, lastN(out, 120))
+		}
+	} else {
+		t.Logf("REAL-WINDOWS reclaim-run hibernate-off skipped: مفيش hiberfil.sys على الرنر")
+	}
+
+	// ٣) ملف الترحيل: بنجرّب الإعداد الحقيقي على قرص النظام، وبعدها بنرجّع
+	// الإدارة التلقائية. مفيش ريستارت في الـCI، فالتغيير مش بيتفعّل هنا.
+	before, _, okBefore := pagefileSizeNow()
+	t.Logf("REAL-WINDOWS pagefile before=%d measured=%v", before, okBefore)
+	res := reclaimRunOne("pagefile-d")
+	t.Logf("REAL-WINDOWS reclaim-run pagefile-d ok=%v before=%d after=%d why=%q steps=%v", res.OK, res.Before, res.After, res.Why, res.Steps)
+	// الرجوع: إدارة تلقائية تاني، عشان الرنر يفضل سليم.
+	if out, code := runPSRaw(`$cs = Get-CimInstance Win32_ComputerSystem
+if (-not $cs.AutomaticManagedPagefile) { $cs | Set-CimInstance -Property @{AutomaticManagedPagefile=$true} }
+Get-CimInstance Win32_PageFileSetting -Filter "Name='D:\\pagefile.sys'" | Remove-CimInstance -ErrorAction SilentlyContinue
+'REVERTED'`, 2*time.Minute); !strings.Contains(out, "REVERTED") {
+		t.Logf("تحذير: رجوع إعدادات ملف الترحيل مردّش تأكيد (كود %d): %q", code, lastN(out, 120))
+	}
+	if !res.OK && res.Why == "" {
+		t.Fatal("تنفيذ ملف الترحيل فشل من غير سبب")
 	}
 }

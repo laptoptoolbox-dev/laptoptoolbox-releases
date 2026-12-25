@@ -31,6 +31,7 @@ type reclaimAction struct {
 	Warn        string `json:"warn"`
 	Bytes       int64  `json:"bytes"`
 	Measured    bool   `json:"measured"`
+	Done        bool   `json:"done"` // الخطوة معمولة أصلًا على الجهاز
 	MeasureWhy  string `json:"measureWhy,omitempty"`
 }
 
@@ -51,6 +52,50 @@ func reclaimActionsList() []reclaimAction {
 			NeedsReboot: true, WritesD: true,
 			Warn: "ده الوحيد اللي بيكتب على D. التغيير مابياخدش مفعول غير بعد ريستارت، والمساحة بتتحرر بعد الريستارت مش قبله. ولو D مش متاح عند الإقلاع، ويندوز بيشتكي."},
 	}
+}
+
+// reclaimPlan: الأوامر والمسارات الفعلية لبند واحد. التنفيذ بياخد من هنا،
+// والاختبار بيحرس نفس القيمة دي — مش علامة ولا نص.
+type reclaimPlan struct {
+	Commands []string
+	Paths    []string
+}
+
+// reclaimPlanFor: كل حاجة البند بيكتبها أو بيمسحها، بالحرف.
+func reclaimPlanFor(id string) reclaimPlan {
+	letter := sysDriveLetter()
+	switch id {
+	case "hibernate-off":
+		return reclaimPlan{
+			Commands: []string{"powercfg /h off"},
+			Paths:    []string{letter + `:\hiberfil.sys`},
+		}
+	case "msocache":
+		return reclaimPlan{
+			Paths: []string{letter + `:\MSOCache`},
+		}
+	case "pagefile-d":
+		return reclaimPlan{
+			Commands: []string{pagefileMoveScript()},
+			Paths:    []string{letter + `:\pagefile.sys`, `D:\pagefile.sys`},
+		}
+	}
+	return reclaimPlan{}
+}
+
+// pagefileMoveScript: نفس الخطوات الرسمية على ويندوز ١٠/١١.
+func pagefileMoveScript() string {
+	return `$ErrorActionPreference='Stop'
+$cs = Get-CimInstance Win32_ComputerSystem
+if ($cs.AutomaticManagedPagefile) {
+  $cs | Set-CimInstance -Property @{AutomaticManagedPagefile=$false}
+}
+$sys = "$env:SystemDrive\pagefile.sys"
+Get-CimInstance Win32_PageFileSetting -Filter "Name='$sys'" | Remove-CimInstance -ErrorAction SilentlyContinue
+if (-not (Get-CimInstance Win32_PageFileSetting -Filter "Name='D:\pagefile.sys'")) {
+  New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name='D:\pagefile.sys'; InitialSize=0; MaximumSize=0} | Out-Null
+}
+'PAGEFILE_SET'`
 }
 
 // reclaimFind: بند بالمعرّف.
@@ -98,7 +143,6 @@ func reclaimMeasure(id string) (int64, bool, string) {
 		}
 		return n, true, ""
 	case "pagefile-d":
-		// حجم ملف الترحيل الحالي من القرص نفسه.
 		n, _, found := pagefileSize()
 		if !found {
 			return 0, false, "مقدرتش أقرا حجم ملف الترحيل"
@@ -120,8 +164,11 @@ func pagefileSizeNow() (int64, string, bool) {
 	if runtime.GOOS != "windows" {
 		return 0, "القياس ده على ويندوز بس", false
 	}
-	const script = `$ErrorActionPreference='Stop'
-$u = @(Get-CimInstance Win32_PageFileUsage)
+	// الفلتر على قرص النظام بالاسم: بعد النقل الملف بيبقى على D، وممنوع
+	// ناخد رقمه ونقول عليه مساحة على C.
+	letter := sysDriveLetter()
+	script := `$ErrorActionPreference='Stop'
+$u = @(Get-CimInstance Win32_PageFileUsage | Where-Object { $_.Name -like '` + letter + `:*' })
 if ($u.Count -eq 0) { 'NONE' } else { $u[0].AllocatedBaseSize }`
 	out, code := runPSRaw(script, 60*time.Second)
 	out = strings.TrimSpace(out)
@@ -194,10 +241,11 @@ func reclaimRunOne(id string) reclaimResult {
 	res.FreeBefore, res.FreedOK = freeBefore, freeOK
 	res.Before, res.BeforeOK, _ = reclaimMeasure(id)
 
+	plan := reclaimPlanFor(id)
 	var stepErr error
 	switch id {
 	case "hibernate-off":
-		out, code := runPSRaw(`$ErrorActionPreference='Stop'; powercfg /h off; if (Test-Path "$env:SystemDrive\hiberfil.sys") { 'STILL_THERE' } else { 'GONE' }`, 2*time.Minute)
+		out, code := runPSRaw(`$ErrorActionPreference='Stop'; `+strings.Join(plan.Commands, "; ")+`; if (Test-Path "$env:SystemDrive\hiberfil.sys") { 'STILL_THERE' } else { 'GONE' }`, 2*time.Minute)
 		res.Steps = append(res.Steps, "powercfg /h off (كود "+itoa(code)+")")
 		if strings.Contains(out, "GONE") {
 			res.Steps = append(res.Steps, "hiberfil.sys اتشال")
@@ -207,22 +255,21 @@ func reclaimRunOne(id string) reclaimResult {
 			stepErr = errString("ويندوز رفض الأمر: " + lastN(strings.TrimSpace(out), 200))
 		}
 	case "msocache":
-		p := letter + `:\MSOCache`
+		p := ""
+		if len(plan.Paths) > 0 {
+			p = plan.Paths[0]
+		}
+		if p == "" {
+			stepErr = errString("مفيش مسار معروف للبند")
+			break
+		}
 		if err := os.RemoveAll(p); err != nil {
 			stepErr = err
 		} else {
 			res.Steps = append(res.Steps, "اتمسح المجلد "+p)
 		}
 	case "pagefile-d":
-		script := `$ErrorActionPreference='Stop'
-$cs = Get-WmiObject Win32_ComputerSystem
-if ($cs.AutomaticManagedPagefile) { $cs.AutomaticManagedPagefile = $false; $cs.Put() | Out-Null }
-$sys = "$env:SystemDrive\pagefile.sys"
-$pf = Get-WmiObject Win32_PageFileSetting -Filter "Name='$sys'"
-if ($pf) { $pf.Delete() }
-Set-WmiInstance -Class Win32_PageFileSetting -Arguments @{Name='D:\pagefile.sys'; InitialSize=0; MaximumSize=0} | Out-Null
-'PAGEFILE_SET'`
-		out, code := runPSRaw(script, 3*time.Minute)
+		out, code := runPSRaw(strings.Join(plan.Commands, "\n"), 3*time.Minute)
 		res.Steps = append(res.Steps, "إعداد ملف الترحيل على D (كود "+itoa(code)+")")
 		if !strings.Contains(out, "PAGEFILE_SET") {
 			stepErr = errString("ويندوز مارجّعش تأكيد الإعداد: " + lastN(strings.TrimSpace(out), 200))
@@ -270,6 +317,8 @@ func registerReclaim(mux *http.ServeMux) {
 		for _, a := range reclaimActionsList() {
 			b, m, why := reclaimMeasure(a.ID)
 			a.Bytes, a.Measured, a.MeasureWhy = b, m, why
+			// مقاس بصفر بايت = مفيش حاجة تتفضّى: الخطوة معمولة أصلًا.
+			a.Done = m && b == 0
 			items = append(items, a)
 		}
 		letter := sysDriveLetter()

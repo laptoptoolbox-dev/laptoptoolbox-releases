@@ -445,6 +445,16 @@ func pendingPreview(c *command) string {
 			return "فحص وإصلاح ملفات نظام ويندوز (sfc /scannow). بياخد ١٠–٢٠ دقيقة، مابيحتاجش نت، ومابيعملش ريستارت. مابيمسحش أي ملف من ملفاتك."
 		}
 		return "إصلاح مخزن مكوّنات ويندوز (dism /online /cleanup-image /restorehealth). بيسحب ملفات الإصلاح من Windows Update، فمحتاج اتصال بالإنترنت، وبياخد ١٥–٤٠ دقيقة. مابيعملش ريستارت، ومابيمسحش أي ملف من ملفاتك."
+	case "reclaim-apply":
+		a, ok := reclaimFind(c.Arg)
+		if !ok {
+			return "خطوة تفضية غير معروفة."
+		}
+		size := "الحجم مش مقاس"
+		if b, m, _ := reclaimMeasure(a.ID); m {
+			size = "الحجم " + fmtB(float64(b))
+		}
+		return a.Name + " — " + size + ". " + a.Warn
 	case "restore-enable":
 		return "تفعيل حماية النظام على القرص C عشان نقدر نعمل نقطة استعادة: Enable-ComputerRestore، وبعده vssadmin resize shadowstorage /for=C: /on=C: /maxsize=" + restoreMaxSizeEnv() + "% اللي بيحدد أقصى مساحة الظل ٥٪ من حجم القرص. مابيمسحش أي ملف."
 	}
@@ -473,6 +483,22 @@ func pendingContent(c *command) string {
 			"لو حماية النظام مقفولة أو ويندوز رفض، البرنامج بيقول السبب بالعربي ومبيعملش أي خطوة تانية. مفيش أي إعداد في ويندوز بيتغيّر."
 	case "repair-flow":
 		return "هيتنفّذ الإصلاح كامل جوه البرنامج بالترتيب: (١) نقطة استعادة لو مفيش نقطة صالحة في تشغيل الويندوز الحالي، (٢) sfc /scannow على ملفات النظام، (٣) dism /online /cleanup-image /restorehealth لمخزن المكوّنات — والخطوة (٣) بتسحب ملفات الإصلاح من Windows Update فمحتاج اتصال بالإنترنت، والبرنامج بيتأكد من النت قبل ما يبدأها. المدة المتوقعة من نص ساعة لساعة ونص على القرص ده. مفيش ريستارت تلقائي، ومفيش أي ملف من ملفاتك بيتمسح، ومفيش تحديث ويندوز بيتثبّت هنا. لو خطوة فشلت، المسار بيقف ويقول اسمها وسببها بالعربي، ومابيكمّلش."
+	case "reclaim-apply":
+		a, ok := reclaimFind(c.Arg)
+		if !ok {
+			return "خطوة تفضية غير معروفة (الأمر: reclaim-apply)"
+		}
+		line := "هيتنفّذ: " + a.Name + ". " + a.Warn
+		if a.WritesD {
+			line += " وده البند الوحيد اللي بيكتب على D."
+		} else {
+			line += " ومفيش أي كتابة على D."
+		}
+		if a.NeedsReboot {
+			line += " التغيير مابياخدش مفعول غير بعد ريستارت."
+		}
+		line += " وبعد التنفيذ البرنامج بيرجّع المساحة قبل/بعد."
+		return line
 	case "dism-repair":
 		if step, err := dismRepairArg(c.Arg); err == nil && step == dismStepSFC {
 			return "هيتنفّذ sfc /scannow على ويندوز: بيفحص ملفات النظام ويصلّح التالف منها من النسخة المحلية على القرص. مابيحتاجش إنترنت، ومابيعملش ريستارت. " +
@@ -1689,6 +1715,7 @@ func runCommand(c *command) (map[string]any, error) {
 		for _, a := range reclaimActionsList() {
 			b, m, why := reclaimMeasure(a.ID)
 			a.Bytes, a.Measured, a.MeasureWhy = b, m, why
+			a.Done = m && b == 0
 			items = append(items, a)
 		}
 		return map[string]any{"items": items, "drive": sysDriveLetter()}, nil
