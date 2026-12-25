@@ -416,8 +416,6 @@ func reclaimRunOne(id string) reclaimResult {
 		}
 		if err := pagefileVerdict(out); err != nil {
 			stepErr = errString("ملف الترحيل مااتنقلش: " + err.Error())
-		} else if v := pagefileVerifyLine(out); strings.Contains(v, "onc=1") {
-			res.Steps = append(res.Steps, "إعداد قرص النظام اتشال، والملف الشغال عليه بيفضل لحد الريستارت — المساحة بتتحرر بعد إعادة التشغيل")
 		}
 	default:
 		stepErr = errString("بند غير معروف")
