@@ -102,7 +102,7 @@ $sys = "$env:SystemDrive\pagefile.sys"
 $dPath = 'D:\pagefile.sys'
 function Get-PfReg { @(Get-ItemProperty -Path $reg -Name PagingFiles -ErrorAction SilentlyContinue).PagingFiles | Where-Object { $_ } }
 function Get-PfCim { @(Get-CimInstance Win32_PageFileSetting) }
-function Add-D { if (@(Get-PfCim | Where-Object { $_.Name -like 'D:*' }).Count -eq 0) { New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=$dPath; InitialSize=0; MaximumSize=0} | Out-Null } }
+function Add-D { if (@(Get-PfCim | Where-Object { $_.Name -like 'D:*' }).Count -eq 0) { New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=$dPath; InitialSize=[uint32]0; MaximumSize=[uint32]0} | Out-Null } }
 try {
   $orig = @(Get-PfReg)
   $origAuto = (Get-CimInstance Win32_ComputerSystem).AutomaticManagedPagefile
@@ -137,7 +137,7 @@ try {
           New-ItemProperty -Path $reg -Name PagingFiles -PropertyType MultiString -Value ([string[]]$orig) -Force | Out-Null
         }
         if (@(Get-PfCim | Where-Object { $_.Name -eq $sys }).Count -eq 0) {
-          New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=$sys; InitialSize=0; MaximumSize=0} | Out-Null
+          New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=$sys; InitialSize=[uint32]0; MaximumSize=[uint32]0} | Out-Null
         }
         if ($origAuto) { (Get-CimInstance Win32_ComputerSystem) | Set-CimInstance -Property @{AutomaticManagedPagefile=$true} }
         'ROLLBACK onc=' + @(Get-PfCim | Where-Object { $_.Name -like "$env:SystemDrive:*" }).Count
