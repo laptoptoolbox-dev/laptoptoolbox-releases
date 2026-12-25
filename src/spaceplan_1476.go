@@ -84,7 +84,7 @@ func measureCleanItem1476(it cleanItem) (int64, bool, bool, string) {
 		var total int64
 		known := false
 		var lastErr string
-		for _, r := range recycleRoots() {
+		for _, r := range recycleRootsC() {
 			d := recycleDriveScan(r)
 			total += d.Bytes
 			if d.Err == "" {

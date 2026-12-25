@@ -25,6 +25,27 @@ func recycleRoots() []string {
 	return nil
 }
 
+// recycleRootsC: سلة قرص النظام بس. البند اللي بيظهر للمستخدم اسمه «سلة
+// المحذوفات على C»، والقياس والتنفيذ الاتنين بيقفوا على C — أي قرص تاني
+// مايتلمسش ومايتحسبش في مساحة C.
+func recycleRootsC() []string {
+	_, d := sysVars()
+	letter := "C:"
+	if len(d) >= 2 && d[1] == ':' {
+		letter = strings.ToUpper(d[:1]) + ":"
+	}
+	out := []string{}
+	for _, r := range recycleRoots() {
+		if strings.HasPrefix(strings.ToUpper(r), letter+`\`) || strings.EqualFold(strings.TrimSuffix(r, `\`), letter) {
+			out = append(out, r)
+		}
+	}
+	if len(out) == 0 {
+		out = append(out, letter+`\`)
+	}
+	return out
+}
+
 // recycleEmptyResult: تصنيف نتيجة SHEmptyRecycleBinW.
 // S_FALSE (1) معناه السلة فاضية أصلًا — ده نجاح، مش فشل.
 func recycleEmptyResult(r uintptr) error {

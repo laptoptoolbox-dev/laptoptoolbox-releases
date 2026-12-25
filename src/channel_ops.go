@@ -34,15 +34,15 @@ const (
 
 // مآخذ الاختبار: نفس المسار الحقيقي، والنظام هو اللي بيتبدّل.
 var (
-	opsPS2Why     = runPS2Why
-	opsCleanRun   = func(it cleanItem) (int64, int, error) { return runItem(it) }
+	opsPS2Why   = runPS2Why
+	opsCleanRun = func(it cleanItem) (int64, int, error) { return runItem(it) }
 	// 1.4.60: مسار القناة بياخد التفصيل كمان (أسباب التخطي)، مش الأرقام بس.
 	opsCleanRunDetail = func(it cleanItem) (int64, int, []string, error) { return runItemDetail(it) }
-	opsFree       = freeBytes
-	opsElevated   = isElevated
-	opsDirSize    = dirSize
-	opsSelfUpdate = selfUpdate
-	opsExit       = func() { os.Exit(0) }
+	opsFree           = freeBytes
+	opsElevated       = isElevated
+	opsDirSize        = dirSize
+	opsSelfUpdate     = selfUpdate
+	opsExit           = func() { os.Exit(0) }
 )
 
 type issuedTarget struct {
@@ -466,7 +466,7 @@ var pendingItemSize = func(ci cleanItem) (int64, bool) {
 	case ci.Special == "recycle":
 		b := int64(0)
 		known := false
-		for _, r := range recycleRoots() {
+		for _, r := range recycleRootsC() {
 			d := recycleDriveScan(r)
 			b += d.Bytes
 			if d.Err == "" {
@@ -534,11 +534,11 @@ func cleanListPayload(now time.Time) map[string]any {
 		detail := ""
 		switch {
 		case it.Special == "recycle":
-			// 1.3.19: كل الأقراص الثابتة وكل فولدر مستخدم، وبنفس طريقة التنفيذ بالظبط.
+			// 1.4.77: سلة قرص النظام (C) بس، وبنفس طريقة التنفيذ بالظبط.
 			root = ""
 			scans := []recycleDriveScanResult{}
 			files := 0
-			for _, r := range recycleRoots() {
+			for _, r := range recycleRootsC() {
 				d := recycleDriveScan(r)
 				scans = append(scans, d)
 				b += d.Bytes
@@ -589,11 +589,11 @@ func cleanListPayload(now time.Time) map[string]any {
 			"admin":       it.Admin,
 			"strong":      it.Strong,
 			// 1.4.61 (تصحيح لهجة): حذف ملفات التنظيف نهائي — مش «قابل للتراجع».
-			"reversible":  false,
-			"permanent":   true,
-			"detail":      detail,
-			"applies":     can,
-			"why_not":     why,
+			"reversible": false,
+			"permanent":  true,
+			"detail":     detail,
+			"applies":    can,
+			"why_not":    why,
 		})
 	}
 	return map[string]any{
