@@ -197,7 +197,10 @@ func pagefileVerdict(out string) error {
 			return errString("تحقق ملف الترحيل ناقص: " + k)
 		}
 	}
-	if vals["onc"] > 0 || vals["regc"] > 0 {
+	// 1.4.90 (رن ويندوز حقيقي): إعداد قرص النظام في الريجستري هو اللي بيحدد
+	// مكان الملف بعد الريستارت. الـCIM بيفضل فيه إعداد C طول ما الملف شغال
+	// (مستحيل يتشال من غير ريستارت) — فالحكم على الإعداد، مش على الملف الشغال.
+	if vals["regc"] > 0 {
 		return errString("إعداد ملف الترحيل على قرص النظام لسه موجود بعد الإزالة")
 	}
 	if vals["ond"] == 0 || vals["regd"] == 0 {
@@ -412,6 +415,8 @@ func reclaimRunOne(id string) reclaimResult {
 		}
 		if err := pagefileVerdict(out); err != nil {
 			stepErr = errString("ملف الترحيل مااتنقلش: " + err.Error())
+		} else if v := pagefileVerifyLine(out); strings.Contains(v, "onc=1") {
+			res.Steps = append(res.Steps, "إعداد قرص النظام اتشال، والملف الشغال عليه بيفضل لحد الريستارت — المساحة بتتحرر بعد إعادة التشغيل")
 		}
 	default:
 		stepErr = errString("بند غير معروف")
