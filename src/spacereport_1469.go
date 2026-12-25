@@ -48,10 +48,12 @@ type spaceReport1469 struct {
 	Needed   int64           `json:"install_needed"`
 	// 1.4.70 (ملاحظة الـQA): الرقم المجمّع مايتكتبش صفر وهو مش مقاس. لو قراءة
 	// C فشلت، needed/short بيتكتبوا صفر + علم صريح إنهم مش مقاسين.
-	NeededMeasured bool   `json:"install_needed_measured"`
-	Short          int64  `json:"install_short"`
-	ShortMeasured  bool   `json:"install_short_measured"`
-	Note           string `json:"note"`
+	NeededMeasured bool  `json:"install_needed_measured"`
+	Short          int64 `json:"install_short"`
+	ShortMeasured  bool  `json:"install_short_measured"`
+	// 1.4.73: القرار نفسه — الخطوة الجاية اللي البرنامج بيوصي بيها.
+	NextStep nextStep `json:"next_step"`
+	Note     string   `json:"note"`
 }
 
 // installNeededBytes: اللي الترقية في مكانها محتاجاه على C (الحد الأعلى ٢٥ جيجا).
@@ -130,6 +132,7 @@ func buildSpaceReport1469() spaceReport1469 {
 		}
 	}
 	finalizeSpaceReport1469(&r)
+	r.NextStep = nextStepFromReport(r)
 	return r
 }
 
@@ -180,6 +183,7 @@ func writeSpaceReport1469() (spaceReport1469, error) {
 		ev["d_free"] = r.Drives[1].Free
 		ev["d_total"] = r.Drives[1].Total
 	}
+	ev["next_step"] = r.NextStep.ID
 	logEv("space-report", ev)
 	return r, nil
 }

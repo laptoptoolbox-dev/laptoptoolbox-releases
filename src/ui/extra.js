@@ -562,6 +562,49 @@ function twice(el, question) {
     } catch (e) { banner(errText(e)); }
   });
   ssuLoad();
+  // 1.4.73: الخطوة الجاية اللي البرنامج وصّى بيها — قرار بأرقام، مش تقدير.
+  const nextbox = q('#nextstep');
+  async function nextStepLoad() {
+    if (!nextbox) return;
+    try {
+      const r = await api('/api/nextstep');
+      if (r && r.title) {
+        nextbox.hidden = false;
+        nextbox.textContent = 'الخطوة الجاية: ' + r.title + ' — ' + (r.why || '');
+      } else {
+        nextbox.hidden = true;
+      }
+    } catch (e) { nextbox.hidden = true; }
+  }
+  window.nextStepLoad = nextStepLoad;
+  nextStepLoad();
+
+  // ---------- 1.4.74: تحديث ويندوز بالمسار الرسمي، بموافقة ----------
+  const wubox = q('#wubox'), bwuread = q('#bwuread'), bwuinstall = q('#bwuinstall');
+  async function wuLoad() {
+    if (!wubox) return;
+    wubox.textContent = 'بيقرا من ويندوز…';
+    try {
+      const r = await api('/api/windows-update/state');
+      if (!r || r.measured === false) {
+        wubox.textContent = 'ويندوز مارجّعش قراءة واضحة: ' + ((r && r.err) || 'سبب غير معروف');
+        return;
+      }
+      const n = Number(r.pending || 0);
+      wubox.textContent = n === 0
+        ? 'مفيش تحديثات ناقصة ظاهرة. خدمة التحديث: ' + (r.service || '؟')
+        : ('فيه ' + n + ' تحديث ناقص. أولها: ' + ((r.titles && r.titles[0]) || 'بدون عنوان'));
+    } catch (e) { wubox.textContent = errText(e); }
+  }
+  if (bwuread) bwuread.addEventListener('click', wuLoad);
+  if (bwuinstall) bwuinstall.addEventListener('click', async () => {
+    if (!twice(bwuinstall, 'التثبيت ده بيغيّر ملفات النظام، وممكن يحتاج إعادة تشغيل. نكمل؟')) return;
+    wubox.textContent = 'بيثبّت تحديثات ويندوز… ده ممكن ياخد وقت.';
+    try {
+      const r = await api('/api/windows-update/install?confirm=1', {});
+      wubox.textContent = r && r.ok ? ('تم: ' + (r.why || '')) : ('ما تمّش: ' + ((r && r.why) || 'سبب غير معروف'));
+    } catch (e) { wubox.textContent = errText(e); }
+  });
 
   const barrepair = q('#barrepair');
   if (barrepair) barrepair.addEventListener('click', async () => {

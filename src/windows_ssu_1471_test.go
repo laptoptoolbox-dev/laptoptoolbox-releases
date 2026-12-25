@@ -77,3 +77,68 @@ func TestWindowsInstallReadersSSUApi(t *testing.T) {
 	}
 	t.Logf("REAL-WINDOWS ssu-button ok=%v why=%v", btn["ok"], btn["why"])
 }
+
+// 1.4.73: القرار لازم يطلع على ويندوز حقيقي، ومتسق مع الأرقام المقاسة.
+func TestWindowsInstallReadersNextStep(t *testing.T) {
+	if os.Getenv("LTB_WIN_READERS") != "1" {
+		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
+	}
+	old := dataDirPath()
+	setDataDir(t.TempDir())
+	defer setDataDir(old)
+	if _, err := writeSpaceReport1469(); err != nil {
+		t.Fatalf("تقرير المساحة: %v", err)
+	}
+	mux := http.NewServeMux()
+	registerNextStep(mux)
+	code, body := guardedGet(t, mux, "/api/nextstep")
+	if code != 200 {
+		t.Fatalf("/api/nextstep رد %d", code)
+	}
+	var ns map[string]any
+	if err := json.Unmarshal(body, &ns); err != nil {
+		t.Fatalf("رد القرار مش JSON: %v", err)
+	}
+	id, _ := ns["id"].(string)
+	switch id {
+	case "windows-update", "free-space", "install", "none":
+	default:
+		t.Fatalf("قرار مش معروف: %q", id)
+	}
+	if why, _ := ns["why"].(string); why == "" {
+		t.Fatal("القرار من غير سبب مكتوب")
+	}
+	t.Logf("REAL-WINDOWS next-step id=%s percent=%v title=%v", id, ns["percent"], ns["title"])
+}
+
+// 1.4.74: المسار الرسمي لتحديث ويندوز على ويندوز حقيقي — قراءة بس.
+func TestWindowsInstallReadersWindowsUpdateState(t *testing.T) {
+	if os.Getenv("LTB_WIN_READERS") != "1" {
+		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
+	}
+	mux := http.NewServeMux()
+	registerWindowsUpdate(mux)
+	code, body := guardedGet(t, mux, "/api/windows-update/state")
+	if code != 200 {
+		t.Fatalf("state رد %d", code)
+	}
+	var st map[string]any
+	if err := json.Unmarshal(body, &st); err != nil {
+		t.Fatalf("الرد مش JSON: %v", err)
+	}
+	measured, _ := st["measured"].(bool)
+	t.Logf("REAL-WINDOWS wu-state measured=%v service=%v pending=%v err=%v", measured, st["service"], st["pending"], st["err"])
+	if !measured {
+		if s, _ := st["err"].(string); s == "" {
+			t.Fatalf("قراءة فاشلة من غير سبب مكتوب: %s", string(body))
+		}
+	}
+	r := httptest.NewRequest("POST", "/api/windows-update/install", nil)
+	r.RemoteAddr = "127.0.0.1:5555"
+	r.AddCookie(&http.Cookie{Name: "lc", Value: token})
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, r)
+	if w.Code != 400 {
+		t.Fatalf("من غير تأكيد لازم 400، رد %d", w.Code)
+	}
+}
