@@ -41,10 +41,10 @@ const (
 	chanOutPrefix = "ltb-r-"
 	chanSuffixLen = 8
 	// 1.4.19: 10 دقايق كانت قصيرة — المستخدم بيبص على الشاشة ويرجع يلاقي الأمر مات.
-	cmdMaxAge     = 13 * time.Hour
-	cmdClockSkew  = 2 * time.Minute
-	channelPoll   = 15 * time.Second
-	channelHTTP   = 15 * time.Second
+	cmdMaxAge    = 13 * time.Hour
+	cmdClockSkew = 2 * time.Minute
+	channelPoll  = 15 * time.Second
+	channelHTTP  = 15 * time.Second
 )
 
 var reCmdID = regexp.MustCompile(`^[a-f0-9]{16,64}$`)
@@ -65,15 +65,19 @@ var allowedCmds = map[string]string{
 	"clean-skips":   "قايمة الملفات اللي ما اتمسحتش في آخر تنفيذ تنظيف: اسم الملف وحجمه وسببه، الأكبر الأول، بصفحات (قراءة فقط، اسم الملف فقط بلا مسار)",
 	"recycle-probe": "فحص سلة المحذوفات: عدّ الملفات القابلة للمسح والمرفوضة وسبب كل رفض، دون أي مسار (قراءة فقط)",
 	"space-top":     "أكبر المجلدات على قرص النظام بأحجامها (قراءة فقط، أسماء مجلدات فقط بلا مسارات)",
-	"facts":         "أرقام الجهاز المطلقة: الرام كلها وفاضيها، كل قرص بحجمه وفاضيه، وعدد بنود بدء التشغيل (قراءة فقط، أرقام فقط بلا أي اسم برنامج)",
-	"repair-list":   "قايمة بنود الإصلاح بحالتها (قراءة فقط، بأسماء البنود فقط)",
-	"repair-apply":  "تنفيذ بند إصلاح واحد بمعرّفه من القايمة، مع تسجيل التراجع. بيقف على موافقة المستخدم على الشاشة",
-	"iso-start":     "بدء تنزيل نسخة ويندوز الرسمية من مايكروسوفت على المكان اللي المستخدم حدده (D: افتراضيًا). بيقف على موافقة المستخدم",
-	"iso-progress":  "تقدّم تنزيل نسخة ويندوز: النسبة والسرعة والمتبقي (قراءة فقط)",
-	"selftest":      "آخر نتيجة فحص ذاتي على الجهاز (قراءة فقط)",
-	"channel-state": "حالة اتصال القناة من الجهاز نفسه (قراءة فقط)",
-	"install-advice": "قراءة جهازك لتسطيب ويندوز: النسخة، المعالج، TPM، Secure Boot، نوع القرص، المساحة (قراءة فقط)",
-	"backup-start":   "نسخة احتياطية للمجلدات الشخصية في مكان يحدده المستخدم، بتحقق بالبصمة. بتكتب ملفات جديدة ومابتمسحش حاجة. بيقف على موافقة المستخدم على الشاشة",
+	"space":         "قياس المساحة الكامل في رد واحد: الفاضي على قرص النظام، خطة التفضية ببنودها وأحجامها، أكبر المجلدات، وسلة المحذوفات — قراءة فقط، JSON بالقيم",
+	// 1.4.81: خطوات التفضية الكبيرة — قايمة قراءة، وتنفيذ بكارت موافقة.
+	"reclaim-list":    "خطوات تفضية المساحة الكبيرة: الإسبات وMSOCache وملف الترحيل — الحجم المقاس وحالة كل خطوة (قراءة فقط)",
+	"reclaim-apply":   "تنفيذ خطوة تفضية واحدة بمعرّفها. بيقف على موافقة المستخدم على الشاشة، وبيرجّع المساحة قبل/بعد",
+	"facts":           "أرقام الجهاز المطلقة: الرام كلها وفاضيها، كل قرص بحجمه وفاضيه، وعدد بنود بدء التشغيل (قراءة فقط، أرقام فقط بلا أي اسم برنامج)",
+	"repair-list":     "قايمة بنود الإصلاح بحالتها (قراءة فقط، بأسماء البنود فقط)",
+	"repair-apply":    "تنفيذ بند إصلاح واحد بمعرّفه من القايمة، مع تسجيل التراجع. بيقف على موافقة المستخدم على الشاشة",
+	"iso-start":       "بدء تنزيل نسخة ويندوز الرسمية من مايكروسوفت على المكان اللي المستخدم حدده (D: افتراضيًا). بيقف على موافقة المستخدم",
+	"iso-progress":    "تقدّم تنزيل نسخة ويندوز: النسبة والسرعة والمتبقي (قراءة فقط)",
+	"selftest":        "آخر نتيجة فحص ذاتي على الجهاز (قراءة فقط)",
+	"channel-state":   "حالة اتصال القناة من الجهاز نفسه (قراءة فقط)",
+	"install-advice":  "قراءة جهازك لتسطيب ويندوز: النسخة، المعالج، TPM، Secure Boot، نوع القرص، المساحة (قراءة فقط)",
+	"backup-start":    "نسخة احتياطية للمجلدات الشخصية في مكان يحدده المستخدم، بتحقق بالبصمة. بتكتب ملفات جديدة ومابتمسحش حاجة. بيقف على موافقة المستخدم على الشاشة",
 	"backup-progress": "نتيجة آخر نسخة احتياطية: عدد الملفات والحجم وهل اتحققت (قراءة فقط، من غير أي مسار)",
 	"lcu-start":       "تنزيل آخر تحديث تجميعي لويندوز 10 من كتالوج مايكروسوفت، التحقق من توقيعه، وتثبيته. بيقف على موافقة المستخدم على الشاشة، ومابيعملش ريستارت",
 	"lcu-progress":    "حالة تحديث ويندوز: النسبة والحجم والمرحلة (قراءة فقط)",
@@ -89,11 +93,11 @@ var allowedCmds = map[string]string{
 	"repair-flow-progress": "حالة مسار الإصلاح الذاتي: الخطوة الحالية والنتايج وحالة شرط نقطة الاستعادة (قراءة فقط)",
 	// 1.4.54: نتيجة آخر إصلاح/تحديث من السجل على القرص — قراءة بس.
 	"repair-last": "نتيجة آخر إصلاح وآخر تحديث ويندوز من السجل المحفوظ: الخطوات والأكواد والحكم ووقت كل محاولة (قراءة فقط)",
-	"update-diag":      "تشخيص رفض تحديث ويندوز: كود ونص آخر محاولة، آخر Servicing Stack مثبت، وآخر أخطاء سجل ويندوز (قراءة فقط)",
-	"speed-apply":   "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
-	"clean-apply":   "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
-	"clean-own":     "تنظيف المجلدات المقفولة جوه مجلد المؤقتات: أخذ ملكية ثم حذف نهائي — مش بيرجع — جوّه %TEMP% بس، مع تخطي أي حاجة اتعدّلت في آخر ساعة، ووقف كامل لو فيه تحديث شغال. بيقف على موافقة المستخدم على الشاشة",
-	"update":        "تحديث ذاتي: قراءة المانيفست والتحقق منه وتنزيل النسخة الجديدة وتجهيز المساعد",
+	"update-diag": "تشخيص رفض تحديث ويندوز: كود ونص آخر محاولة، آخر Servicing Stack مثبت، وآخر أخطاء سجل ويندوز (قراءة فقط)",
+	"speed-apply": "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
+	"clean-apply": "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
+	"clean-own":   "تنظيف المجلدات المقفولة جوه مجلد المؤقتات: أخذ ملكية ثم حذف نهائي — مش بيرجع — جوّه %TEMP% بس، مع تخطي أي حاجة اتعدّلت في آخر ساعة، ووقف كامل لو فيه تحديث شغال. بيقف على موافقة المستخدم على الشاشة",
+	"update":      "تحديث ذاتي: قراءة المانيفست والتحقق منه وتنزيل النسخة الجديدة وتجهيز المساعد",
 	// 1.4.32: لو اللوحة اتقفلت والبرنامج لسه شغال، أمر واحد يفتحها تاني على
 	// الشاشة. مابيغيّرش حاجة على الجهاز — بيفتح نافذة بس.
 	"panel": "فتح لوحة البرنامج على الشاشة (قراءة فقط، مابتغيّرش حاجة)",
@@ -102,45 +106,48 @@ var allowedCmds = map[string]string{
 // cmdTitles: الاسم العربي اللي بيظهر للمستخدم في تاب «التحكم من الهاتف».
 // المعرّف التقني بيفضل ظاهر جنبه بخط صغير، لأنه هو اللي بيتكتب في واتساب.
 var cmdTitles = map[string]string{
-	"ping":          "نبضة تأكيد",
-	"scan":          "فحص شامل",
-	"scan-detail":   "تفاصيل آخر فحص",
-	"log":           "عدّاد أحداث السجل",
-	"diag":          "تشخيص كامل",
-	"restart":       "إعادة تشغيل البرنامج",
-	"detail":        "تفاصيل آخر فحص (أرقام)",
-	"speed-list":    "قائمة بنود التسريع",
-	"clean-list":    "قائمة بنود التنظيف",
-	"clean-last":    "نتيجة آخر تنظيف",
-	"clean-skips":   "قايمة الملفات المتخطاة",
-	"recycle-probe": "فحص سلة المحذوفات",
-	"space-top":     "أكبر مجلدات القرص",
-	"facts":         "أرقام الجهاز",
-	"repair-list":   "قايمة بنود الإصلاح",
-	"repair-apply":  "تنفيذ بند إصلاح واحد",
-	"iso-start":     "تنزيل نسخة ويندوز",
-	"iso-progress":  "تقدّم تنزيل ويندوز",
-	"selftest":      "الفحص الذاتي",
-	"channel-state": "حالة القناة",
-	"install-advice": "قراءة جهاز التسطيب",
-	"backup-start":   "نسخة احتياطية",
-	"backup-progress": "نتيجة النسخة الاحتياطية",
-	"lcu-start":       "تحديث ويندوز التجميعي",
-	"lcu-progress":    "حالة تحديث ويندوز",
-	"restore-enable":   "تفعيل حماية النظام",
-	"restore-point":    "نقطة استعادة",
-	"restore-progress": "حالة نقطة الاستعادة",
+	"ping":                 "نبضة تأكيد",
+	"scan":                 "فحص شامل",
+	"scan-detail":          "تفاصيل آخر فحص",
+	"log":                  "عدّاد أحداث السجل",
+	"diag":                 "تشخيص كامل",
+	"restart":              "إعادة تشغيل البرنامج",
+	"detail":               "تفاصيل آخر فحص (أرقام)",
+	"speed-list":           "قائمة بنود التسريع",
+	"clean-list":           "قائمة بنود التنظيف",
+	"clean-last":           "نتيجة آخر تنظيف",
+	"clean-skips":          "قايمة الملفات المتخطاة",
+	"recycle-probe":        "فحص سلة المحذوفات",
+	"space-top":            "أكبر مجلدات القرص",
+	"space":                "قياس المساحة الكامل",
+	"reclaim-list":         "خطوات تفضية المساحة",
+	"reclaim-apply":        "تنفيذ خطوة تفضية",
+	"facts":                "أرقام الجهاز",
+	"repair-list":          "قايمة بنود الإصلاح",
+	"repair-apply":         "تنفيذ بند إصلاح واحد",
+	"iso-start":            "تنزيل نسخة ويندوز",
+	"iso-progress":         "تقدّم تنزيل ويندوز",
+	"selftest":             "الفحص الذاتي",
+	"channel-state":        "حالة القناة",
+	"install-advice":       "قراءة جهاز التسطيب",
+	"backup-start":         "نسخة احتياطية",
+	"backup-progress":      "نتيجة النسخة الاحتياطية",
+	"lcu-start":            "تحديث ويندوز التجميعي",
+	"lcu-progress":         "حالة تحديث ويندوز",
+	"restore-enable":       "تفعيل حماية النظام",
+	"restore-point":        "نقطة استعادة",
+	"restore-progress":     "حالة نقطة الاستعادة",
 	"dism-repair":          "إصلاح مكوّنات ويندوز",
 	"dism-repair-progress": "حالة إصلاح المكوّنات",
 	"repair-flow":          "إصلاح ذاتي بضغطة واحدة",
 	"repair-flow-progress": "حالة الإصلاح الذاتي",
-	"repair-last": "نتيجة آخر إصلاح",
-	"update-diag":      "تشخيص رفض التحديث",
-	"speed-apply":   "تنفيذ بنود التسريع",
-	"clean-apply":   "تنفيذ بنود التنظيف",
-	"clean-own":     "تنظيف المجلدات المقفولة في المؤقتات",
-	"update":        "تحديث البرنامج",
-	"panel":         "فتح اللوحة",
+	"repair-last":          "نتيجة آخر إصلاح",
+	"update-diag":          "تشخيص رفض التحديث",
+	"speed-apply":          "تنفيذ بنود التسريع",
+	"clean-apply":          "تنفيذ بنود التنظيف",
+	"clean-own":            "تنظيف المجلدات المقفولة في المؤقتات",
+	"update":               "تحديث البرنامج",
+	"panel":                "فتح اللوحة",
 }
 
 // cmdTitle: الاسم العربي لأمر. أي أمر من غير اسم معروف بيرجع «أمر»، ومش بيرجع المعرّف الإنجليزي.
@@ -178,6 +185,9 @@ var readOnly = map[string]bool{
 	"diag": true, "detail": true, "speed-list": true, "clean-list": true, "iso-progress": true,
 	"clean-last": true, "clean-skips": true, "recycle-probe": true, "space-top": true,
 	"facts": true, "repair-list": true, "selftest": true, "channel-state": true,
+	"space": true,
+	// 1.4.81: قايمة خطوات التفضية — قراءة بس (التنفيذ reclaim-apply بكارت).
+	"reclaim-list":   true,
 	"install-advice": true,
 	// 1.4.26: نتيجة آخر نسخة احتياطية — قراءة من الحالة المحفوظة، مابتغيّرش حاجة.
 	"backup-progress": true,
@@ -191,7 +201,7 @@ var readOnly = map[string]bool{
 	"repair-flow-progress": true,
 	// 1.4.54: نتيجة آخر إصلاح من السجل — قراءة بس.
 	"repair-last": true,
-	"update-diag":      true,
+	"update-diag": true,
 	// 1.4.32: فتح اللوحة — مابيغيّرش حاجة على الجهاز، ومحتاجه بالظبط لما
 	// اللوحة تقفل والبرنامج يفضل شغال.
 	"panel": true,
@@ -201,8 +211,10 @@ var readOnly = map[string]bool{
 var approvalCmds = map[string]bool{
 	"restart": true, "speed-apply": true, "clean-apply": true, "update": true, "iso-start": true,
 	// 1.4.61: أخذ ملكية وحذف — موافقة على الشاشة إلزامية.
-	"clean-own": true,
+	"clean-own":    true,
 	"repair-apply": true,
+	// 1.4.81: خطوات التفضية الكبيرة — موافقة على الشاشة إلزامية.
+	"reclaim-apply": true,
 	// 1.4.26: النسخة الاحتياطية بتكتب ملفات — موافقة على الشاشة إلزامية.
 	"backup-start": true,
 	// 1.4.28: تثبيت تحديث ويندوز بيغيّر النظام — موافقة على الشاشة إلزامية.
@@ -1593,7 +1605,6 @@ func runDiagText() (string, bool) {
 	return t, strings.TrimSpace(rep.Summary) != ""
 }
 
-
 // lcuSpaceNote: تحذير المساحة — بيطلع مع أي رد عن تحديث ويندوز، عشان المستخدم
 // يشوف الرقمين مش بس يتسجلوا. فاضي لو المساحة كافية.
 func lcuSpaceNote(sum map[string]any) string {
@@ -1669,6 +1680,21 @@ func runCommand(c *command) (map[string]any, error) {
 		return probePayload(rep), nil
 	case "space-top":
 		return topFoldersPayload(), nil
+	case "space":
+		// 1.4.79: قياس كامل في رد واحد — قراءة بس.
+		r := buildSpaceCmdReply()
+		return map[string]any{"reply": r}, nil
+	case "reclaim-list":
+		items := []reclaimAction{}
+		for _, a := range reclaimActionsList() {
+			b, m, why := reclaimMeasure(a.ID)
+			a.Bytes, a.Measured, a.MeasureWhy = b, m, why
+			items = append(items, a)
+		}
+		return map[string]any{"items": items, "drive": sysDriveLetter()}, nil
+	case "reclaim-apply":
+		res := reclaimRunOne(c.Arg)
+		return map[string]any{"result": res}, nil
 	case "facts":
 		// 1.4.6: أرقام مطلقة مقيسة دلوقتي — رام وأقراص وبدء تشغيل.
 		return factsPayload(time.Now())
@@ -2170,6 +2196,47 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 	case "recycle-probe":
 		rep := recycleProbe(recycleRoots(), currentUserSID(), openForDeleteWindows)
 		return rep.Summary
+	case "reclaim-list":
+		items, _ := sum["items"].([]reclaimAction)
+		if len(items) == 0 {
+			return "خطوات التفضية غير متاحة"
+		}
+		parts := []string{}
+		for _, it := range items {
+			s := it.ID + "="
+			if it.Measured {
+				s += fmtB(float64(it.Bytes))
+			} else {
+				s += "مش مقاس"
+			}
+			if it.NeedsReboot {
+				s += " (بعد ريستارت)"
+			}
+			parts = append(parts, s)
+		}
+		return "خطوات التفضية على " + fmt.Sprint(sum["drive"]) + ": " + strings.Join(parts, " · ")
+	case "reclaim-apply":
+		r, _ := sum["result"].(reclaimResult)
+		line := r.Name + ": "
+		if r.OK {
+			line += "تم"
+		} else {
+			line += "فشل — " + r.Why
+		}
+		line += " · قبل " + fmtB(float64(r.Before)) + " · بعد " + fmtB(float64(r.After))
+		if r.FreedOK {
+			line += " · اتفرّج " + fmtB(float64(r.Freed))
+		}
+		line += " · فاضي " + sysDriveLetter() + " من " + fmtB(float64(r.FreeBefore)) + " لـ" + fmtB(float64(r.FreeAfter))
+		if r.NeedsReboot {
+			line += " · محتاج ريستارت"
+		}
+		return line
+	case "space":
+		if r, ok := sum["reply"].(spaceCmdReply); ok {
+			return spaceCmdText(r)
+		}
+		return "قياس المساحة غير متاح"
 	case "space-top":
 		items, _ := sum["items"].([]map[string]any)
 		if len(items) == 0 {

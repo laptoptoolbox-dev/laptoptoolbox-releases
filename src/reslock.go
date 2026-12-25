@@ -20,40 +20,41 @@ import (
 
 // resourceFor: المورد اللي الأمر بيلزمه. فاضي = أمر قراءة خفيف مابيلزمش قفل.
 var resourceFor = map[string]string{
-	"clean-apply":      "القرص (التنظيف)",
-	"repair-apply":     "بنود الإصلاح",
-	"dism-repair":      "مكوّنات النظام",
-	"update":           "تحديث البرنامج",
-	"lcu-start":        "تحديث ويندوز",
-	"restore-point":    "نقطة الاستعادة",
-	"restore-enable":   "حماية النظام",
-	"backup-start":     "النسخة الاحتياطية",
-	"iso-start":        "تنزيل نسخة ويندوز",
-	"speed-apply":      "إعدادات السرعة",
-	"clean-list":       "القرص (قياس)",
-	"space-top":        "القرص (قياس)",
-	"install-advice":   "القرص (قياس)",
-	"facts":            "القرص (قياس)",
+	"clean-apply":    "القرص (التنظيف)",
+	"repair-apply":   "بنود الإصلاح",
+	"dism-repair":    "مكوّنات النظام",
+	"update":         "تحديث البرنامج",
+	"lcu-start":      "تحديث ويندوز",
+	"restore-point":  "نقطة الاستعادة",
+	"restore-enable": "حماية النظام",
+	"backup-start":   "النسخة الاحتياطية",
+	"iso-start":      "تنزيل نسخة ويندوز",
+	"speed-apply":    "إعدادات السرعة",
+	"clean-list":     "القرص (قياس)",
+	"space-top":      "القرص (قياس)",
+	"space":          "القرص (قياس)",
+	"install-advice": "القرص (قياس)",
+	"facts":          "القرص (قياس)",
 }
 
 // resourceBusy: هل المورد مشغول دلوقتي؟ الحالة من النظام نفسه.
 var resourceBusy = map[string]func() bool{
 	// 1.4.58: قفل واحد (resClaims) — مفيش قفل تاني للتنظيف. الحجز نفسه هو
 	// القفل، والأنظمة اللي بتشتغل من غير أمر بتتقرا كإشارة «مشغول».
-	"القرص (التنظيف)": func() bool { return cleanRunningNow() },
-	"القرص (قياس)":   func() bool { return cleanRunningNow() },
-	"مكوّنات النظام":   dismRunning,
-	"تحديث ويندوز":    lcuRunning,
-	"تحديث البرنامج":   func() bool { return updating.Load() },
-	"نقطة الاستعادة":   restoreRunning,
-	"حماية النظام":    func() bool { return restoreEnableSnapshot().Phase == "running" },
+	"القرص (التنظيف)":   func() bool { return cleanRunningNow() },
+	"القرص (قياس)":      func() bool { return cleanRunningNow() },
+	"مكوّنات النظام":    dismRunning,
+	"تحديث ويندوز":      lcuRunning,
+	"تحديث البرنامج":    func() bool { return updating.Load() },
+	"نقطة الاستعادة":    restoreRunning,
+	"حماية النظام":      func() bool { return restoreEnableSnapshot().Phase == "running" },
 	"النسخة الاحتياطية": backupRunning,
-	"فحص الجهاز":      scanBusy,
+	"فحص الجهاز":        scanBusy,
 	"تنزيل نسخة ويندوز": func() bool {
 		st := isoSnapshot()
 		return st.Active && !st.Done
 	},
-	"بنود الإصلاح": flowRunning,
+	"بنود الإصلاح":   flowRunning,
 	"إعدادات السرعة": func() bool { return cleanRunningNow() },
 }
 
