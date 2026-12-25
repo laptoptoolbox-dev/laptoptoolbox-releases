@@ -200,3 +200,43 @@ func TestWindowsInstallReadersSpaceCmd(t *testing.T) {
 	}
 	t.Logf("REAL-WINDOWS space-cmd-text %s", spaceCmdText(r)[:minInt(len(spaceCmdText(r)), 120)])
 }
+
+// 1.4.81: خطوات التفضية على ويندوز حقيقي — قياس بس، مفيش تنفيذ.
+func TestWindowsInstallReadersReclaimList(t *testing.T) {
+	if os.Getenv("LTB_WIN_READERS") != "1" {
+		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
+	}
+	mux := http.NewServeMux()
+	registerReclaim(mux)
+	code, body := guardedGet(t, mux, "/api/reclaim/list")
+	if code != 200 {
+		t.Fatalf("reclaim/list رد %d", code)
+	}
+	var out struct {
+		Drive string          `json:"drive"`
+		Items []reclaimAction `json:"items"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		t.Fatalf("الرد مش JSON: %v", err)
+	}
+	for _, it := range out.Items {
+		t.Logf("REAL-WINDOWS reclaim id=%s bytes=%d measured=%v reboot=%v writesD=%v why=%q",
+			it.ID, it.Bytes, it.Measured, it.NeedsReboot, it.WritesD, it.MeasureWhy)
+	}
+	if len(out.Items) != 3 {
+		t.Fatalf("لازم 3 خطوات، طلع %d", len(out.Items))
+	}
+	// 1.4.82: قياس ملف الترحيل من ويندوز نفسه — الحالتين لازم يتقالوا صح.
+	n, why, ok := pagefileSizeNow()
+	if ok {
+		t.Logf("REAL-WINDOWS pagefile allocated=%d", n)
+		if n <= 0 {
+			t.Fatalf("قياس ملف الترحيل %d مش معقول", n)
+		}
+	} else {
+		t.Logf("REAL-WINDOWS pagefile none why=%q", why)
+		if why == "" && n != 0 {
+			t.Fatalf("قياس فاشل من غير سبب: n=%d why=%q", n, why)
+		}
+	}
+}
