@@ -133,3 +133,41 @@ func TestReclaimRunPagefileRejectsOldStyleSuccess(t *testing.T) {
 		t.Fatal("فشل من غير سبب")
 	}
 }
+
+// 1.4.89: الإسبات — الأمر اللي ويندوز رفضه ممنوع يتحول لنجاح، وممنوع يدّعي
+// مساحة. على 1.4.88 كان أي رد فيه GONE بيتحسب «تم» حتى لو powercfg فشل.
+func TestHibernateRefusedIsNotSuccess(t *testing.T) {
+	oldWin, oldElev, oldRaw := reclaimOnWindows, reclaimElevated, reclaimPSRaw
+	t.Cleanup(func() { reclaimOnWindows, reclaimElevated, reclaimPSRaw = oldWin, oldElev, oldRaw })
+	reclaimOnWindows = func() bool { return true }
+	reclaimElevated = func() bool { return true }
+	reclaimPSRaw = func(string, time.Duration) (string, int) {
+		return "PWRFAIL=1", 1
+	}
+	res := reclaimRunOne("hibernate-off")
+	if res.OK {
+		t.Fatalf("أمر ويندوز فشل والبرنامج قال تم: %+v", res)
+	}
+	if !strings.Contains(res.Why, "رفض") {
+		t.Fatalf("السبب لازم يقول إن ويندوز رفض: %q", res.Why)
+	}
+}
+
+// ومفيش ملف إسبات أصلًا: البند مابيدّعيش مساحة اتفرّجت.
+func TestHibernateNothingToRemoveClaimsNoSpace(t *testing.T) {
+	oldWin, oldElev, oldRaw, oldSize := reclaimOnWindows, reclaimElevated, reclaimPSRaw, pagefileSize
+	t.Cleanup(func() {
+		reclaimOnWindows, reclaimElevated, reclaimPSRaw = oldWin, oldElev, oldRaw
+		pagefileSize = oldSize
+	})
+	reclaimOnWindows = func() bool { return true }
+	reclaimElevated = func() bool { return true }
+	reclaimPSRaw = func(string, time.Duration) (string, int) { return "GONE", 0 }
+	res := reclaimRunOne("hibernate-off")
+	if res.FreedOK || res.Freed != 0 {
+		t.Fatalf("ادّعى مساحة من غير ملف: freed=%d measured=%v", res.Freed, res.FreedOK)
+	}
+	if !strings.Contains(strings.Join(res.Steps, " | "), "مفيش ملف إسبات") {
+		t.Fatalf("لازم يقول إن مفيش ملف إسبات: %v", res.Steps)
+	}
+}

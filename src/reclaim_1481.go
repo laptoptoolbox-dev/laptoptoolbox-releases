@@ -340,14 +340,24 @@ func reclaimRunOne(id string) reclaimResult {
 	var stepErr error
 	switch id {
 	case "hibernate-off":
-		out, code := reclaimPSRaw(`$ErrorActionPreference='Stop'; `+strings.Join(plan.Commands, "; ")+`; if (Test-Path "$env:SystemDrive\hiberfil.sys") { 'STILL_THERE' } else { 'GONE' }`, 2*time.Minute)
+		// 1.4.89: كود ويندوز نفسه جزء من الحكم. «الملف مش موجود» لوحده مش نجاح —
+		// ممكن الأمر نفسه يكون فشل والملف ماكانش موجود أصلًا.
+		out, code := reclaimPSRaw(`$ErrorActionPreference='Stop'; `+strings.Join(plan.Commands, "; ")+`; if ($LASTEXITCODE -ne 0) { 'PWRFAIL=' + $LASTEXITCODE } elseif (Test-Path "$env:SystemDrive\hiberfil.sys") { 'STILL_THERE' } else { 'GONE' }`, 2*time.Minute)
 		res.Steps = append(res.Steps, "powercfg /h off (كود "+itoa(code)+")")
-		if strings.Contains(out, "GONE") {
-			res.Steps = append(res.Steps, "hiberfil.sys اتشال")
-		} else if strings.Contains(out, "STILL_THERE") {
+		switch {
+		case code != 0 || strings.Contains(out, "PWRFAIL="):
+			stepErr = errString("ويندوز رفض إطفاء الإسبات: " + lastN(strings.TrimSpace(out), 200))
+		case strings.Contains(out, "STILL_THERE"):
 			stepErr = errString("الملف لسه موجود بعد الأمر")
-		} else if code != 0 {
-			stepErr = errString("ويندوز رفض الأمر: " + lastN(strings.TrimSpace(out), 200))
+		case strings.Contains(out, "GONE"):
+			if res.BeforeOK && res.Before > 0 {
+				res.Steps = append(res.Steps, "hiberfil.sys اتشال")
+			} else {
+				res.Steps = append(res.Steps, "مفيش ملف إسبات على الجهاز — مفيش حاجة اتشالت")
+				res.FreedOK = false
+			}
+		default:
+			stepErr = errString("مفيش رد من ويندوز (كود " + itoa(code) + ")")
 		}
 	case "msocache":
 		p := ""
