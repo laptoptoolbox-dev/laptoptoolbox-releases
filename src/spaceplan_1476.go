@@ -126,11 +126,16 @@ func measureRoot1476(root string) (int64, bool, bool, string) {
 // buildSpacePlan1476: بيقيس ويبني الخطة المرتّبة.
 func buildSpacePlan1476() spacePlan {
 	p := spacePlan{At: time.Now().Format(time.RFC3339)}
-	if free, _, ok := planFreeFn("C"); ok && free > 0 {
+	// حرف قرص النظام من نفس المصدر اللي بيسمّي البند — الاسم والحكم والقياس
+	// على نفس القرص دايمًا.
+	letter := sysDriveLetter()
+	if free, _, ok := planFreeFn(letter); ok && free > 0 {
 		p.FreeC, p.FreeCOK = free, true
 	}
-	if free, _, ok := planFreeFn("D"); ok && free > 0 {
-		p.FreeD, p.FreeDOK = free, true
+	if other := "D"; other != letter {
+		if free, _, ok := planFreeFn(other); ok && free > 0 {
+			p.FreeD, p.FreeDOK = free, true
+		}
 	}
 
 	items := make([]spacePlanItem, 0, len(cleanItems()))
@@ -188,25 +193,25 @@ func buildSpacePlan1476() spacePlan {
 	// يبقى كفاية بلا جدال. لو أقل من الهدف وفيه بنود مش مقاسة، مفيش حكم.
 	switch {
 	case !p.FreeCOK:
-		p.Verdict = "مش مقاس: مفيش قراءة للفاضي على C، فمفيش حكم على المساحة."
+		p.Verdict = "مش مقاس: مفيش قراءة للفاضي على " + letter + "، فمفيش حكم على المساحة."
 	case p.Projected >= planTargetBytes:
 		p.Enough = true
 		p.Verdict = "كفاية: المتوقع بعد البنود " + fmtB(float64(p.Projected)) +
-			" فاضي على C على الأقل، وده يكفي تسطيب ٢٥ جيجا."
+			" فاضي على " + letter + " على الأقل، وده يكفي تسطيب ٢٥ جيجا."
 		if !p.TotalOK {
 			p.Verdict += " (فيه بنود لسه مش مقاسة، فالرقم على الأقل.)"
 		}
 	case !p.TotalOK:
 		p.Verdict = "مش مقاس بالكامل: المقاس المتوقع " + fmtB(float64(p.Projected)) +
-			" فاضي على C، وفيه بنود لسه مش مقاسة — الرقم على الأقل، ومش هحكم قبل ما تتقاس."
+			" فاضي على " + letter + "، وفيه بنود لسه مش مقاسة — الرقم على الأقل، ومش هحكم قبل ما تتقاس."
 	case p.Projected >= planMinBytes:
 		p.Short, p.ShortOK = planTargetBytes-p.Projected, true
 		p.Verdict = "كفاية بالحد الأدنى: المتوقع " + fmtB(float64(p.Projected)) +
-			" فاضي، يكفي ٢٠ جيجا بس مش ٢٥. الناقص عن ٢٥: " + fmtB(float64(p.Short)) + "."
+			" فاضي على " + letter + "، يكفي ٢٠ جيجا بس مش ٢٥. الناقص عن ٢٥: " + fmtB(float64(p.Short)) + "."
 	default:
 		p.Short, p.ShortOK = planTargetBytes-p.Projected, true
-		p.Verdict = "مش كفاية: المتوقع " + fmtB(float64(p.Projected)) + " فاضي، والناقص عن ٢٥ جيجا " +
-			fmtB(float64(p.Short)) + "."
+		p.Verdict = "مش كفاية: المتوقع " + fmtB(float64(p.Projected)) + " فاضي على " + letter +
+			"، والناقص عن ٢٥ جيجا " + fmtB(float64(p.Short)) + "."
 	}
 	// قرار المستخدم مطلوب بس لما نكون قاسنا كل حاجة ولسه مش كفاية.
 	p.NeedsDecision = p.TotalOK && p.FreeCOK && p.Projected < planTargetBytes

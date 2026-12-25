@@ -2100,7 +2100,7 @@ function drawClean(r) {
         const amount = (it.known && it.bytes) ? ('الحجم: ' + fmtG(it.bytes) + (it.partial ? ' (قياس غير مكتمل)' : '')) : 'الحجم: غير معروف قبل التنفيذ';
         const nfiles = (it.table && it.table.length) ? ('عدد الملفات: ' + it.table.reduce((a, x) => a + (x.files || 0), 0)) : '';
         const noUndo = it.id === 'recycle'
-          ? 'سلة المحذوفات مفيش رجوع فيها: الملفات هتتشال نهائيًا من كل الأقراص.'
+          ? 'سلة المحذوفات مفيش رجوع فيها: الملفات هتتشال نهائيًا من سلة قرص النظام بس، ومفيش لمس لسلة أي قرص تاني.'
           : 'هذا إجراء نهائي: الملفات هتتشال نهائيًا، ومفيش تراجع في قسم التنظيف.';
         const box = el('div', 'cfbox');
         box.style.border = '2px solid #ff8a80';

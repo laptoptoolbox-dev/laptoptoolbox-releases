@@ -25,15 +25,21 @@ func recycleRoots() []string {
 	return nil
 }
 
+// sysDriveLetter: حرف قرص النظام من غير النقطتين. مصدر واحد للاسم والحكم
+// والقياس، عشان الاسم مايقولش «C» وهو بيقيس قرص تاني.
+func sysDriveLetter() string {
+	_, d := sysVars()
+	if len(d) >= 2 && d[1] == ':' {
+		return strings.ToUpper(d[:1])
+	}
+	return "C"
+}
+
 // recycleRootsC: سلة قرص النظام بس. البند اللي بيظهر للمستخدم اسمه «سلة
 // المحذوفات على C»، والقياس والتنفيذ الاتنين بيقفوا على C — أي قرص تاني
 // مايتلمسش ومايتحسبش في مساحة C.
 func recycleRootsC() []string {
-	_, d := sysVars()
-	letter := "C:"
-	if len(d) >= 2 && d[1] == ':' {
-		letter = strings.ToUpper(d[:1]) + ":"
-	}
+	letter := sysDriveLetter() + ":"
 	out := []string{}
 	for _, r := range recycleRoots() {
 		if strings.HasPrefix(strings.ToUpper(r), letter+`\`) || strings.EqualFold(strings.TrimSuffix(r, `\`), letter) {

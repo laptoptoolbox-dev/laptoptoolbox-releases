@@ -30,8 +30,8 @@ func TestRecycleItemTextSaysConly(t *testing.T) {
 	if !ok {
 		t.Fatal("بند السلة مش موجود")
 	}
-	if !strings.Contains(it.Name, "على C") {
-		t.Fatalf("اسم البند لازم يقول على C: %q", it.Name)
+	if !strings.Contains(it.Name, "على "+sysDriveLetter()) {
+		t.Fatalf("اسم البند لازم يقول على %s: %q", sysDriveLetter(), it.Name)
 	}
 	if strings.Contains(it.Name, "كل الأقراص") || strings.Contains(it.Note, "كل الأقراص") {
 		t.Fatalf("ممنوع «كل الأقراص»: %q / %q", it.Name, it.Note)
@@ -88,5 +88,45 @@ func TestSpacePlanIgnoresDriveD(t *testing.T) {
 	}
 	if p.FreeD != 300*planGB {
 		t.Fatalf("قراءة D للعرض بس: %d", p.FreeD)
+	}
+}
+
+// مفيش نص «كل الأقراص» في أي مكان بيوصف بند السلة — السورس والواجهة.
+func TestNoAllDrivesTextAnywhere(t *testing.T) {
+	files := []string{"clean.go", "recycle_scan.go", "spaceplan_1476.go", "channel_ops.go",
+		"ui/app.js", "ui/index.html", "ui/extra.js"}
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatalf("قراءة %s: %v", f, err)
+		}
+		if strings.Contains(string(b), "كل الأقراص") {
+			t.Fatalf("%s لسه فيه «كل الأقراص»", f)
+		}
+	}
+}
+
+// الاسم والحكم من نفس مصدر الحرف: لو قرص النظام D، الحكم يقول D مش C.
+func TestPlanUsesSystemDriveLetter(t *testing.T) {
+	oldF, oldM := planFreeFn, planMeasure
+	t.Cleanup(func() { planFreeFn, planMeasure = oldF, oldM })
+	letter := sysDriveLetter()
+	planFreeFn = func(l string) (int64, int64, bool) {
+		if l == letter {
+			return 4 * planGB, 100 * planGB, true
+		}
+		return 0, 0, false
+	}
+	planMeasure = func(it cleanItem) (int64, bool, bool, string) { return 0, true, false, "" }
+	p := buildSpacePlan1476()
+	if !strings.Contains(p.Verdict, letter) {
+		t.Fatalf("الحكم لازم يذكر قرص النظام %s: %q", letter, p.Verdict)
+	}
+	if !strings.Contains(p.Verdict, "مش كفاية") {
+		t.Fatalf("٤ جيجا مش كفاية: %q", p.Verdict)
+	}
+	it, _ := findItem("recycle")
+	if !strings.Contains(it.Name, letter) {
+		t.Fatalf("اسم البند لازم يحمل نفس الحرف %s: %q", letter, it.Name)
 	}
 }

@@ -49,7 +49,7 @@ func cleanItems() []cleanItem {
 	return []cleanItem{
 		{ID: "usertemp", Name: "ملفات مؤقتة (مجلد TEMP الخاص بك)", Note: "بيمسح كل الملفات المؤقتة، مفيش شرط عمر. الملف المفتوح دلوقتي بيتخطى وبيتسجل باسمه وسببه.", Root: os.TempDir()},
 		{ID: "wintemp", Name: "ملفات مؤقتة لويندوز (Windows\\Temp)", Note: "بيمسح كل الملفات المؤقتة، مفيش شرط عمر. الملف المفتوح بيتخطى وبيتسجل. يحتاج تشغيلًا كمسؤول.", Root: filepath.Join(win, "Temp"), Admin: true},
-		{ID: "recycle", Name: "سلة المحذوفات على C", Note: "ستُحذف الملفات الموجودة في سلة المحذوفات على القرص C نهائيًا ولن تعود. تأكد من أنك لا تحتاج شيئًا منها. مفيش أي لمس لسلة أي قرص تاني.", Special: "recycle", Strong: true},
+		{ID: "recycle", Name: "سلة المحذوفات على " + sysDriveLetter(), Note: "ستُحذف الملفات الموجودة في سلة المحذوفات على قرص النظام (" + sysDriveLetter() + ") نهائيًا ولن تعود. تأكد من أنك لا تحتاج شيئًا منها. مفيش أي لمس لسلة أي قرص تاني.", Special: "recycle", Strong: true},
 		{ID: "swdist", Name: "كاش تحديثات ويندوز (SoftwareDistribution\\Download)", Note: "بيمسح كل ملفات الكاش، مفيش شرط عمر. الملف المستخدم بيتخطى وبيتسجل. ويندوز بيعيد تنزيل اللي يحتاجه. ويطلب صلاحية مدير.", Root: filepath.Join(win, "SoftwareDistribution", "Download"), Admin: true},
 		{ID: "delivopt", Name: "ملفات Delivery Optimization", Note: "كاش مشاركة التحديثات. يُحذف بأمر ويندوز الرسمي، والمساحة اللي رجعت بتتقاس بالفرق في فاضي القرص حوالين الأمر. ويطلب صلاحية مدير.", Special: "delivopt", Admin: true},
 		{ID: "windowsold", Name: "Windows.old (نسخة ويندوز القديمة)", Note: "بعد الحذف لن تستطيع العودة إلى نسخة ويندوز القديمة. وقد يحتوي على ملفات شخصية قديمة من التثبيت السابق. ويطلب صلاحية مدير، وقد يستغرق وقتًا طويلًا.", Root: drive + `\Windows.old`, Admin: true, WholeDir: true, Strong: true},
@@ -685,7 +685,7 @@ func registerClean(mux *http.ServeMux) {
 			x := row{ID: it.ID, Name: it.Name, Note: it.Note, Admin: it.Admin, Strong: it.Strong}
 			switch {
 			case it.Special == "recycle":
-				// 1.3.19: كل الأقراص الثابتة، وكل فولدر مستخدم (SID) جوه $Recycle.Bin،
+				// 1.4.77: قرص النظام بس، وكل فولدر مستخدم (SID) جوه $Recycle.Bin،
 				// بنفس الطريقة اللي بنفضّي بيها بالظبط — مش قرص النظام بس.
 				scans := []recycleDriveScanResult{}
 				why := ""
