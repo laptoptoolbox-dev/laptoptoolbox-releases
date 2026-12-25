@@ -97,34 +97,40 @@ $reg = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management
 $sys = "$env:SystemDrive\pagefile.sys"
 $dPath = 'D:\pagefile.sys'
 function Get-PfReg { @(Get-ItemProperty -Path $reg -Name PagingFiles -ErrorAction SilentlyContinue).PagingFiles | Where-Object { $_ } }
+function Get-PfCim { @(Get-CimInstance Win32_PageFileSetting) }
 try {
   $cs = Get-CimInstance Win32_ComputerSystem
   if ($cs.AutomaticManagedPagefile) {
     $cs | Set-CimInstance -Property @{AutomaticManagedPagefile=$false}
   }
-  # مفيش -Filter هنا: مسار ويندوز فيه \ واحد، وWQL بيفسّره غلط (Invalid query).
-  # Where-Object بيقارن النص زي ما هو. وفشل الإزالة بيتقال، مش بيتبلع.
-  $c0 = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -eq $sys })
-  if ($c0.Count -gt 0) {
-    try { $c0 | Remove-CimInstance -ErrorAction Stop } catch { 'ERR:إزالة إعداد قرص النظام فشلت: ' + $_.Exception.Message }
-  }
-  # المصدر اللي ويندوز بيقرا منه فعلًا: PagingFiles في الريجستري.
+  # ١) D الأول وقبل أي إزالة: الجهاز ممنوع يبقى من غير ملف ترحيل في أي لحظة.
   $keep = @(Get-PfReg | Where-Object { $_ -notlike "$env:SystemDrive\*" })
   if (@($keep | Where-Object { $_ -like 'D:*' }).Count -eq 0) { $keep += ($dPath + ' 0 0') }
   New-ItemProperty -Path $reg -Name PagingFiles -PropertyType MultiString -Value ([string[]]$keep) -Force | Out-Null
-  # إعداد D لو مش موجود.
-  if (@(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -eq $dPath }).Count -eq 0) {
+  if (@(Get-PfCim | Where-Object { $_.Name -like 'D:*' }).Count -eq 0) {
     New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=$dPath; InitialSize=0; MaximumSize=0} | Out-Null
   }
-  # تحقق تاني من المصدرين، ومحاولة إزالة أخيرة لو إعداد C لسه ظاهر.
-  $c1 = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like "$env:SystemDrive:*" })
-  if ($c1.Count -gt 0) { try { $c1 | Remove-CimInstance -ErrorAction Stop } catch {} }
-  $c2 = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like "$env:SystemDrive:*" })
-  $d2 = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like 'D:*' })
-  $pf = Get-PfReg
-  $pfC = @($pf | Where-Object { $_ -like "$env:SystemDrive\*" })
-  $pfD = @($pf | Where-Object { $_ -like 'D:*' })
-  'PF ond=' + $d2.Count + ' onc=' + $c2.Count + ' regd=' + $pfD.Count + ' regc=' + $pfC.Count
+  $dNow = @(Get-PfCim | Where-Object { $_.Name -like 'D:*' })
+  if ($dNow.Count -eq 0) { 'ERR:إعداد D مااتظبطش — مامسحتش إعداد قرص النظام' }
+  else {
+    # ٢) إعداد قرص النظام: بيتشال بعد ما D اتأكد، وفشله بيتقال مش بيتبلع.
+    $c0 = @(Get-PfCim | Where-Object { $_.Name -eq $sys })
+    if ($c0.Count -gt 0) {
+      try { $c0 | Remove-CimInstance -ErrorAction Stop } catch { 'ERR:إزالة إعداد قرص النظام فشلت: ' + $_.Exception.Message }
+    }
+    $keep2 = @(Get-PfReg | Where-Object { $_ -notlike "$env:SystemDrive\*" })
+    if (@($keep2 | Where-Object { $_ -like 'D:*' }).Count -eq 0) { $keep2 += ($dPath + ' 0 0') }
+    New-ItemProperty -Path $reg -Name PagingFiles -PropertyType MultiString -Value ([string[]]$keep2) -Force | Out-Null
+    # ٣) تحقق تاني من المصدرين، ومحاولة إزالة أخيرة لو إعداد C لسه ظاهر.
+    $c1 = @(Get-PfCim | Where-Object { $_.Name -like "$env:SystemDrive:*" })
+    if ($c1.Count -gt 0) { try { $c1 | Remove-CimInstance -ErrorAction Stop } catch {} }
+    $c2 = @(Get-PfCim | Where-Object { $_.Name -like "$env:SystemDrive:*" })
+    $d2 = @(Get-PfCim | Where-Object { $_.Name -like 'D:*' })
+    $pf = Get-PfReg
+    $pfC = @($pf | Where-Object { $_ -like "$env:SystemDrive\*" })
+    $pfD = @($pf | Where-Object { $_ -like 'D:*' })
+    'PF ond=' + $d2.Count + ' onc=' + $c2.Count + ' regd=' + $pfD.Count + ' regc=' + $pfC.Count
+  }
 } catch {
   'ERR:' + $_.Exception.Message
 }`
@@ -203,6 +209,21 @@ var reclaimOnWindows = func() bool { return runtime.GOOS == "windows" }
 var reclaimPSRaw = runPSRaw
 var reclaimElevated = isElevated
 
+// hibernateSize: حجم ملف الإسبات الحقيقي. نقطة استبدال للاختبار (1.4.89) عشان
+// المسار السعيد (قبل > صفر → اتشال → بعد = صفر) يتحرّب من غير ويندوز.
+var hibernateSize = func() (int64, string, bool) {
+	letter := sysDriveLetter()
+	st, err := os.Stat(letter + `:\hiberfil.sys`)
+	if err != nil {
+		if os.IsNotExist(err) {
+			// مش موجود = الإسبات مقفول أصلًا، وده صفر مقاس.
+			return 0, "", true
+		}
+		return 0, "مقدرتش أقرا ملف الإسبات: " + errWhy(err), false
+	}
+	return st.Size(), "", true
+}
+
 // reclaimMeasure: قياس البند دلوقتي — قراءة بس.
 func reclaimMeasure(id string) (int64, bool, string) {
 	if !reclaimOnWindows() {
@@ -211,16 +232,8 @@ func reclaimMeasure(id string) (int64, bool, string) {
 	letter := sysDriveLetter()
 	switch id {
 	case "hibernate-off":
-		p := letter + `:\hiberfil.sys`
-		st, err := os.Stat(p)
-		if err != nil {
-			if os.IsNotExist(err) {
-				// مش موجود = الإسبات مقفول أصلًا، وده صفر مقاس.
-				return 0, true, ""
-			}
-			return 0, false, "مقدرتش أقرا ملف الإسبات: " + errWhy(err)
-		}
-		return st.Size(), true, ""
+		n, why, ok := hibernateSize()
+		return n, ok, why
 	case "msocache":
 		p := letter + `:\MSOCache`
 		if _, err := os.Stat(p); err != nil {
@@ -350,11 +363,14 @@ func reclaimRunOne(id string) reclaimResult {
 		case strings.Contains(out, "STILL_THERE"):
 			stepErr = errString("الملف لسه موجود بعد الأمر")
 		case strings.Contains(out, "GONE"):
-			if res.BeforeOK && res.Before > 0 {
-				res.Steps = append(res.Steps, "hiberfil.sys اتشال")
+			// 1.4.89: مفيش قياس قبل = مفيش «تم». الملف اللي ماكانش موجود
+			// مايتقالش عليه إنه اتشال، ومفيش مساحة تتحسب.
+			if !res.BeforeOK {
+				stepErr = errString("حجم ملف الإسبات قبل التنفيذ مش مقاس — مش هقول تم")
+			} else if res.Before <= 0 {
+				stepErr = errString("مفيش ملف إسبات على الجهاز — مفيش حاجة اتشالت")
 			} else {
-				res.Steps = append(res.Steps, "مفيش ملف إسبات على الجهاز — مفيش حاجة اتشالت")
-				res.FreedOK = false
+				res.Steps = append(res.Steps, "hiberfil.sys اتشال")
 			}
 		default:
 			stepErr = errString("مفيش رد من ويندوز (كود " + itoa(code) + ")")
@@ -399,10 +415,16 @@ func reclaimRunOne(id string) reclaimResult {
 	switch {
 	case res.BeforeOK && res.Before >= res.After:
 		res.Freed = res.Before - res.After
+		res.FreedOK = true
 	case freeOK && freeAfterOK && freeAfter >= freeBefore:
 		res.Freed = freeAfter - freeBefore
+		res.FreedOK = true
 	default:
 		res.FreedOK = false
+	}
+	// 1.4.89: بند فشل مايدّعيش مساحة اتحررت.
+	if stepErr != nil {
+		res.Freed, res.FreedOK = 0, false
 	}
 	if !res.BeforeOK {
 		res.Steps = append(res.Steps, "الحجم قبل التنفيذ مش مقاس — الرقم ده من فاضي القرص بس")

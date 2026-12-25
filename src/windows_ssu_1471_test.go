@@ -381,7 +381,10 @@ func ensureDriveD(t *testing.T) bool {
 			return false
 		}
 		_ = os.Remove(p)
-		return true
+		// 1.4.89: الكتابة مش كفاية — ويندوز بيرفض ملف ترحيل على قرص مش ثابت
+		// (DriveType 3)، فالـVHD لازم يتركّب لما D مش ثابت.
+		out, _ := runPSRaw(`(Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='D:'").DriveType`, 60*time.Second)
+		return strings.TrimSpace(out) == "3"
 	}
 	if usable() {
 		t.Logf("REAL-WINDOWS vhd-d skip: D: موجود وقابل للكتابة")
