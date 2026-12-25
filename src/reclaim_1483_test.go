@@ -112,3 +112,18 @@ func readGoSource(t *testing.T, name string) string {
 	}
 	return string(b)
 }
+
+// سكربت النقل ممنوع يستخدم -Filter بمسار ويندوز: WQL بيفسّر \ غلط
+// (الخطأ الحقيقي اللي ظهر في الـCI: Invalid query). المقارنة بـWhere-Object.
+func TestPagefileScriptAvoidsWQLFilter(t *testing.T) {
+	sc := pagefileMoveScript()
+	if strings.Contains(sc, `-Filter "Name=`) || strings.Contains(sc, `-Filter 'Name=`) {
+		t.Fatal("ممنوع -Filter بمسار: بيطلع Invalid query")
+	}
+	if !strings.Contains(sc, "Where-Object") {
+		t.Fatal("لازم Where-Object للمقارنة على المسار")
+	}
+	if !strings.Contains(sc, "ERR:") {
+		t.Fatal("لازم يطلّع سبب الفشل")
+	}
+}

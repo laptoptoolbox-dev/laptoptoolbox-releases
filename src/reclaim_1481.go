@@ -84,18 +84,28 @@ func reclaimPlanFor(id string) reclaimPlan {
 }
 
 // pagefileMoveScript: نفس الخطوات الرسمية على ويندوز ١٠/١١.
+// أي فشل بيطلّع "ERR:" + نص الاستثناء، عشان السبب يوصل للمستخدم مش فاضي.
 func pagefileMoveScript() string {
 	return `$ErrorActionPreference='Stop'
-$cs = Get-CimInstance Win32_ComputerSystem
-if ($cs.AutomaticManagedPagefile) {
-  $cs | Set-CimInstance -Property @{AutomaticManagedPagefile=$false}
-}
-$sys = "$env:SystemDrive\pagefile.sys"
-Get-CimInstance Win32_PageFileSetting -Filter "Name='$sys'" | Remove-CimInstance -ErrorAction SilentlyContinue
-if (-not (Get-CimInstance Win32_PageFileSetting -Filter "Name='D:\pagefile.sys'")) {
-  New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name='D:\pagefile.sys'; InitialSize=0; MaximumSize=0} | Out-Null
-}
-'PAGEFILE_SET'`
+try {
+  $cs = Get-CimInstance Win32_ComputerSystem
+  if ($cs.AutomaticManagedPagefile) {
+    $cs | Set-CimInstance -Property @{AutomaticManagedPagefile=$false}
+  }
+  $sys = "$env:SystemDrive\pagefile.sys"
+  # مفيش -Filter هنا: مسار ويندوز فيه \ واحد، وWQL بيفسّره غلط (Invalid query).
+  # Where-Object بيقارن النص زي ما هو.
+  Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -eq $sys } | Remove-CimInstance -ErrorAction SilentlyContinue
+  $dPath = 'D:\pagefile.sys'
+  $hasD = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -eq $dPath })
+  if ($hasD.Count -eq 0) {
+    New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=$dPath; InitialSize=0; MaximumSize=0} | Out-Null
+  }
+  $got = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like 'D:*' })
+  if ($got.Count -eq 0) { 'ERR:الإعداد مش موجود بعد الأمر' } else { 'PAGEFILE_SET' }
+} catch {
+  'ERR:' + $_.Exception.Message
+}`
 }
 
 // reclaimFind: بند بالمعرّف.
@@ -272,7 +282,14 @@ func reclaimRunOne(id string) reclaimResult {
 		out, code := runPSRaw(strings.Join(plan.Commands, "\n"), 3*time.Minute)
 		res.Steps = append(res.Steps, "إعداد ملف الترحيل على D (كود "+itoa(code)+")")
 		if !strings.Contains(out, "PAGEFILE_SET") {
-			stepErr = errString("ويندوز مارجّعش تأكيد الإعداد: " + lastN(strings.TrimSpace(out), 200))
+			why := lastN(strings.TrimSpace(out), 200)
+			if i := strings.Index(why, "ERR:"); i >= 0 {
+				why = strings.TrimSpace(why[i+4:])
+			}
+			if why == "" {
+				why = "مفيش رد من ويندوز (كود " + itoa(code) + ")"
+			}
+			stepErr = errString("ويندوز ماردّش بتأكيد إعداد ملف الترحيل: " + why)
 		}
 	default:
 		stepErr = errString("بند غير معروف")
