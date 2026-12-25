@@ -34,15 +34,15 @@ const (
 
 // مآخذ الاختبار: نفس المسار الحقيقي، والنظام هو اللي بيتبدّل.
 var (
-	opsPS2Why     = runPS2Why
-	opsCleanRun   = func(it cleanItem) (int64, int, error) { return runItem(it) }
+	opsPS2Why   = runPS2Why
+	opsCleanRun = func(it cleanItem) (int64, int, error) { return runItem(it) }
 	// 1.4.60: مسار القناة بياخد التفصيل كمان (أسباب التخطي)، مش الأرقام بس.
 	opsCleanRunDetail = func(it cleanItem) (int64, int, []string, error) { return runItemDetail(it) }
-	opsFree       = freeBytes
-	opsElevated   = isElevated
-	opsDirSize    = dirSize
-	opsSelfUpdate = selfUpdate
-	opsExit       = func() { os.Exit(0) }
+	opsFree           = freeBytes
+	opsElevated       = isElevated
+	opsDirSize        = dirSize
+	opsSelfUpdate     = selfUpdate
+	opsExit           = func() { os.Exit(0) }
 )
 
 type issuedTarget struct {
@@ -466,7 +466,7 @@ var pendingItemSize = func(ci cleanItem) (int64, bool) {
 	case ci.Special == "recycle":
 		b := int64(0)
 		known := false
-		for _, r := range recycleRoots() {
+		for _, r := range recycleRootsC() {
 			d := recycleDriveScan(r)
 			b += d.Bytes
 			if d.Err == "" {
@@ -534,11 +534,11 @@ func cleanListPayload(now time.Time) map[string]any {
 		detail := ""
 		switch {
 		case it.Special == "recycle":
-			// 1.3.19: كل الأقراص الثابتة وكل فولدر مستخدم، وبنفس طريقة التنفيذ بالظبط.
+			// 1.4.77: سلة قرص النظام (C) بس، وبنفس طريقة التنفيذ بالظبط.
 			root = ""
 			scans := []recycleDriveScanResult{}
 			files := 0
-			for _, r := range recycleRoots() {
+			for _, r := range recycleRootsC() {
 				d := recycleDriveScan(r)
 				scans = append(scans, d)
 				b += d.Bytes
@@ -589,11 +589,11 @@ func cleanListPayload(now time.Time) map[string]any {
 			"admin":       it.Admin,
 			"strong":      it.Strong,
 			// 1.4.61 (تصحيح لهجة): حذف ملفات التنظيف نهائي — مش «قابل للتراجع».
-			"reversible":  false,
-			"permanent":   true,
-			"detail":      detail,
-			"applies":     can,
-			"why_not":     why,
+			"reversible": false,
+			"permanent":  true,
+			"detail":     detail,
+			"applies":    can,
+			"why_not":    why,
 		})
 	}
 	return map[string]any{
@@ -658,6 +658,7 @@ func topFoldersPayload() map[string]any {
 		partial bool
 	}
 	rows := []row{}
+	readWhy := ""
 	deadline := time.Now().Add(80 * time.Second)
 	if ents, err := os.ReadDir(root); err == nil {
 		for _, e := range ents {
@@ -677,6 +678,8 @@ func topFoldersPayload() map[string]any {
 				rows = append(rows, row{e.Name(), n, partial})
 			}
 		}
+	} else {
+		readWhy = "مقدرتش أقرا مجلدات قرص النظام: " + errWhy(err)
 	}
 	for _, f := range []string{"hiberfil.sys", "pagefile.sys", "swapfile.sys"} {
 		if st, err := os.Stat(filepath.Join(root, f)); err == nil {
@@ -692,7 +695,11 @@ func topFoldersPayload() map[string]any {
 		out = append(out, map[string]any{"name": r.name, "bytes": r.bytes, "partial": r.partial})
 	}
 	free, total, ok := freeBytes(root)
-	return map[string]any{"items": out, "n": len(rows), "free": free, "total": total, "free_ok": ok}
+	res := map[string]any{"items": out, "n": len(rows), "free": free, "total": total, "free_ok": ok}
+	if readWhy != "" {
+		res["why"] = readWhy
+	}
+	return res
 }
 
 // cleanApply: تنفيذ بنود تنظيف صادرة من قائمة، بلا بنود نهائية وبلا بنود محتاجة مدير.

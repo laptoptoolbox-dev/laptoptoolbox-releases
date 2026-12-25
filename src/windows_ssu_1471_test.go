@@ -142,3 +142,61 @@ func TestWindowsInstallReadersWindowsUpdateState(t *testing.T) {
 		t.Fatalf("من غير تأكيد لازم 400، رد %d", w.Code)
 	}
 }
+
+// 1.4.76: خطة التفضية على ويندوز حقيقي — قراءة بس، والأرقام بتتسجل زي ما هي.
+func TestWindowsInstallReadersSpacePlan(t *testing.T) {
+	if os.Getenv("LTB_WIN_READERS") != "1" {
+		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
+	}
+	mux := http.NewServeMux()
+	registerSpacePlan(mux)
+	code, body := guardedGet(t, mux, "/api/space/plan")
+	if code != 200 {
+		t.Fatalf("space/plan رد %d", code)
+	}
+	var p spacePlan
+	if err := json.Unmarshal(body, &p); err != nil {
+		t.Fatalf("الرد مش JSON: %v", err)
+	}
+	t.Logf("REAL-WINDOWS space-plan freeC=%d freeCok=%v items=%d totalFreed=%d totalOk=%v projected=%d enough=%v short=%d decision=%v",
+		p.FreeC, p.FreeCOK, len(p.Items), p.TotalFreed, p.TotalOK, p.Projected, p.Enough, p.Short, p.NeedsDecision)
+	for _, it := range p.Items {
+		t.Logf("REAL-WINDOWS plan-item id=%s bytes=%d measured=%v after=%d ok=%v reversible=%v",
+			it.ID, it.Bytes, it.Measured, it.After, it.AfterOK, it.Reversible)
+	}
+	if len(p.Items) == 0 {
+		t.Fatal("الخطة فاضية")
+	}
+	if !p.FreeCOK {
+		t.Fatal("مفيش قراءة فاضي على C على ويندوز")
+	}
+	if p.Verdict == "" {
+		t.Fatal("مفيش حكم مكتوب")
+	}
+}
+
+// 1.4.80: أمر space على ويندوز حقيقي — نفس المسار اللي القناة بتنفّذه.
+func TestWindowsInstallReadersSpaceCmd(t *testing.T) {
+	if os.Getenv("LTB_WIN_READERS") != "1" {
+		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
+	}
+	r := buildSpaceCmdReply()
+	js := spaceCmdJSON(r)
+	t.Logf("REAL-WINDOWS space-cmd %s", js)
+	if !r.FreeCMeasured {
+		t.Fatalf("مفيش قراءة فاضي على %s: %s", r.Drive, js)
+	}
+	if len(r.Items) == 0 {
+		t.Fatalf("مفيش بنود: %s", js)
+	}
+	if r.Recycle.Drive != r.Drive {
+		t.Fatalf("السلة على %s والحكم على %s", r.Recycle.Drive, r.Drive)
+	}
+	// السلة في الرد = بند السلة في الخطة.
+	for _, it := range r.Items {
+		if it.ID == "recycle" && it.Bytes != r.Recycle.Bytes {
+			t.Fatalf("رقمين للسلة: بند=%d رد=%d", it.Bytes, r.Recycle.Bytes)
+		}
+	}
+	t.Logf("REAL-WINDOWS space-cmd-text %s", spaceCmdText(r)[:minInt(len(spaceCmdText(r)), 120)])
+}
