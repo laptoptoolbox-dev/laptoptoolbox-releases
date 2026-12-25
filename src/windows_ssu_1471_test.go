@@ -10,7 +10,9 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
+	"time"
 )
 
 func TestWindowsInstallReadersSSURead(t *testing.T) {
@@ -199,4 +201,157 @@ func TestWindowsInstallReadersSpaceCmd(t *testing.T) {
 		}
 	}
 	t.Logf("REAL-WINDOWS space-cmd-text %s", spaceCmdText(r)[:minInt(len(spaceCmdText(r)), 120)])
+}
+
+// 1.4.81: خطوات التفضية على ويندوز حقيقي — قياس بس، مفيش تنفيذ.
+func TestWindowsInstallReadersReclaimList(t *testing.T) {
+	if os.Getenv("LTB_WIN_READERS") != "1" {
+		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
+	}
+	mux := http.NewServeMux()
+	registerReclaim(mux)
+	code, body := guardedGet(t, mux, "/api/reclaim/list")
+	if code != 200 {
+		t.Fatalf("reclaim/list رد %d", code)
+	}
+	var out struct {
+		Drive string          `json:"drive"`
+		Items []reclaimAction `json:"items"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		t.Fatalf("الرد مش JSON: %v", err)
+	}
+	for _, it := range out.Items {
+		t.Logf("REAL-WINDOWS reclaim id=%s bytes=%d measured=%v reboot=%v writesD=%v why=%q",
+			it.ID, it.Bytes, it.Measured, it.NeedsReboot, it.WritesD, it.MeasureWhy)
+	}
+	if len(out.Items) != 3 {
+		t.Fatalf("لازم 3 خطوات، طلع %d", len(out.Items))
+	}
+	// 1.4.82: قياس ملف الترحيل من ويندوز نفسه — الحالتين لازم يتقالوا صح.
+	n, why, ok := pagefileSizeNow()
+	if ok {
+		t.Logf("REAL-WINDOWS pagefile allocated=%d", n)
+		if n <= 0 {
+			t.Fatalf("قياس ملف الترحيل %d مش معقول", n)
+		}
+	} else {
+		t.Logf("REAL-WINDOWS pagefile none why=%q", why)
+		if why == "" && n != 0 {
+			t.Fatalf("قياس فاشل من غير سبب: n=%d why=%q", n, why)
+		}
+	}
+}
+
+// 1.4.83: تنفيذ مسار التفضية فعلًا على ويندوز حقيقي — مش قايمة بس.
+// بيتشغّل في نفس الوظيفة (LTB_WIN_READERS=1)، وكل خطوة بترجع حالتها الأصلية.
+func TestWindowsInstallReadersReclaimMutate(t *testing.T) {
+	if os.Getenv("LTB_WIN_READERS") != "1" {
+		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
+	}
+	if !isElevated() {
+		t.Skip("محتاج صلاحية مدير")
+	}
+	letter := sysDriveLetter()
+
+	// ١) MSOCache: بنعمل مجلد بمحتوياته ونتأكد إن البند بيمسحه فعلًا.
+	msPath := letter + `:\MSOCache`
+	if _, err := os.Stat(msPath); os.IsNotExist(err) {
+		if err := os.MkdirAll(msPath+`\fake`, 0o755); err == nil {
+			_ = os.WriteFile(msPath+`\fake\a.bin`, make([]byte, 4096), 0o644)
+			res := reclaimRunOne("msocache")
+			t.Logf("REAL-WINDOWS reclaim-run msocache ok=%v before=%d after=%d freed=%d why=%q", res.OK, res.Before, res.After, res.Freed, res.Why)
+			if !res.OK {
+				t.Fatalf("مسح MSOCache فشل: %s", res.Why)
+			}
+			if _, err := os.Stat(msPath); !os.IsNotExist(err) {
+				t.Fatalf("المجلد لسه موجود بعد التنفيذ: %v", err)
+			}
+		}
+	}
+
+	// ٢) الإسبات: بنقيس، بنطفي، بنتأكد إن الملف مشي، وبعدها بنرجّعه.
+	if _, err := os.Stat(letter + `:\hiberfil.sys`); err == nil {
+		res := reclaimRunOne("hibernate-off")
+		t.Logf("REAL-WINDOWS reclaim-run hibernate-off ok=%v before=%d after=%d freed=%d why=%q", res.OK, res.Before, res.After, res.Freed, res.Why)
+		if !res.OK {
+			t.Fatalf("إطفاء الإسبات فشل: %s", res.Why)
+		}
+		if _, err := os.Stat(letter + `:\hiberfil.sys`); !os.IsNotExist(err) {
+			t.Fatalf("hiberfil.sys لسه موجود: %v", err)
+		}
+		if out, code := runPSRaw("powercfg /h on; 'REVERTED'", 2*time.Minute); !strings.Contains(out, "REVERTED") {
+			t.Logf("تحذير: الرجوع لتفعيل الإسبات مردّش تأكيد (كود %d): %q", code, lastN(out, 120))
+		}
+	} else {
+		t.Logf("REAL-WINDOWS reclaim-run hibernate-off skipped: مفيش hiberfil.sys على الرنر")
+	}
+
+	// ٣) ملف الترحيل: الرنر مالوش D، فبنعمل VHD ونركّبه كـD: وننفّذ عليه
+	// بجد، وبعدها بنرجّع كل حاجة ونفصله. لو الـVHD نفسه مش ممكن، بنسجّل السبب
+	// ونفشل — مش بنقول تم.
+	before, _, okBefore := pagefileSizeNow()
+	t.Logf("REAL-WINDOWS pagefile before=%d measured=%v", before, okBefore)
+	haveD := ensureDriveD(t)
+	if !haveD {
+		t.Fatal("مقدرتش أجهّز قرص D على الرنر، فمسار ملف الترحيل مااتجرّبش")
+	}
+	res := reclaimRunOne("pagefile-d")
+	t.Logf("REAL-WINDOWS reclaim-run pagefile-d ok=%v before=%d after=%d why=%q steps=%v", res.OK, res.Before, res.After, res.Why, res.Steps)
+	if !res.OK {
+		t.Fatalf("إعداد ملف الترحيل على D فشل: %s", res.Why)
+	}
+	// التحقق من ويندوز نفسه: إعداد على D، ومفيش إعداد على قرص النظام.
+	out, _ := runPSRaw(`$d = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like 'D:*' })
+$c = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like "$env:SystemDrive:*" })
+"OND=" + $d.Count + " ONC=" + $c.Count`, 60*time.Second)
+	t.Logf("REAL-WINDOWS pagefile-settings %q", strings.TrimSpace(out))
+	if !strings.Contains(out, "OND=1") || !strings.Contains(out, "ONC=0") {
+		t.Fatalf("الإعداد مش صح بعد التنفيذ: %q", out)
+	}
+	// الرجوع: إدارة تلقائية تاني، وإزالة إعداد D، وفصل الـVHD.
+	if out, code := runPSRaw(`$cs = Get-CimInstance Win32_ComputerSystem
+if (-not $cs.AutomaticManagedPagefile) { $cs | Set-CimInstance -Property @{AutomaticManagedPagefile=$true} }
+Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like 'D:*' } | Remove-CimInstance -ErrorAction SilentlyContinue
+'REVERTED'`, 2*time.Minute); !strings.Contains(out, "REVERTED") {
+		t.Logf("تحذير: رجوع إعدادات ملف الترحيل مردّش تأكيد (كود %d): %q", code, lastN(out, 120))
+	}
+	detachDriveD(t)
+}
+
+// ensureDriveD: بيعمل VHD ويركّبه كـD: لو مفيش D. بيرجّع true لو D موجود.
+func ensureDriveD(t *testing.T) bool {
+	t.Helper()
+	if _, _, ok := freeBytes(`D:\`); ok {
+		return true
+	}
+	vhd := os.Getenv("TEMP") + `\ltb-d.vhd`
+	script := `$ErrorActionPreference='Stop'
+try {
+  $vhd = '` + vhd + `'
+  if (Test-Path $vhd) { Remove-Item $vhd -Force }
+  $disk = New-VHD -Path $vhd -SizeBytes 2GB -Dynamic -ErrorAction Stop
+  $m = Mount-VHD -Path $vhd -Passthru -ErrorAction Stop
+  $d = $m | Get-Disk
+  Initialize-Disk -Number $d.Number -PartitionStyle MBR -ErrorAction Stop
+  $p = New-Partition -DiskNumber $d.Number -UseMaximumSize -DriveLetter D -ErrorAction Stop
+  Format-Volume -DriveLetter D -FileSystem NTFS -Confirm:$false -Force -ErrorAction Stop | Out-Null
+  'D_OK'
+} catch { 'ERR:' + $_.Exception.Message }`
+	out, code := runPSRaw(script, 5*time.Minute)
+	t.Logf("REAL-WINDOWS vhd-d setup code=%d out=%q", code, lastN(strings.TrimSpace(out), 300))
+	if !strings.Contains(out, "D_OK") {
+		return false
+	}
+	_, _, ok := freeBytes(`D:\`)
+	return ok
+}
+
+// detachDriveD: بيفصل الـVHD اللي عملناه (لو موجود).
+func detachDriveD(t *testing.T) {
+	t.Helper()
+	vhd := os.Getenv("TEMP") + `\ltb-d.vhd`
+	out, _ := runPSRaw(`$vhd = '`+vhd+`'
+try { Dismount-VHD -Path $vhd -ErrorAction SilentlyContinue; Remove-Item $vhd -Force -ErrorAction SilentlyContinue; 'DETACHED' } catch { 'ERR:' + $_.Exception.Message }`, 3*time.Minute)
+	t.Logf("REAL-WINDOWS vhd-d detach %q", lastN(strings.TrimSpace(out), 200))
 }
