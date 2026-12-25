@@ -91,7 +91,13 @@ func resetChannelState(t *testing.T) {
 	appCfg.ChannelOff = false
 	t.Cleanup(func() { appCfg.ChannelOff = oldOff })
 	if rp, err := ecdh.X25519().GenerateKey(rand.Reader); err == nil {
-		_ = saveChanID(chanIdentity{Suffix: "testsuffix01", ResPub: base64.StdEncoding.EncodeToString(rp.PublicKey().Bytes())})
+		// 1.4.90: مفتاح التحقق كمان، عشان الحالة تمثّل قناة مضبوطة فعلًا.
+		sp, _, _ := ed25519.GenerateKey(rand.Reader)
+		_ = saveChanID(chanIdentity{
+			Suffix: "testsuffix01",
+			Pub:    base64.StdEncoding.EncodeToString(sp),
+			ResPub: base64.StdEncoding.EncodeToString(rp.PublicKey().Bytes()),
+		})
 	}
 	chanMu.Lock()
 	chanSeen = map[string]bool{}

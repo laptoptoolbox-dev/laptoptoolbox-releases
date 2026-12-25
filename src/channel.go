@@ -795,6 +795,37 @@ func channelBootLog() {
 	logEv("channel-boot", map[string]any{"on": on, "topic": hasID, "ver": version})
 }
 
+// afterUpdatePath: علامة إن النسخة دي قامت بعد تحديث (1.4.90).
+func afterUpdatePath() string { return filepath.Join(dataDirPath(), "after-update.txt") }
+
+// writeAfterUpdateMarker: بتتكتب بعد تثبيت ناجح، وبتتمسح أول نبضة ناجحة.
+func writeAfterUpdateMarker(v string) {
+	if strings.TrimSpace(v) == "" {
+		return
+	}
+	_ = os.MkdirAll(dataDirPath(), 0o700)
+	_ = os.WriteFile(afterUpdatePath(), []byte(strings.TrimSpace(v)), 0o600)
+}
+
+// afterUpdateVersion: النسخة اللي جيت بعدها، أو فاضي.
+func afterUpdateVersion() string {
+	b, err := os.ReadFile(afterUpdatePath())
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// clearAfterUpdateMarker: أول نبضة ناجحة بعد التحديث بتقفل العلامة وتسجّل السطر.
+func clearAfterUpdateMarker() {
+	v := afterUpdateVersion()
+	if v == "" {
+		return
+	}
+	_ = os.Remove(afterUpdatePath())
+	logEv("channel-after-update", map[string]any{"ver": v, "now": version})
+}
+
 func seenPath() string   { return filepath.Join(dataDirPath(), "channel-seen.json") }
 func cursorPath() string { return filepath.Join(dataDirPath(), "channel-cursor.txt") }
 
@@ -932,6 +963,16 @@ func channelStateLine(now time.Time) string {
 	if !on {
 		return "القناة: مقفولة بطلبك"
 	}
+	// 1.4.90: الحالة تقول الناقص بالنص، مش «مفتوحة» وهي مش قادرة تسمع.
+	if chanTopic() == "" {
+		return "القناة: مفتوحة بطلبك بس رمز الموضوع مش موجود — الحارس بيولّده"
+	}
+	if chanPubKeyMissing() {
+		return "القناة: مفتوحة بطلبك بس مفتاح التحقق مش موجود — محتاجة مفتاح من المانيفست"
+	}
+	if v := afterUpdateVersion(); v != "" && last == "" {
+		return "القناة: بعد التحديث لـ" + v + " — لسه مفيش نبضة ناجحة، ولسه بتجرّب"
+	}
 	if last == "" {
 		if lastErr != "" {
 			return "القناة: مفتوحة، وحالة الاتصال غير معروفة — آخر محاولة فشلت: " + firstN(lastErr, 120)
@@ -1000,8 +1041,21 @@ func checkChannelWatchdog(now time.Time) bool {
 	if !channelEnabled() {
 		return false
 	}
-	if chanTopic() == "" {
-		return false
+	// 1.4.90: السكوت مش بس «الحلقة واقفة». رمز موضوع أو مفتاح ناقص كان
+	// بيخلّي startChannel يرجع بهدوء والحارس مايعملش حاجة — سكوت للأبد.
+	if chanTopic() == "" || chanPubKeyMissing() {
+		ensureChannelReady()
+		if chanTopic() == "" || chanPubKeyMissing() {
+			chanMu.Lock()
+			chanLastErr = "القناة ناقصة: رمز الموضوع أو مفتاح التحقق مش موجود"
+			chanMu.Unlock()
+			logEv("channel-watchdog", map[string]any{"why": "رمز الموضوع أو المفتاح ناقص"})
+			return false
+		}
+		logEv("channel-watchdog", map[string]any{"why": "اتصلح رمز الموضوع أو المفتاح"})
+		stopChannel()
+		startChannel()
+		return true
 	}
 	chanMu.Lock()
 	running := chanStop != nil
@@ -1075,7 +1129,7 @@ func ensureChannelReady() {
 		}
 	}
 	if pub, err := chanPubKey(); err != nil || pub == "" {
-		if err := refreshChanKeys(); err != nil {
+		if err := refreshChanKeysFn(); err != nil {
 			logEv("channel-keys-fail", map[string]any{"why": firstN(err.Error(), 160)})
 		} else {
 			logEv("channel-keys-ok", nil)
@@ -1151,6 +1205,10 @@ func stopChannel() {
 // أي فشل بيتسجل في حالة القناة وبيترجع — من غير ما يعلّق البرنامج.
 func pollChannelOnce(now time.Time) error {
 	err := pollChannelOnceInner(now)
+	if err == nil {
+		// 1.4.90: أول سحب ناجح بعد تحديث = القناة شغالة بعده، وبيتسجل بسطر.
+		clearAfterUpdateMarker()
+	}
 	chanMu.Lock()
 	if err != nil {
 		chanLastErr = firstN(scrubOut(err.Error()), 160)
@@ -2865,6 +2923,16 @@ func chanOutTopic() string {
 		return ""
 	}
 	return chanOutPrefix + c.Suffix
+}
+
+// refreshChanKeysFn: نقطة استبدال للاختبار (1.4.90) — السحب من المانيفست
+// بيتحرّب من غير شبكة.
+var refreshChanKeysFn = refreshChanKeys
+
+// chanPubKeyMissing: هل مفتاح التحقق ناقص؟ (الحارس والواجهة بيستخدموه)
+func chanPubKeyMissing() bool {
+	pub, err := chanPubKey()
+	return err != nil || strings.TrimSpace(pub) == ""
 }
 
 // chanPubKey: المفتاح العام اللي بيتحقق بيه من توقيع الأوامر.
