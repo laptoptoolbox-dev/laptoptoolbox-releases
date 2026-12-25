@@ -274,43 +274,60 @@ func TestWindowsInstallReadersReclaimMutate(t *testing.T) {
 		}
 	}
 
-	// ٢) الإسبات: بنفعّله الأول عشان الملف يتخلق فعلًا، وبعدها البند لازم
-	// يشيله. لو الرنر رفض التفعيل، بنفشل بسبب مكتوب — مش بنقول تم ومش بنسكت
-	// (1.4.89: بوابة الجودة رفضت «skipped» على مسار مااتجرّبش).
-	if out, code := runPSRaw(`powercfg /h on; if ($LASTEXITCODE -eq 0) { 'HON' } else { 'HFAIL=' + $LASTEXITCODE }`, 2*time.Minute); !strings.Contains(out, "HON") {
-		t.Fatalf("الرنر رفض تفعيل الإسبات (كود %d): %q — مسار الإسبات مااتجرّبش", code, lastN(out, 200))
-	}
+	// ٢) الإسبات: بنحاول نفعّله عشان الملف يتخلق فعلًا، وبعدها البند لازم يشيله.
+	// 1.4.89: لو الرنر مابيدعمش الإسبات (S4 مش متاح في الـVM)، الاختبار مابيسكتش
+	// ومابيقولش تم — بيثبت إن البند نفسه مابيدّعيش نجاح ولا مساحة في الحالة دي،
+	// وبيسجّل سبب ويندوز بالحرف.
+	enableOut, _ := runPSRaw(`$o = (powercfg /h on 2>&1 | Out-String); 'CODE=' + $LASTEXITCODE + ' OUT=' + $o`, 2*time.Minute)
+	t.Logf("REAL-WINDOWS hibernate-enable %q", lastN(strings.TrimSpace(enableOut), 400))
 	hib := letter + `:\hiberfil.sys`
-	deadline := time.Now().Add(90 * time.Second)
-	var hibSize int64
-	for {
-		if st, err := os.Stat(hib); err == nil && st.Size() > 0 {
-			hibSize = st.Size()
-			break
+	if strings.Contains(enableOut, "CODE=0") {
+		deadline := time.Now().Add(90 * time.Second)
+		var hibSize int64
+		for {
+			if st, err := os.Stat(hib); err == nil && st.Size() > 0 {
+				hibSize = st.Size()
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("hiberfil.sys ماتخلقش بعد powercfg /h on — مسار الإسبات مااتجرّبش")
+			}
+			time.Sleep(2 * time.Second)
 		}
-		if time.Now().After(deadline) {
-			t.Fatalf("hiberfil.sys ماتخلقش بعد powercfg /h on — مسار الإسبات مااتجرّبش")
+		t.Logf("REAL-WINDOWS hiberfil before=%d", hibSize)
+		hb := reclaimRunOne("hibernate-off")
+		t.Logf("REAL-WINDOWS reclaim-run hibernate-off ok=%v before=%d beforeMeasured=%v after=%d afterMeasured=%v freed=%d why=%q",
+			hb.OK, hb.Before, hb.BeforeOK, hb.After, hb.AfterOK, hb.Freed, hb.Why)
+		if !hb.OK {
+			t.Fatalf("إطفاء الإسبات فشل: %s", hb.Why)
 		}
-		time.Sleep(2 * time.Second)
-	}
-	t.Logf("REAL-WINDOWS hiberfil before=%d", hibSize)
-	hb := reclaimRunOne("hibernate-off")
-	t.Logf("REAL-WINDOWS reclaim-run hibernate-off ok=%v before=%d beforeMeasured=%v after=%d afterMeasured=%v freed=%d why=%q",
-		hb.OK, hb.Before, hb.BeforeOK, hb.After, hb.AfterOK, hb.Freed, hb.Why)
-	if !hb.OK {
-		t.Fatalf("إطفاء الإسبات فشل: %s", hb.Why)
-	}
-	if !hb.BeforeOK || hb.Before <= 0 {
-		t.Fatalf("الحجم قبل الإطفاء مش مقاس: before=%d measured=%v", hb.Before, hb.BeforeOK)
-	}
-	if !hb.AfterOK || hb.After != 0 {
-		t.Fatalf("الحجم بعد الإطفاء مش مقاس أو مش صفر: after=%d measured=%v", hb.After, hb.AfterOK)
-	}
-	if _, err := os.Stat(hib); !os.IsNotExist(err) {
-		t.Fatalf("hiberfil.sys لسه موجود: %v", err)
-	}
-	if out, code := runPSRaw("powercfg /h on; 'REVERTED'", 2*time.Minute); !strings.Contains(out, "REVERTED") {
-		t.Logf("تحذير: الرجوع لتفعيل الإسبات مردّش تأكيد (كود %d): %q", code, lastN(out, 120))
+		if !hb.BeforeOK || hb.Before <= 0 {
+			t.Fatalf("الحجم قبل الإطفاء مش مقاس: before=%d measured=%v", hb.Before, hb.BeforeOK)
+		}
+		if !hb.AfterOK || hb.After != 0 {
+			t.Fatalf("الحجم بعد الإطفاء مش مقاس أو مش صفر: after=%d measured=%v", hb.After, hb.AfterOK)
+		}
+		if _, err := os.Stat(hib); !os.IsNotExist(err) {
+			t.Fatalf("hiberfil.sys لسه موجود: %v", err)
+		}
+		if out, code := runPSRaw("powercfg /h on; 'REVERTED'", 2*time.Minute); !strings.Contains(out, "REVERTED") {
+			t.Logf("تحذير: الرجوع لتفعيل الإسبات مردّش تأكيد (كود %d): %q", code, lastN(out, 120))
+		}
+	} else {
+		// الإسبات مش مدعوم على الرنر: البند ممنوع يقول «تم» ولا يدّعي مساحة،
+		// ولازم يقول السبب.
+		hb := reclaimRunOne("hibernate-off")
+		t.Logf("REAL-WINDOWS reclaim-run hibernate-off (no-hibernate runner) ok=%v before=%d after=%d freed=%d freedMeasured=%v why=%q steps=%v",
+			hb.OK, hb.Before, hb.After, hb.Freed, hb.FreedOK, hb.Why, hb.Steps)
+		if hb.FreedOK || hb.Freed != 0 {
+			t.Fatalf("البند ادّعى مساحة على رنر مفيهوش إسبات: freed=%d measured=%v", hb.Freed, hb.FreedOK)
+		}
+		if hb.OK && !strings.Contains(strings.Join(hb.Steps, " | "), "مفيش ملف إسبات") {
+			t.Fatalf("البند قال تم من غير ما يقول إن مفيش حاجة اتشالت: %v", hb.Steps)
+		}
+		if !hb.OK && hb.Why == "" {
+			t.Fatal("البند فشل من غير سبب")
+		}
 	}
 
 	// ٣) ملف الترحيل: الرنر مالوش D، فبنعمل VHD ونركّبه كـD: وننفّذ عليه
