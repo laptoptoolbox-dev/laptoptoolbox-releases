@@ -155,8 +155,9 @@ try {
 func pagefileVerifyLine(out string) string {
 	for _, ln := range strings.Split(out, "\n") {
 		ln = strings.TrimSpace(ln)
-		if strings.HasPrefix(ln, "PF ") {
-			return strings.TrimPrefix(ln, "PF ")
+		// السطر ممكن ييجي خام "PF ond=…" أو جوّه خطوة "تحقق ويندوز: ond=…".
+		if i := strings.Index(ln, "ond="); i >= 0 {
+			return ln[i:]
 		}
 	}
 	return ""
