@@ -92,6 +92,10 @@ func reclaimPlanFor(id string) reclaimPlan {
 // اللي ويندوز بيقرا منه فعلًا)، والرد بيرجّع العدّادات عشان الحكم يتحسب في Go.
 // أي فشل بيطلّع "ERR:" + نص الاستثناء، عشان السبب يوصل للمستخدم مش فاضي.
 func pagefileMoveScript() string {
+	// 1.4.89: مفيش كتابة مباشرة على PagingFiles. التجربة على ويندوز حقيقي
+	// ورّت إن الكتابة اليدوية على الريجستري بتخلي ويندوز يمسح الإعداد كله بعدها
+	// (ond=0 regd=0). فالتغيير كله من CIM — نفس مسار ويندوز الرسمي — والريجستري
+	// بيتقرا للتحقق بس. وD بيتظبط ويتأكد الأول، وبعد كده بس يتشال إعداد C.
 	return `$ErrorActionPreference='Stop'
 $reg = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'
 $sys = "$env:SystemDrive\pagefile.sys"
@@ -102,26 +106,19 @@ try {
   $cs = Get-CimInstance Win32_ComputerSystem
   if ($cs.AutomaticManagedPagefile) {
     $cs | Set-CimInstance -Property @{AutomaticManagedPagefile=$false}
+    $cs2 = Get-CimInstance Win32_ComputerSystem
+    if ($cs2.AutomaticManagedPagefile) { 'ERR:إدارة ملف الترحيل التلقائية ماقاتش تتقفل' }
   }
-  # ١) D الأول وقبل أي إزالة: الجهاز ممنوع يبقى من غير ملف ترحيل في أي لحظة.
-  $keep = @(Get-PfReg | Where-Object { $_ -notlike "$env:SystemDrive\*" })
-  if (@($keep | Where-Object { $_ -like 'D:*' }).Count -eq 0) { $keep += ($dPath + ' 0 0') }
-  New-ItemProperty -Path $reg -Name PagingFiles -PropertyType MultiString -Value ([string[]]$keep) -Force | Out-Null
-  if (@(Get-PfCim | Where-Object { $_.Name -like 'D:*' }).Count -eq 0) {
+  if (-not (Get-PfCim | Where-Object { $_.Name -like 'D:*' })) {
     New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=$dPath; InitialSize=0; MaximumSize=0} | Out-Null
   }
   $dNow = @(Get-PfCim | Where-Object { $_.Name -like 'D:*' })
   if ($dNow.Count -eq 0) { 'ERR:إعداد D مااتظبطش — مامسحتش إعداد قرص النظام' }
   else {
-    # ٢) إعداد قرص النظام: بيتشال بعد ما D اتأكد، وفشله بيتقال مش بيتبلع.
     $c0 = @(Get-PfCim | Where-Object { $_.Name -eq $sys })
     if ($c0.Count -gt 0) {
       try { $c0 | Remove-CimInstance -ErrorAction Stop } catch { 'ERR:إزالة إعداد قرص النظام فشلت: ' + $_.Exception.Message }
     }
-    $keep2 = @(Get-PfReg | Where-Object { $_ -notlike "$env:SystemDrive\*" })
-    if (@($keep2 | Where-Object { $_ -like 'D:*' }).Count -eq 0) { $keep2 += ($dPath + ' 0 0') }
-    New-ItemProperty -Path $reg -Name PagingFiles -PropertyType MultiString -Value ([string[]]$keep2) -Force | Out-Null
-    # ٣) تحقق تاني من المصدرين، ومحاولة إزالة أخيرة لو إعداد C لسه ظاهر.
     $c1 = @(Get-PfCim | Where-Object { $_.Name -like "$env:SystemDrive:*" })
     if ($c1.Count -gt 0) { try { $c1 | Remove-CimInstance -ErrorAction Stop } catch {} }
     $c2 = @(Get-PfCim | Where-Object { $_.Name -like "$env:SystemDrive:*" })
