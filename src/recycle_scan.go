@@ -1,6 +1,6 @@
 package main
 
-// 1.3.19: سلة المحذوفات بتتفحص وتتفضّى على كل الأقراص، وبتعدّ فولدرات كل
+// 1.4.77: سلة المحذوفات بتتفحص وتتفضّى على قرص النظام (C) بس، وبتعدّ فولدرات كل
 // مستخدم (SID) جوه $Recycle.Bin — مش فولدر المستخدم الحالي بس. وأي ملف يرفض
 // يتمسح بيتسجّل باسمه وسببه بالعربي بدل ما يعدّي في صمت.
 
@@ -387,9 +387,9 @@ func recycleEmptyDrives(roots []string, official func(string) error, remove func
 	return freed, deleted, failed, fails, rows, err
 }
 
-// recycleItemRun: البند نفسه على أقراص الجهاز الحقيقية.
+// recycleItemRun: البند نفسه على قرص النظام (C) بس — مفيش أي قرص تاني.
 func recycleItemRun() (int64, int, []string, error) {
-	roots := recycleRoots()
+	roots := recycleRootsC()
 	freed, deleted, failed, fails, rows, err := recycleEmptyDrives(roots, recycleBinEmptyRoot, recycleRemove)
 	lastRecycleMu.Lock()
 	allSkipped := []string{}
