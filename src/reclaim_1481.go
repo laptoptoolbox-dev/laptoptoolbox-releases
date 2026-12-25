@@ -92,26 +92,22 @@ func reclaimPlanFor(id string) reclaimPlan {
 // اللي ويندوز بيقرا منه فعلًا)، والرد بيرجّع العدّادات عشان الحكم يتحسب في Go.
 // أي فشل بيطلّع "ERR:" + نص الاستثناء، عشان السبب يوصل للمستخدم مش فاضي.
 func pagefileMoveScript() string {
-	// 1.4.89: مفيش كتابة مباشرة على PagingFiles. التجربة على ويندوز حقيقي
-	// ورّت إن الكتابة اليدوية على الريجستري بتخلي ويندوز يمسح الإعداد كله بعدها
-	// (ond=0 regd=0). فالتغيير كله من CIM — نفس مسار ويندوز الرسمي — والريجستري
-	// بيتقرا للتحقق بس. وD بيتظبط ويتأكد الأول، وبعد كده بس يتشال إعداد C.
+	// 1.4.90: (١) D الأول ويتأكد، بعد كده (٢) يتشال إعداد C — فالجهاز مابيقعدش
+	// من غير ملف ترحيل في أي لحظة. (٣) ويندوز ساعات بيمسح الإعداد كله لما
+	// إعداد قرص النظام يتشال، فبنعيد D بعد الإزالة ونتحقق من المصدرين.
+	// (٤) لو التحقق مش نضيف: رجوع كامل للأصل بالحرف.
 	return `$ErrorActionPreference='Stop'
 $reg = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'
 $sys = "$env:SystemDrive\pagefile.sys"
 $dPath = 'D:\pagefile.sys'
 function Get-PfReg { @(Get-ItemProperty -Path $reg -Name PagingFiles -ErrorAction SilentlyContinue).PagingFiles | Where-Object { $_ } }
 function Get-PfCim { @(Get-CimInstance Win32_PageFileSetting) }
+function Add-D { if (@(Get-PfCim | Where-Object { $_.Name -like 'D:*' }).Count -eq 0) { New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=$dPath; InitialSize=0; MaximumSize=0} | Out-Null } }
 try {
-  $cs = Get-CimInstance Win32_ComputerSystem
-  if ($cs.AutomaticManagedPagefile) {
-    $cs | Set-CimInstance -Property @{AutomaticManagedPagefile=$false}
-    $cs2 = Get-CimInstance Win32_ComputerSystem
-    if ($cs2.AutomaticManagedPagefile) { 'ERR:إدارة ملف الترحيل التلقائية ماقاتش تتقفل' }
-  }
-  if (-not (Get-PfCim | Where-Object { $_.Name -like 'D:*' })) {
-    New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=$dPath; InitialSize=0; MaximumSize=0} | Out-Null
-  }
+  $orig = @(Get-PfReg)
+  $origAuto = (Get-CimInstance Win32_ComputerSystem).AutomaticManagedPagefile
+  if ($origAuto) { (Get-CimInstance Win32_ComputerSystem) | Set-CimInstance -Property @{AutomaticManagedPagefile=$false} }
+  Add-D
   $dNow = @(Get-PfCim | Where-Object { $_.Name -like 'D:*' })
   if ($dNow.Count -eq 0) { 'ERR:إعداد D مااتظبطش — مامسحتش إعداد قرص النظام' }
   else {
@@ -119,14 +115,28 @@ try {
     if ($c0.Count -gt 0) {
       try { $c0 | Remove-CimInstance -ErrorAction Stop } catch { 'ERR:إزالة إعداد قرص النظام فشلت: ' + $_.Exception.Message }
     }
-    $c1 = @(Get-PfCim | Where-Object { $_.Name -like "$env:SystemDrive:*" })
-    if ($c1.Count -gt 0) { try { $c1 | Remove-CimInstance -ErrorAction Stop } catch {} }
+    Add-D
     $c2 = @(Get-PfCim | Where-Object { $_.Name -like "$env:SystemDrive:*" })
     $d2 = @(Get-PfCim | Where-Object { $_.Name -like 'D:*' })
     $pf = Get-PfReg
     $pfC = @($pf | Where-Object { $_ -like "$env:SystemDrive\*" })
     $pfD = @($pf | Where-Object { $_ -like 'D:*' })
     'PF ond=' + $d2.Count + ' onc=' + $c2.Count + ' regd=' + $pfD.Count + ' regc=' + $pfC.Count
+    if ($d2.Count -eq 0 -or $pfD.Count -eq 0 -or $c2.Count -gt 0 -or $pfC.Count -gt 0) {
+      try {
+        Get-PfCim | Where-Object { $_.Name -like 'D:*' } | Remove-CimInstance -ErrorAction Stop
+        if ($orig.Count -gt 0) {
+          New-ItemProperty -Path $reg -Name PagingFiles -PropertyType MultiString -Value ([string[]]$orig) -Force | Out-Null
+        }
+        if (@(Get-PfCim | Where-Object { $_.Name -eq $sys }).Count -eq 0) {
+          New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name=$sys; InitialSize=0; MaximumSize=0} | Out-Null
+        }
+        if ($origAuto) { (Get-CimInstance Win32_ComputerSystem) | Set-CimInstance -Property @{AutomaticManagedPagefile=$true} }
+        'ROLLBACK onc=' + @(Get-PfCim | Where-Object { $_.Name -like "$env:SystemDrive:*" }).Count
+      } catch {
+        'ROLLBACK_FAIL:' + $_.Exception.Message
+      }
+    }
   }
 } catch {
   'ERR:' + $_.Exception.Message

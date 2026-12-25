@@ -102,8 +102,11 @@ func TestReclaimRunPagefileCleanMoveSaysReboot(t *testing.T) {
 // السكربت نفسه: ممنوع يبلع فشل إزالة إعداد قرص النظام، ولازم يتحقق من الريجستري.
 func TestPagefileScriptDoesNotSwallowRemovalFailure(t *testing.T) {
 	src := pagefileMoveScript()
-	if strings.Contains(src, "Remove-CimInstance -ErrorAction SilentlyContinue") {
-		t.Fatal("فشل الإزالة بيتبلع في صمت")
+	if !strings.Contains(src, "$c0 | Remove-CimInstance -ErrorAction Stop") {
+		t.Fatal("إزالة إعداد قرص النظام لازم تكون بـStop وبتقول فشلها")
+	}
+	if !strings.Contains(src, "ROLLBACK") {
+		t.Fatal("لازم رجوع لو التحقق فشل")
 	}
 	if !strings.Contains(src, "PagingFiles") {
 		t.Fatal("لازم يتحقق من PagingFiles في الريجستري")
