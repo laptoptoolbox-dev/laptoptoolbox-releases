@@ -3,6 +3,7 @@ package main
 // 1.4.83: حراسة فعلية للكتابة على D + كارت الموافقة اللي بيوصف الخطوة + فلتر الترحيل.
 
 import (
+	"encoding/json"
 	"net/http"
 	"os"
 	"strings"
@@ -87,20 +88,68 @@ func TestPagefileFilterUsesSystemDrive(t *testing.T) {
 	}
 }
 
-// البند المقاس بصفر = منفّذ، مش «هيتنفّذ».
+// البند المقاس بصفر = منفّذ، مش «هيتنفّذ» — والاختبار بيتأكد من بند الترحيل نفسه،
+// مش من أي "done":true في الرد.
 func TestReclaimDoneWhenNothingLeft(t *testing.T) {
 	old, oldWin := pagefileSize, reclaimOnWindows
 	t.Cleanup(func() { pagefileSize, reclaimOnWindows = old, oldWin })
 	reclaimOnWindows = func() bool { return true }
-	pagefileSize = func() (int64, string, bool) { return 0, "", false } // مفيش ملف ترحيل على قرص النظام
+	pagefileSize = func() (int64, string, bool) { return 0, "", true } // مفيش ملف ترحيل على قرص النظام
 	mux := http.NewServeMux()
 	registerReclaim(mux)
 	code, body := guardedGet(t, mux, "/api/reclaim/list")
 	if code != 200 {
 		t.Fatalf("رد %d", code)
 	}
-	if !strings.Contains(string(body), `"done":true`) {
-		t.Fatalf("لازم يبان إن الخطوة معمولة: %s", body)
+	var out struct {
+		Items []struct {
+			ID       string `json:"id"`
+			Done     bool   `json:"done"`
+			Measured bool   `json:"measured"`
+			Bytes    int64  `json:"bytes"`
+			Why      string `json:"measureWhy"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		t.Fatalf("الرد مش JSON: %v", err)
+	}
+	var pf *struct {
+		ID       string `json:"id"`
+		Done     bool   `json:"done"`
+		Measured bool   `json:"measured"`
+		Bytes    int64  `json:"bytes"`
+		Why      string `json:"measureWhy"`
+	}
+	for i := range out.Items {
+		if out.Items[i].ID == "pagefile-d" {
+			pf = &out.Items[i]
+		}
+	}
+	if pf == nil {
+		t.Fatal("بند الترحيل مش في الرد")
+	}
+	if !pf.Done {
+		t.Fatalf("بند الترحيل لازم يكون done بعد النقل: %+v", *pf)
+	}
+	if !pf.Measured || pf.Bytes != 0 {
+		t.Fatalf("لازم صفر مقاس مش فشل قراءة: %+v", *pf)
+	}
+	if pf.Why != "" {
+		t.Fatalf("مفيش سبب فشل لما الحالة سليمة: %q", pf.Why)
+	}
+}
+
+// الشاشة لازم تعرض «معمولة» ومتعرضش زرار نفّذ لبند منفّذ.
+func TestReclaimUIDoneIsVisible(t *testing.T) {
+	extra := readUIFile(t, "extra.js")
+	if !strings.Contains(extra, "it.done") {
+		t.Fatal("الواجهة مش بتقرا done")
+	}
+	if !strings.Contains(extra, "معمولة") {
+		t.Fatal("الواجهة مش بتقول إن الخطوة معمولة")
+	}
+	if !strings.Contains(extra, "if (it.done)") {
+		t.Fatal("لازم تمنع زرار نفّذ للبند المنفّذ")
 	}
 }
 

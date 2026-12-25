@@ -9,15 +9,17 @@ import (
 	"testing"
 )
 
-// الحالة اللي الرنر بيقع فيها: مفيش ملف ترحيل ⇒ سبب واضح، مش صفر كداب.
-func TestPagefileMeasureNoFileSaysWhy(t *testing.T) {
+// الحالة اللي القياس نفسه فشل فيها (مش "مفيش ملف"): سبب واضح، مش صفر كداب.
+// ملاحظة: "مفيش ملف على قرص النظام" مش فشل — دي حالة مقاسة بصفر وبتتغطى في
+// TestReclaimDoneWhenNothingLeft.
+func TestPagefileMeasureUnknownSaysWhy(t *testing.T) {
 	old, oldWin := pagefileSize, reclaimOnWindows
 	t.Cleanup(func() { pagefileSize, reclaimOnWindows = old, oldWin })
 	reclaimOnWindows = func() bool { return true }
-	pagefileSize = func() (int64, string, bool) { return 0, "مفيش ملف ترحيل على الجهاز", false }
+	pagefileSize = func() (int64, string, bool) { return 0, "مفيش رد من ويندوز", false }
 	b, m, why := reclaimMeasure("pagefile-d")
 	if m || b != 0 {
-		t.Fatalf("مفيش ملف ترحيل لازم measured=false وصفر بايت: %d %v", b, m)
+		t.Fatalf("قياس فاشل لازم measured=false وصفر بايت: %d %v", b, m)
 	}
 	if !strings.Contains(why, "ترحيل") {
 		t.Fatalf("السبب لازم يذكر ملف الترحيل: %q", why)

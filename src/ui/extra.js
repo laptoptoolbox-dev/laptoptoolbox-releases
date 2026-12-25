@@ -675,8 +675,11 @@ function twice(el, question) {
       (r.items || []).forEach((it) => {
         const row = document.createElement('div');
         row.className = 'row';
-        const size = it.measured ? gbT(it.bytes) : ('مش مقاس' + (it.measureWhy ? ' — ' + it.measureWhy : ''));
+        const size = it.done
+          ? 'معمولة أصلًا — مفيش حاجة تتفضّى'
+          : (it.measured ? gbT(it.bytes) : ('مش مقاس' + (it.measureWhy ? ' — ' + it.measureWhy : '')));
         row.textContent = it.name + ': ' + size + (it.needsReboot ? ' · بعد ريستارت' : '') + ' ';
+        if (it.done) { reclaimlist.appendChild(row); return; }
         const b = document.createElement('button');
         b.className = 'btn';
         b.textContent = 'نفّذ';
