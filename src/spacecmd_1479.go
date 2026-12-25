@@ -63,8 +63,9 @@ type spaceCmdRec struct {
 	Bytes    int64  `json:"bytes"`
 	Measured bool   `json:"measured"`
 	Drive    string `json:"drive"`
-	Files    int64  `json:"files"`
-	Why      string `json:"why,omitempty"`
+	// 1.4.91: شيلنا عدّاد الملفات — كان بيطلع دايمًا صفر جنب حجم ٩١ ميجا
+	// (رقمين متناقضين في نفس البند). العدّ المقاس موجود في أمر recycle-probe.
+	Why string `json:"why,omitempty"`
 }
 
 // scanBusyNow: هل فيه فحص شغال دلوقتي؟ (استطلاع غير حاجز على بوابة الفحص)
