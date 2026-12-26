@@ -49,6 +49,9 @@ const (
 
 var reCmdID = regexp.MustCompile(`^[a-f0-9]{16,64}$`)
 
+// reVer: شكل رقم النسخة في الأمر (1.4.91) — الشكل بيتفحص، والمطابقة الحرفية لأ.
+var reVer = regexp.MustCompile(`^\d{1,3}\.\d{1,3}\.\d{1,3}$`)
+
 // الأوامر المسموحة — مفيش غيرها. كلها قراءة ما عدا restart.
 // 1.3.8: patch و config اتشالوا خالص لأنهم بيكتبوا ملف على القرص.
 var allowedCmds = map[string]string{
@@ -68,6 +71,7 @@ var allowedCmds = map[string]string{
 	"space":         "قياس المساحة الكامل في رد واحد: الفاضي على قرص النظام، خطة التفضية ببنودها وأحجامها، أكبر المجلدات، وسلة المحذوفات — قراءة فقط، JSON بالقيم",
 	// 1.4.81: خطوات التفضية الكبيرة — قايمة قراءة، وتنفيذ بكارت موافقة.
 	"reclaim-list":    "خطوات تفضية المساحة الكبيرة: الإسبات وMSOCache وملف الترحيل — الحجم المقاس وحالة كل خطوة (قراءة فقط)",
+	"reclaim-verify":  "تحقق إعدادات ملف الترحيل: ond/onc/regd/regc من ويندوز والريجستري (قراءة فقط)",
 	"reclaim-apply":   "تنفيذ خطوة تفضية واحدة بمعرّفها. بيقف على موافقة المستخدم على الشاشة، وبيرجّع المساحة قبل/بعد",
 	"facts":           "أرقام الجهاز المطلقة: الرام كلها وفاضيها، كل قرص بحجمه وفاضيه، وعدد بنود بدء التشغيل (قراءة فقط، أرقام فقط بلا أي اسم برنامج)",
 	"repair-list":     "قايمة بنود الإصلاح بحالتها (قراءة فقط، بأسماء البنود فقط)",
@@ -121,6 +125,7 @@ var cmdTitles = map[string]string{
 	"space-top":            "أكبر مجلدات القرص",
 	"space":                "قياس المساحة الكامل",
 	"reclaim-list":         "خطوات تفضية المساحة",
+	"reclaim-verify":       "تحقق إعدادات ملف الترحيل",
 	"reclaim-apply":        "تنفيذ خطوة تفضية",
 	"facts":                "أرقام الجهاز",
 	"repair-list":          "قايمة بنود الإصلاح",
@@ -188,6 +193,7 @@ var readOnly = map[string]bool{
 	"space": true,
 	// 1.4.81: قايمة خطوات التفضية — قراءة بس (التنفيذ reclaim-apply بكارت).
 	"reclaim-list":   true,
+	"reclaim-verify": true, // 1.4.91: قراءة إعدادات ملف الترحيل
 	"install-advice": true,
 	// 1.4.26: نتيجة آخر نسخة احتياطية — قراءة من الحالة المحفوظة، مابتغيّرش حاجة.
 	"backup-progress": true,
@@ -710,8 +716,11 @@ func verifyCommand(c *command, now time.Time) error {
 	if _, ok := allowedCmds[c.Cmd]; !ok {
 		return fmt.Errorf("أمر غير مسموح: %q", c.Cmd)
 	}
-	if c.Ver != version {
-		return errors.New("الأمر متوقع لنسخة أخرى من البرنامج")
+	// 1.4.91: ممنوع مطابقة النسخة بالحرف. كانت بتخلي أي أمر جاي من نسخة
+	// مختلفة يترفض في صمت (ده اللي عمل سكوت الليلة كلها). الأمان مش هنا:
+	// التوقيع + معرّف الجهاز + الانتهاء + منع التكرار هما اللي بيحميّوا.
+	if !reVer.MatchString(strings.TrimSpace(c.Ver)) {
+		return errors.New("نسخة الأمر غير صالحة")
 	}
 	// أ٣ (مراجعة أنيسة): معرّف الجهاز إلزامي في كل أمر، مش أوامر التغيير بس.
 	// قبل كده أمر قراءة موقّع واحد كان بيمشي على أي جهاز لمدة ١٠ دقايق.
@@ -1777,6 +1786,17 @@ func runCommand(c *command) (map[string]any, error) {
 			items = append(items, a)
 		}
 		return map[string]any{"items": items, "drive": sysDriveLetter()}, nil
+	case "reclaim-verify":
+		// 1.4.91: سطر التحقق نفسه متاح عن بُعد — قراءة بس.
+		v, verr := pagefileSettingsProbe()
+		if verr != nil {
+			return nil, verr
+		}
+		verdict := "منقول"
+		if e := pagefileVerdict(v); e != nil {
+			verdict = "مش منقول: " + e.Error()
+		}
+		return map[string]any{"settings": v, "verdict": verdict, "drive": sysDriveLetter()}, nil
 	case "reclaim-apply":
 		res := reclaimRunOne(c.Arg)
 		return map[string]any{"result": res}, nil

@@ -151,6 +151,24 @@ try {
 }`
 }
 
+// pagefileSettingsProbe (1.4.91): قراءة إعدادات ملف الترحيل من المصدرين —
+// قراءة بس، عشان سطر التحقق يبقى متاح عن بُعد مش في سجل الجهاز لوحده.
+func pagefileSettingsProbe() (string, error) {
+	script := `$reg = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'
+$c = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like "$env:SystemDrive:*" })
+$d = @(Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -like 'D:*' })
+$pf = @(Get-ItemProperty -Path $reg -Name PagingFiles -ErrorAction SilentlyContinue).PagingFiles | Where-Object { $_ }
+$pfC = @($pf | Where-Object { $_ -like "$env:SystemDrive\*" })
+$pfD = @($pf | Where-Object { $_ -like 'D:*' })
+'ond=' + $d.Count + ' onc=' + $c.Count + ' regd=' + $pfD.Count + ' regc=' + $pfC.Count`
+	out, code := reclaimPSRaw(script, 60*time.Second)
+	v := pagefileVerifyLine(out)
+	if v == "" {
+		return "", errString("مفيش رد من ويندوز (" + itoa(code) + ")")
+	}
+	return v, nil
+}
+
 // pagefileVerifyLine: سطر التحقق اللي السكربت بيرجّعه، للعرض في الخطوات.
 func pagefileVerifyLine(out string) string {
 	for _, ln := range strings.Split(out, "\n") {
