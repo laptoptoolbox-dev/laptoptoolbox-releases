@@ -67,30 +67,91 @@ func lcuDialogPage(updateID string) (string, error) {
 	return string(b), nil
 }
 
-// ssuResolveWindows: البحث عن أحدث حزمة SSU رسمية لهذه العائلة، ثم رابط تنزيلها
-// وبصمة الكتالوج. لا شيء يُنزَّل هنا.
-func ssuResolveWindows(build int, phrase string) (ssuArtifact, error) {
-	q := lcuCatalogBase + "/Search.aspx?q=" + url.QueryEscape("Servicing Stack Update "+phrase)
-	page, err := lcuGet(q)
+// ssuPendingSSUKB: رقم KB لتحديث Servicing Stack المعلّق على الجهاز، من وكيل
+// Windows Update نفسه — أي من مايكروسوفت مباشرة، لا من تخمين.
+func ssuPendingSSUKB() (string, error) {
+	script := `$ErrorActionPreference='Stop'
+try {
+  $s = New-Object -ComObject Microsoft.Update.Session
+  $r = $s.CreateUpdateSearcher().Search("IsInstalled=0 and Type='Software'")
+  $out = @()
+  for ($i=0; $i -lt $r.Updates.Count; $i++) {
+    $u = $r.Updates.Item($i)
+    if ($u.Title -match 'Servicing Stack') { $out += ($u.KBArticleIDs -join ',') }
+  }
+  'KB=' + ($out -join ';')
+} catch { 'ERR:' + $_.Exception.Message }`
+	out, code := runPSRaw(script, 3*time.Minute)
+	out = strings.TrimSpace(out)
+	if strings.HasPrefix(out, "ERR:") {
+		return "", errors.New("تعذّر سؤال Windows Update: " + lastN(out, 200))
+	}
+	i := strings.Index(out, "KB=")
+	if i < 0 {
+		return "", errors.New("رد غير مفهوم من Windows Update (كود " + itoa(code) + ")")
+	}
+	list := strings.TrimSpace(out[i+3:])
+	if list == "" {
+		return "", nil
+	}
+	for _, kb := range strings.Split(list, ";") {
+		for _, one := range strings.Split(kb, ",") {
+			one = strings.TrimSpace(one)
+			if one != "" {
+				return one, nil
+			}
+		}
+	}
+	return "", nil
+}
+
+// ssuResolveByKB: حزمة SSU رسمية برقم الـKB من الكتالوج.
+func ssuResolveByKB(kb string) (ssuArtifact, error) {
+	page, err := lcuGet(lcuCatalogBase + "/Search.aspx?q=" + url.QueryEscape("KB"+kb))
 	if err != nil {
 		return ssuArtifact{}, errors.New("تعذّر فتح صفحة الكتالوج: " + err.Error())
 	}
 	rows := parseSSUCatalogRows(page)
-	row, ok, why := pickSSURow(rows, phrase)
-	if !ok {
-		return ssuArtifact{}, errors.New(why)
+	var best catalogRow
+	for _, r := range rows {
+		t := ssuNormTitle(r.Title)
+		if !strings.Contains(t, "servicing stack") || !strings.Contains(t, "kb"+strings.ToLower(kb)) {
+			continue
+		}
+		if !strings.Contains(t, "x64-based") {
+			continue
+		}
+		best = r
+		break
 	}
-	dlg, err := lcuDialogPage(row.UpdateID)
+	if best.UpdateID == "" {
+		return ssuArtifact{}, errors.New("الكتالوج لا يعرض حزمة SSU للرقم KB" + kb + " لهذه المعمارية")
+	}
+	dlg, err := lcuDialogPage(best.UpdateID)
 	if err != nil {
-		return ssuArtifact{}, errors.New("تعذّر قراءة صفحة التنزيل من الكتالوج: " + err.Error())
+		return ssuArtifact{}, errors.New("تعذّرت قراءة صفحة التنزيل من الكتالوج: " + err.Error())
 	}
 	dl, digest, name := parseSSUDialog(dlg)
-	kb := ssuKBFromTitle(row.Title)
 	if err := checkMsuURL(dl, kb); err != nil {
 		return ssuArtifact{}, err
 	}
-	return ssuArtifact{KB: kb, UpdateID: row.UpdateID, Title: row.Title, URL: dl,
-		FileName: name, CatalogSHA1: digest, CatalogSize: row.Size}, nil
+	return ssuArtifact{KB: kb, UpdateID: best.UpdateID, Title: best.Title, URL: dl,
+		FileName: name, CatalogSHA1: digest, CatalogSize: best.Size}, nil
+}
+
+// ssuResolveWindows: أي حزمة SSU رسمية تُنزَّل؟
+//  ١. رقم الـKB من Windows Update نفسه (المصدر الذي يعرف ما ينقص الجهاز).
+//  ٢. إن لم يكن هناك تحديث معلّق: لا شيء يُنزَّل، ويُقال ذلك صراحةً — لا تثبيت
+//     تحديث نظام لا حاجة له.
+func ssuResolveWindows(build int, phrase string) (ssuArtifact, error) {
+	kb, err := ssuPendingSSUKB()
+	if err != nil {
+		return ssuArtifact{}, err
+	}
+	if kb == "" {
+		return ssuArtifact{}, errors.New("لا يوجد تحديث Servicing Stack معلّق على هذا الجهاز حسب Windows Update، فلا شيء يُنزَّل")
+	}
+	return ssuResolveByKB(kb)
 }
 
 // ssuSigCheck: توقيع الملف — الحالة والجهة الموقّعة.

@@ -216,12 +216,28 @@ func TestSSUFixNotApplicableIsNotFailure(t *testing.T) {
 	// 0x800F081E: الحزمة غير منطبقة (الـSSU المثبت أحدث). مش فشل، ومفيش رجوع.
 	f := &fakeSSU{codes: []int{50, 0}, installed: []string{"10.0.19045.7000", "10.0.19045.7000"},
 		verify: goodVerify(), installC: 2148468766, pkg: "p"}
-	r := ssuSelfHeal(f.seams(), lcuDefaultKB)
+	r := ssuSelfHeal(f.seams(), "9999999")
 	if r.Verdict != "fixed" {
 		t.Fatalf("حزمة غير منطبقة ثم نجاح = fixed، طلع %q (%s)", r.Verdict, r.Why)
 	}
 	if len(f.removed) != 0 {
 		t.Fatal("فيه رجوع والحالة مش فشل")
+	}
+}
+
+func TestSSUFixStopsWhenInstalledSSUIsAlreadyEnough(t *testing.T) {
+	// النسخة المثبتة كافية للحزمة: الكود 50 سببه شيء آخر، ولا يجوز تثبيت
+	// تحديث نظام لا حاجة له.
+	f := &fakeSSU{codes: []int{50}, installed: []string{"10.0.19045.7000"}, verify: goodVerify()}
+	r := ssuSelfHeal(f.seams(), lcuDefaultKB)
+	if r.Verdict != "blocked" {
+		t.Fatalf("لازم يتوقف، طلع %q", r.Verdict)
+	}
+	if len(f.installed_) != 0 {
+		t.Fatal("ثبّت تحديثًا لا حاجة له")
+	}
+	if !strings.Contains(r.Why, "كافية") || !strings.Contains(r.Why, "شيء آخر") {
+		t.Fatalf("السبب لازم ينفي علاقة الـSSU بالكود 50: %q", r.Why)
 	}
 }
 

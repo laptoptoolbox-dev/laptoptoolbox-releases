@@ -40,15 +40,30 @@ func TestWindowsInstallReadersSSUFixCatalog(t *testing.T) {
 	}
 	t.Logf("REAL-WINDOWS ssu installed=%s build=%d revision=%d", v, build, rev)
 
-	phrase, okP := ssuPhraseWindows(build)
-	if !okP || phrase == "" {
-		t.Fatalf("لا توجد عبارة منتج لعائلة البناء %d", build)
-	}
-	t.Logf("REAL-WINDOWS ssu phrase=%q", phrase)
-
-	art, err := ssuResolveWindows(build, phrase)
+	// ١) سؤال Windows Update نفسه: هل هناك SSU معلّق على هذا الجهاز؟
+	kb, err := ssuPendingSSUKB()
 	if err != nil {
-		t.Fatalf("تعذّر إيجاد حزمة SSU في كتالوج مايكروسوفت: %v", err)
+		t.Fatalf("تعذّر سؤال Windows Update عن تحديث Servicing Stack: %v", err)
+	}
+	t.Logf("REAL-WINDOWS ssu pending-kb=%q", kb)
+	if kb == "" {
+		// جهاز محدّث: السلوك الصحيح أن يقول البرنامج «لا شيء يُنزَّل» ولا يثبّت
+		// تحديث نظام لا حاجة له. أي تنزيل هنا عيب، لا إنجاز.
+		if _, err := ssuResolveWindows(build, "x"); err == nil {
+			t.Fatal("لا يوجد SSU معلّق ومع ذلك قال المسار إن هناك حزمة تُنزَّل")
+		} else {
+			t.Logf("REAL-WINDOWS ssu resolve-refused=%q", err.Error())
+			if !strings.Contains(err.Error(), "لا يوجد تحديث Servicing Stack معلّق") {
+				t.Fatalf("سبب الرفض غير واضح: %v", err)
+			}
+		}
+		return
+	}
+
+	// ٢) حزمة حقيقية: كتالوج → تنزيل → فحص كامل.
+	art, err := ssuResolveByKB(kb)
+	if err != nil {
+		t.Fatalf("تعذّر إيجاد حزمة SSU للرقم KB%s: %v", kb, err)
 	}
 	t.Logf("REAL-WINDOWS ssu catalog kb=%s size=%d title=%q", art.KB, art.CatalogSize, art.Title)
 	t.Logf("REAL-WINDOWS ssu url=%s", art.URL)
@@ -58,7 +73,6 @@ func TestWindowsInstallReadersSSUFixCatalog(t *testing.T) {
 	if art.CatalogSHA1 == "" {
 		t.Fatal("الكتالوج لم يعطِ بصمة للملف، ولا يجوز التثبيت بلا بصمة")
 	}
-
 	path, err := ssuDownloadArtifact(art, t.TempDir())
 	if err != nil {
 		t.Fatalf("فشل التنزيل: %v", err)
@@ -69,27 +83,15 @@ func TestWindowsInstallReadersSSUFixCatalog(t *testing.T) {
 	}
 	t.Logf("REAL-WINDOWS ssu verify size=%d sizeOk=%v sha1Ok=%v sha256=%s sigOk=%v subject=%q",
 		ver.Size, ver.SizeOK, ver.SHA1OK, ver.SHA256, ver.SigOK, ver.SigSubject)
-	if !ver.SizeOK {
-		t.Fatalf("حجم الملف لا يطابق الكتالوج: %d مقابل %d", ver.Size, art.CatalogSize)
-	}
-	if !ver.SHA1OK {
-		t.Fatal("بصمة الملف لا تطابق بصمة الكتالوج")
-	}
-	if !ver.SigOK {
-		t.Fatalf("توقيع الملف ليس توقيع مايكروسوفت صالحًا: %q", ver.SigSubject)
-	}
-	if !ver.LooksMSU {
-		t.Fatal("الملف ليس بملف MSU")
+	if !ver.SizeOK || !ver.SHA1OK || !ver.SigOK || !ver.LooksMSU {
+		t.Fatalf("الملف لم يجتز الفحص: size=%v sha1=%v sig=%v msu=%v", ver.SizeOK, ver.SHA1OK, ver.SigOK, ver.LooksMSU)
 	}
 	if len(ver.SHA256) != 64 {
 		t.Fatalf("بصمة SHA-256 غير صالحة: %q", ver.SHA256)
 	}
-
-	// تثبيت حقيقي: النتيجة تُسجَّل كما هي، ولا ادعاء نجاح.
 	code, out := runDism(dismInstallArgs(path)...)
-	t.Logf("REAL-WINDOWS ssu install code=%d arabic=%q out=%q", code, ssuCodeArabic(code), lastN(strings.TrimSpace(out), 500))
+	t.Logf("REAL-WINDOWS ssu install code=%d arabic=%q out=%q", code, ssuCodeArabic(code), lastN(strings.TrimSpace(out), 400))
 	if okc, _ := ssuInstallCodeOK(code); !okc && !ssuNotApplicable(code) {
-		// فشل حقيقي: لازم يكون له تفسير عربي مكتوب، مش كود خام.
 		if strings.HasPrefix(ssuCodeArabic(code), "كود ") {
 			t.Fatalf("فشل تثبيت من غير تفسير عربي معروف: %d", code)
 		}
@@ -109,20 +111,31 @@ func TestWindowsInstallReadersSSUFixChain(t *testing.T) {
 		}
 		return 0, "إعادة المحاولة بعد التثبيت"
 	}
-	r := ssuSelfHeal(seams, lcuDefaultKB)
+	r := ssuSelfHeal(seams, "9999999") // حزمة بلا حد أدنى موثّق: المسار يمشي على حقيقته
 	for _, s := range r.Steps {
 		t.Logf("REAL-WINDOWS ssu-fix step: %s", s)
 	}
 	t.Logf("REAL-WINDOWS ssu-fix verdict=%s installCode=%d retryCode=%d moved=%v before=%q after=%q sha256=%s",
 		r.Verdict, r.InstallCode, r.RetryCode, r.Moved, r.InstalledBefore, r.InstalledAfter, r.SHA256)
-	if r.Verdict != "fixed" {
-		t.Fatalf("المسار الكامل لم ينجح: %s — %s", r.Verdict, r.Why)
-	}
-	if r.SHA256 == "" || !r.SigOK {
-		t.Fatalf("المسار قال تم من غير فحص كامل: sha256=%q sig=%v", r.SHA256, r.SigOK)
-	}
-	if len(r.Steps) < 6 {
-		t.Fatalf("الخطوات ناقصة: %v", r.Steps)
+	switch r.Verdict {
+	case "fixed":
+		if r.SHA256 == "" || !r.SigOK {
+			t.Fatalf("المسار قال تم من غير فحص كامل: sha256=%q sig=%v", r.SHA256, r.SigOK)
+		}
+		if len(r.Steps) < 6 {
+			t.Fatalf("الخطوات ناقصة: %v", r.Steps)
+		}
+	case "blocked":
+		// جهاز محدّث: لا يوجد SSU معلّق، والسلوك الصحيح أن يتوقف بلا تنزيل ولا
+		// تثبيت. أي «تم» هنا سيكون ادّعاءً كاذبًا.
+		if !strings.Contains(r.Why, "لا يوجد تحديث Servicing Stack معلّق") {
+			t.Fatalf("توقف بسبب غير متوقع: %s", r.Why)
+		}
+		if r.InstallCode != -1 || r.RetryCode != -1 {
+			t.Fatalf("توقف ومع ذلك نادى التثبيت أو إعادة المحاولة: install=%d retry=%d", r.InstallCode, r.RetryCode)
+		}
+	default:
+		t.Fatalf("حكم غير متوقع: %s — %s", r.Verdict, r.Why)
 	}
 }
 

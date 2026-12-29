@@ -160,8 +160,8 @@ func pickSSURow(rows []catalogRow, phrase string) (catalogRow, bool, string) {
 	var best catalogRow
 	bestKey := -1
 	for _, r := range rows {
-		t := strings.ToLower(r.Title)
-		if !strings.Contains(t, strings.ToLower(phrase)) {
+		t := ssuNormTitle(r.Title)
+		if !strings.Contains(t, ssuNormTitle(phrase)) {
 			why = "الحزمة ليست لنفس نسخة ويندوز (" + phrase + ")"
 			continue
 		}
@@ -191,6 +191,15 @@ func pickSSURow(rows []catalogRow, phrase string) (catalogRow, bool, string) {
 		return catalogRow{}, false, why
 	}
 	return best, true, ""
+}
+
+// ssuNormTitle: توحيد شكل العنوان قبل المقارنة — الكتالوج يكتب
+// «Windows 11, version 24H2» بفاصلة وبحروف صغيرة، ولا يصح أن تفشل المقارنة بسببها.
+func ssuNormTitle(s string) string {
+	s = strings.ToLower(s)
+	s = strings.ReplaceAll(s, ",", " ")
+	s = strings.ReplaceAll(s, "  ", " ")
+	return strings.TrimSpace(s)
 }
 
 // ssuKBFromTitle: رقم الـKB من عنوان الحزمة.
@@ -335,6 +344,17 @@ func ssuSelfHeal(s ssuFixSeams, kb string) ssuFixReport {
 	}
 	req, known := lcuSSURequirement[strings.TrimSpace(kb)]
 	r.Required, r.RequirementKnown = req, known
+	if known && r.BeforeMeasured {
+		if ok, _ := ssuVerdictForKB(kb, r.InstalledBefore); ok {
+			// النسخة المثبتة كافية للحزمة: سبب الكود 50 ليس الـSSU، ولا يجوز
+			// تثبيت تحديث نظام لا حاجة له.
+			r.Verdict = "blocked"
+			r.Why = "نسخة Servicing Stack على الجهاز (" + r.InstalledBefore + ") كافية لحزمة KB" + kb +
+				" التي تحتاج " + req + "، فسبب الكود 50 شيء آخر، ولم يُنزَّل أو يُثبَّت أي تحديث."
+			r.step(r.Why)
+			return r
+		}
+	}
 	if known {
 		r.Why = ssuRequirementLine(kb, r.InstalledBefore, req)
 	} else {
