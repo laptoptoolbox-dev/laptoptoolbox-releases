@@ -102,7 +102,7 @@ func TestWindowsInstallReadersSSUFixChain(t *testing.T) {
 	if os.Getenv("LTB_WIN_READERS") != "1" {
 		t.Skip("يُشغَّل فقط مع LTB_WIN_READERS=1")
 	}
-	seams := ssuFixSeamsWindows()
+	seams := ssuFixSeamsWindows("9999999")
 	first := true
 	seams.RunOp = func() (int, string) {
 		if first {
