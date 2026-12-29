@@ -75,10 +75,6 @@ func (f *fakeSSU) seams() ssuFixSeams {
 			f.installed_ = append(f.installed_, path)
 			return f.installC, "نص التثبيت"
 		},
-		Remove: func(pkg string) (int, string) {
-			f.removed = append(f.removed, pkg)
-			return f.removeC, "نص الإزالة"
-		},
 		SSUPkg: func() string {
 			f.pkgCalls++
 			if f.pkgSame {
@@ -181,30 +177,30 @@ func TestSSUFixCatalogMissingBlocks(t *testing.T) {
 	}
 }
 
-func TestSSUFixRetryFailsRollsBack(t *testing.T) {
+func TestSSUFixRetryFailsNeverRemovesPackage(t *testing.T) {
+	// تثبيت ناجح ثم إعادة محاولة فاشلة: مفيش إزالة، والحكم needs-manual.
 	f := &fakeSSU{codes: []int{50, 50}, installed: []string{"10.0.19045.6000", "10.0.19045.6200"},
-		verify: goodVerify(), installC: 0, removeC: 0, pkg: "Package_for_ServicingStack_6200~amd64~~19041.6200.1.1"}
-	r := ssuSelfHeal(f.seams(), lcuDefaultKB)
-	if r.Verdict != "rolled-back" || !r.RolledBack {
-		t.Fatalf("فشل بعد التثبيت لازم يرجّع: %q rolled=%v", r.Verdict, r.RolledBack)
+		verify: goodVerify(), installC: 0, pkg: "Package_for_ServicingStack_6200~amd64~~19041.6200.1.1"}
+	r := ssuSelfHeal(f.seams(), "9999999")
+	if r.Verdict != "needs-manual" {
+		t.Fatalf("لازم needs-manual، طلع %q (%s)", r.Verdict, r.Why)
 	}
-	if len(f.removed) != 1 || f.removed[0] != f.pkg {
-		t.Fatalf("الرجوع اتنادى على %v", f.removed)
+	if r.RolledBack {
+		t.Fatal("ادّعى رجوع")
 	}
-	if !strings.Contains(r.Why, "رجع") {
-		t.Fatalf("السبب لازم يقول إن البرنامج رجع: %q", r.Why)
+	if !strings.Contains(r.Why, "مابيمسحش") {
+		t.Fatalf("السبب لازم يقول إنه مابيمسحش: %q", r.Why)
+	}
+	if txt := ssuFixText(r); strings.Contains(txt, "فشل الإصلاح") || !strings.Contains(txt, "اتثبت") {
+		t.Fatalf("النص لازم يقول إن الـSSU اتثبت: %q", txt)
 	}
 }
 
-func TestSSUFixRollbackFailureIsReported(t *testing.T) {
-	f := &fakeSSU{codes: []int{50, 50}, installed: []string{"10.0.19045.6000", "10.0.19045.6200"},
-		verify: goodVerify(), installC: 0, removeC: 5, pkg: "Package_for_ServicingStack_6200~amd64~~19041.6200.1.1"}
-	r := ssuSelfHeal(f.seams(), lcuDefaultKB)
-	if r.Verdict != "failed" || r.RolledBack {
-		t.Fatalf("فشل الرجوع مايتقالش عنه رجع: %q rolled=%v", r.Verdict, r.RolledBack)
-	}
-	if !strings.Contains(r.Why, "فشل الرجوع") {
-		t.Fatalf("السبب لازم يذكر فشل الرجوع: %q", r.Why)
+func TestSSUFixRebootTextSaysInstalledNotFailed(t *testing.T) {
+	r := ssuFixReport{Verdict: "needs-reboot", Why: "الـSSU اتثبت ويحتاج ريستارت."}
+	txt := ssuFixText(r)
+	if strings.Contains(txt, "فشل") || !strings.Contains(txt, "إعادة تشغيل") {
+		t.Fatalf("نص needs-reboot غلط: %q", txt)
 	}
 }
 
@@ -259,22 +255,17 @@ func TestSSUFixRebootInstallNeverRollsBack(t *testing.T) {
 	}
 }
 
-func TestSSUFixRollbackOnlyForThePackageItInstalled(t *testing.T) {
-	// اسم الحزمة ما اتغيّرش بعد التثبيت: مفيش دليل إن البرنامج ثبّت حزمة جديدة،
-	// فمفيش إزالة.
+func TestSSUFixNeverCallsRemovalEvenWhenPackageUnchanged(t *testing.T) {
+	// اسم الحزمة قبل وبعد التثبيت واحد: برضه مفيش إزالة، ومفيش أي ادعاء رجوع.
 	f := &fakeSSU{codes: []int{50, 50}, installed: []string{"10.0.19045.6000", "10.0.19045.6200"},
-		verify: goodVerify(), installC: 0, removeC: 0,
-		pkg: "Package_for_ServicingStack_6088~amd64~~19041.6088.1.1"}
+		verify: goodVerify(), installC: 0, pkg: "Package_for_ServicingStack_6088~amd64~~19041.6088.1.1"}
 	f.pkgSame = true
 	r := ssuSelfHeal(f.seams(), "9999999")
-	if len(f.removed) != 0 {
-		t.Fatalf("إزالة حزمة ما ثبّتهاش: %v", f.removed)
+	if r.Verdict != "needs-manual" || r.RolledBack {
+		t.Fatalf("لازم needs-manual بلا رجوع: %q rolled=%v", r.Verdict, r.RolledBack)
 	}
-	if r.Verdict != "failed" {
-		t.Fatalf("لازم failed من غير رجوع، طلع %q", r.Verdict)
-	}
-	if !strings.Contains(r.Why, "لم يُرجَع") {
-		t.Fatalf("السبب لازم ينفي الرجوع: %q", r.Why)
+	if !strings.Contains(r.Why, "مابيمسحش") {
+		t.Fatalf("السبب لازم ينفي المسح: %q", r.Why)
 	}
 }
 

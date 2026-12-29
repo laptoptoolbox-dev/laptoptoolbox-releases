@@ -200,11 +200,6 @@ func ssuSSUPackageName() string {
 	return best
 }
 
-// ssuRemovePackage: الرجوع — إزالة الحزمة التي ثبّتها البرنامج.
-func ssuRemovePackage(pkg string) (int, string) {
-	return runDism("/online", "/remove-package", "/packagename:"+pkg, "/quiet", "/norestart")
-}
-
 // ssuDefaultOp: العملية التي فشلت بكود 50 — إعادة تثبيت الحزمة التجميعية التي
 // نزّلها البرنامج. إن لم تكن موجودة فلا ندّعي محاولة.
 func ssuDefaultOp(kb string) (int, string) {
@@ -253,19 +248,24 @@ func ssuDownloadArtifact(a ssuArtifact, dir string) (string, error) {
 	return dst, nil
 }
 
-func ssuFixSeamsWindows() ssuFixSeams {
+func ssuFixSeamsWindows(kb string) ssuFixSeams {
+	if strings.TrimSpace(kb) == "" {
+		kb = lcuDefaultKB
+	}
 	return ssuFixSeams{
 		ReadSSU:  ssuCurrent,
-		RunOp:    func() (int, string) { return ssuDefaultOp(lcuDefaultKB) },
+		RunOp:    func() (int, string) { return ssuDefaultOp(kb) },
 		Resolve:  ssuResolveWindows,
 		Download: ssuDownloadArtifact,
 		Verify: func(path string, a ssuArtifact) (ssuVerified, error) {
 			return ssuVerifyFile(path, a, ssuSigCheck, msuSHA256)
 		},
 		Install: func(path string) (int, string) { return runDism(dismInstallArgs(path)...) },
-		Remove:  ssuRemovePackage,
 		SSUPkg:  ssuSSUPackageName,
 	}
 }
 
-func init() { ssuFixDefault = ssuFixSeamsWindows }
+func init() {
+	ssuFixDefault = func() ssuFixSeams { return ssuFixSeamsWindows(lcuDefaultKB) }
+	ssuFixSeamsFor = ssuFixSeamsWindows
+}

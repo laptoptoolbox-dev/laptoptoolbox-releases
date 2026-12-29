@@ -62,7 +62,6 @@ type ssuFixSeams struct {
 	Download func(a ssuArtifact, dir string) (string, error)
 	Verify   func(path string, a ssuArtifact) (ssuVerified, error)
 	Install  func(path string) (int, string)
-	Remove   func(pkg string) (int, string)
 	SSUPkg   func() string
 	Now      func() time.Time
 }
@@ -93,7 +92,7 @@ type ssuFixReport struct {
 	RetryCode        int      `json:"retryCode"`
 	RetryOK          bool     `json:"retryOk"`
 	NeedsReboot      bool     `json:"needsReboot"`
-	RolledBack       bool     `json:"rolledBack"`
+	RolledBack       bool     `json:"rolledBack"` // دائمًا false: لا إزالة لأي حزمة SSU
 	RollbackCode     int      `json:"rollbackCode"`
 	Steps            []string `json:"steps"`
 }
@@ -318,7 +317,7 @@ func ssuRequirementLine(kb, installed, required string) string {
 
 // ssuSelfHeal: المسار الكامل. يبدأ بالمحاولة كما هي: إن لم تكن فشلًا بكود 50
 // فلا شيء يُنزَّل ولا يُثبَّت. إن كانت 50 يمشي في المسار كاملًا وينتهي بحكم
-// واحد من: not-needed / fixed / blocked / failed / rolled-back.
+// واحد من: not-needed / fixed / blocked / needs-reboot / needs-manual / failed.
 func ssuSelfHeal(s ssuFixSeams, kb string) ssuFixReport {
 	now := time.Now
 	if s.Now != nil {
@@ -426,12 +425,13 @@ func ssuSelfHeal(s ssuFixSeams, kb string) ssuFixReport {
 		return r
 	}
 
-	// اسم حزمة الـSSU قبل التثبيت: الرجوع لا يكون إلا عن حزمة ثبّتها البرنامج
-	// فعليًا، أي التي تغيّر اسمها بعده.
+	// اسم حزمة الـSSU قبل التثبيت — يُسجَّل للتقرير فقط، ولا يُستخدم في أي إزالة
+	// لأن البرنامج لا يمسح حزم SSU في أي حال.
 	pkgBefore := ""
 	if s.SSUPkg != nil {
 		pkgBefore = s.SSUPkg()
 	}
+	_ = pkgBefore
 	code, iout := s.Install(path)
 	r.InstallCode = code
 	r.step("التثبيت: " + ssuCodeArabic(code) + firstOutNote(iout))
@@ -472,36 +472,18 @@ func ssuSelfHeal(s ssuFixSeams, kb string) ssuFixReport {
 		return r
 	}
 
-	// فشلت المحاولة الثانية: الرجوع عن كل ما ثُبِّت.
+	// فشلت المحاولة الثانية بعد تثبيت ناجح: لا إزالة لأي حزمة SSU في أي حال.
+	// إزالة SSU إجراء لا يعيده ويندوز بأمان، وحزمة أحدث على الجهاز ليست ضررًا.
 	if !installedSomething {
 		r.Verdict = "failed"
 		r.Why += " وفشلت إعادة المحاولة أيضًا (" + ssuCodeArabic(retry) +
-			")، ولم يكن الـSSU قد ثُبِّت فعلًا فلم يكن هناك ما يُرجَع."
+			")، ولم يكن الـSSU قد ثُبِّت فعلًا، فلم يتغيّر شيء في النظام."
 		return r
 	}
-	pkg := ""
-	if s.SSUPkg != nil {
-		pkg = s.SSUPkg()
-	}
-	if pkg == "" || pkg == pkgBefore {
-		r.Verdict = "failed"
-		r.Why += " وفشلت إعادة المحاولة (" + ssuCodeArabic(retry) +
-			")، وتعذّر تحديد حزمة SSU جديدة ثبّتها البرنامج، فلم يُرجَع عن أي حزمة."
-		return r
-	}
-	r.step("حزمة الـSSU التي ثبّتها البرنامج: " + pkg + " (قبل: " + pkgBefore + ")")
-	rcode, rmout := s.Remove(pkg)
-	r.RollbackCode = rcode
-	r.step("الرجوع: إزالة " + pkg + " — " + ssuCodeArabic(rcode) + firstOutNote(rmout))
-	if ok, _ := ssuInstallCodeOK(rcode); ok {
-		r.RolledBack = true
-		r.Verdict = "rolled-back"
-		r.Why += " وفشلت إعادة المحاولة (" + ssuCodeArabic(retry) + ")، فرجع البرنامج عن تثبيت الـSSU."
-		return r
-	}
-	r.Verdict = "failed"
-	r.Why += " وفشلت إعادة المحاولة (" + ssuCodeArabic(retry) + ")، وفشل الرجوع أيضًا (" +
-		ssuCodeArabic(rcode) + ")."
+	r.Verdict = "needs-manual"
+	r.Why += " الـSSU اتثبت خلاص، وإعادة المحاولة لسه بترجع " + ssuCodeArabic(retry) +
+		"، فالمطلوب تدخل يدوي (ريستارت أو مراجعة سجل ويندوز). البرنامج مابيمسحش أي حزمة SSU في أي حال."
+	r.step("لا إزالة لأي حزمة SSU: الحزمة المثبتة تبقى كما هي.")
 	return r
 }
 
@@ -531,8 +513,10 @@ func ssuFixText(r ssuFixReport) string {
 		return "تم: نُزِّل تحديث Servicing Stack الرسمي وتحقّق توقيعه وبصمته، ثم قُبلت الحزمة."
 	case "not-needed":
 		return "لا حاجة: " + r.Why
-	case "rolled-back":
-		return "لم ينجح الإصلاح: " + r.Why
+	case "needs-reboot":
+		return "الـSSU اتثبت، والخطوة اللي فاضلة إعادة تشغيل الجهاز. البرنامج مابيمسحش أي حزمة."
+	case "needs-manual":
+		return "الـSSU اتثبت، وإعادة المحاولة لسه بتفشل — محتاج تدخل يدوي. البرنامج مابيمسحش أي حزمة SSU."
 	case "blocked":
 		return "لم يُثبَّت شيء: " + r.Why
 	}
@@ -541,6 +525,9 @@ func ssuFixText(r ssuFixReport) string {
 
 // ssuFixDefaults: الحالات الافتراضية تُبنى في ملفات المنصّة.
 var ssuFixDefault func() ssuFixSeams
+
+// ssuFixSeamsFor: نفس الـKB اللي جاي من الطلب يُستخدم في إعادة المحاولة كمان.
+var ssuFixSeamsFor func(kb string) ssuFixSeams
 
 // registerSSUFix: مسارات الإصلاح الذاتي.
 // GET  /api/ssu/fix/plan — قراءة فقط: النسخة واللازم والسبب.
@@ -586,7 +573,11 @@ func registerSSUFix(mux *http.ServeMux) {
 		if kb == "" {
 			kb = lcuDefaultKB
 		}
-		rep := ssuSelfHeal(ssuFixDefault(), kb)
+		seams := ssuFixDefault()
+		if ssuFixSeamsFor != nil {
+			seams = ssuFixSeamsFor(kb)
+		}
+		rep := ssuSelfHeal(seams, kb)
 		js(w, map[string]any{"ok": rep.Verdict == "fixed" || rep.Verdict == "not-needed",
 			"report": rep, "text": ssuFixText(rep)})
 	}))
