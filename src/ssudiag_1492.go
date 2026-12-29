@@ -33,7 +33,8 @@ type ssuDiagReport struct {
 	Verdict          string `json:"verdict"`
 }
 
-// buildSSUDiag: القراءة الكاملة. لا تنزيل ولا تثبيت ولا كتابة على النظام.
+// buildSSUDiag: القراءة الكاملة. لا تنزيل ولا تثبيت ولا كتابة على النظام،
+// ولا استنتاج لسبب الكود 50: السبب لا يُعرف إلا من محاولة تثبيت فعلية.
 func buildSSUDiag() ssuDiagReport {
 	kb := lcuDefaultKB
 	r := ssuDiagReport{At: time.Now().UTC().Format(time.RFC3339), KB: kb}
@@ -43,32 +44,37 @@ func buildSSUDiag() ssuDiagReport {
 	req, known := lcuSSURequirement[kb]
 	r.Required, r.RequirementKnown = req, known
 	if r.Measured && known {
-		ok, why := ssuVerdictForKB(kb, r.Installed)
+		ok, _ := ssuVerdictForKB(kb, r.Installed)
 		r.Sufficient, r.SufficientKnown = ok, true
-		if !ok {
-			r.Verdict = ssuRequirementLine(kb, r.Installed, req) + " " + why
-		}
 	}
 	if pkb, err := ssuPendingSSUKB(); err != nil {
 		r.PendingErr = err.Error()
 	} else {
 		r.PendingSSUKB, r.PendingMeasured = pkb, true
 	}
-	if r.Verdict == "" {
-		switch {
-		case !r.Measured:
-			r.Verdict = "نسخة Servicing Stack غير مقروءة على هذا النظام، فلا حكم."
-		case !r.SufficientKnown:
-			r.Verdict = "لا يوجد حد أدنى موثّق للـSSU لهذه الحزمة، فلا حكم."
-		case r.Sufficient && r.PendingSSUKB == "":
-			r.Verdict = "نسخة Servicing Stack كافية للحزمة، وWindows Update لا يرى أي تحديث SSU معلّق — فسبب الكود 50 ليس الـSSU."
-		case r.Sufficient:
-			r.Verdict = "نسخة Servicing Stack كافية للحزمة، لكن Windows Update يرى تحديث SSU معلّقًا (KB" + r.PendingSSUKB + ")."
+	parts := []string{"القياسات: نسخة الـSSU " + valueOrUnread(r.Installed, r.Measured)}
+	if r.RequirementKnown {
+		parts = append(parts, "الحد الأدنى لحزمة KB"+kb+" هو "+r.Required)
+	} else {
+		parts = append(parts, "لا حد أدنى موثّق لحزمة KB"+kb)
+	}
+	if r.SufficientKnown {
+		if r.Sufficient {
+			parts = append(parts, "النسخة المثبتة تستوفي الحد الأدنى")
+		} else {
+			parts = append(parts, "النسخة المثبتة أقل من الحد الأدنى")
 		}
 	}
-	if !r.PendingMeasured && r.PendingErr != "" && r.Verdict != "" {
-		r.Verdict += " تعذّر سؤال Windows Update: " + r.PendingErr
+	switch {
+	case !r.PendingMeasured && r.PendingErr != "":
+		parts = append(parts, "تعذّر سؤال Windows Update: "+r.PendingErr)
+	case r.PendingSSUKB == "":
+		parts = append(parts, "Windows Update لا يعرض أي تحديث Servicing Stack معلّق")
+	default:
+		parts = append(parts, "Windows Update يعرض تحديث Servicing Stack معلّقًا برقم KB"+r.PendingSSUKB)
 	}
+	parts = append(parts, "سبب الكود 50 لا يُستنتج من هذه القراءات؛ يُقاس عند محاولة تثبيت فعلية.")
+	r.Verdict = strings.Join(parts, " · ")
 	return r
 }
 

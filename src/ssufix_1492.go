@@ -92,6 +92,7 @@ type ssuFixReport struct {
 	Moved            bool     `json:"moved"`
 	RetryCode        int      `json:"retryCode"`
 	RetryOK          bool     `json:"retryOk"`
+	NeedsReboot      bool     `json:"needsReboot"`
 	RolledBack       bool     `json:"rolledBack"`
 	RollbackCode     int      `json:"rollbackCode"`
 	Steps            []string `json:"steps"`
@@ -425,6 +426,12 @@ func ssuSelfHeal(s ssuFixSeams, kb string) ssuFixReport {
 		return r
 	}
 
+	// اسم حزمة الـSSU قبل التثبيت: الرجوع لا يكون إلا عن حزمة ثبّتها البرنامج
+	// فعليًا، أي التي تغيّر اسمها بعده.
+	pkgBefore := ""
+	if s.SSUPkg != nil {
+		pkgBefore = s.SSUPkg()
+	}
 	code, iout := s.Install(path)
 	r.InstallCode = code
 	r.step("التثبيت: " + ssuCodeArabic(code) + firstOutNote(iout))
@@ -440,7 +447,13 @@ func ssuSelfHeal(s ssuFixSeams, kb string) ssuFixReport {
 		return r
 	}
 	if reboot {
-		r.step("التثبيت يحتاج إعادة تشغيل، ولم تُطلب تلقائيًا.")
+		// إزالة SSU بعد تثبيت ناجح يحتاج ريستارت عمل غير آمن، وويندوز لا يعيده
+		// بأمان. فلا إعادة محاولة ولا رجوع: الحزمة تبقى، والخطوة التالية ريستارت.
+		r.NeedsReboot = true
+		r.Verdict = "needs-reboot"
+		r.Why += " تم تثبيت الـSSU ويحتاج الجهاز إعادة تشغيل. لم تُعَد المحاولة ولم يُرجَع أي شيء قبل الريستارت، والحزمة تبقى كما هي."
+		r.step("التثبيت يحتاج إعادة تشغيل: لا إعادة محاولة ولا رجوع قبل الريستارت.")
+		return r
 	}
 
 	if v, ok := s.ReadSSU(); ok {
@@ -470,12 +483,13 @@ func ssuSelfHeal(s ssuFixSeams, kb string) ssuFixReport {
 	if s.SSUPkg != nil {
 		pkg = s.SSUPkg()
 	}
-	if pkg == "" {
+	if pkg == "" || pkg == pkgBefore {
 		r.Verdict = "failed"
 		r.Why += " وفشلت إعادة المحاولة (" + ssuCodeArabic(retry) +
-			")، وتعذّر تحديد اسم حزمة الـSSU المثبتة للرجوع عنها."
+			")، وتعذّر تحديد حزمة SSU جديدة ثبّتها البرنامج، فلم يُرجَع عن أي حزمة."
 		return r
 	}
+	r.step("حزمة الـSSU التي ثبّتها البرنامج: " + pkg + " (قبل: " + pkgBefore + ")")
 	rcode, rmout := s.Remove(pkg)
 	r.RollbackCode = rcode
 	r.step("الرجوع: إزالة " + pkg + " — " + ssuCodeArabic(rcode) + firstOutNote(rmout))

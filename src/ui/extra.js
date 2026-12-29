@@ -555,6 +555,23 @@ function twice(el, question) {
     }
   }
   window.ssuLoad = ssuLoad;
+  // 1.4.92: زرار الإصلاح الذاتي. الضغطة نفسها هي الموافقة: البرنامج بعدها
+  // ينزّل الـSSU الرسمي ويتحقق من توقيعه وبصمته ويثبّته ويعيد المحاولة.
+  const bssufix = q('#bssufix'), ssufixout = q('#ssufixout');
+  if (bssufix) bssufix.addEventListener('click', async () => {
+    bssufix.disabled = true;
+    if (ssufixout) ssufixout.textContent = 'جاري التنفيذ…';
+    try {
+      const r = await api('/api/ssu/fix?confirm=1', {});
+      const txt = (r && r.text) || (r && r.why) || 'تمت المحاولة.';
+      if (ssufixout) ssufixout.textContent = txt;
+      banner(txt);
+      if (r && r.ok) ssuLoad();
+    } catch (e) {
+      if (ssufixout) ssufixout.textContent = errText(e);
+      banner(errText(e));
+    } finally { bssufix.disabled = false; }
+  });
   if (bwuset) bwuset.addEventListener('click', async () => {
     try {
       const r = await api('/api/windows/update-settings', {});

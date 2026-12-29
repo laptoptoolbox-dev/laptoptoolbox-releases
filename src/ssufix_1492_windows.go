@@ -207,17 +207,25 @@ func ssuRemovePackage(pkg string) (int, string) {
 
 // ssuDefaultOp: العملية التي فشلت بكود 50 — إعادة تثبيت الحزمة التجميعية التي
 // نزّلها البرنامج. إن لم تكن موجودة فلا ندّعي محاولة.
-func ssuDefaultOp() (int, string) {
+func ssuDefaultOp(kb string) (int, string) {
+	// لا بد أن يكون الملف هو الحزمة التجميعية المطلوبة نفسها: اسمه فيه رقم
+	// الـKB، وليس ملف SSU نزّلناه في نفس المجلد.
+	want := "kb" + strings.ToLower(strings.TrimSpace(kb))
 	path := ""
 	if entries, err := os.ReadDir(lcuDir()); err == nil {
 		for _, e := range entries {
-			if strings.HasSuffix(strings.ToLower(e.Name()), ".msu") {
-				path = filepath.Join(lcuDir(), e.Name())
+			name := strings.ToLower(e.Name())
+			if !strings.HasSuffix(name, ".msu") || strings.Contains(name, "ssu") {
+				continue
 			}
+			if want != "" && !strings.Contains(name, want) {
+				continue
+			}
+			path = filepath.Join(lcuDir(), e.Name())
 		}
 	}
 	if path == "" {
-		return -1, "لا توجد حزمة منزّلة لإعادة المحاولة"
+		return -1, "لا توجد حزمة تجميعية منزّلة للرقم KB" + kb + " لإعادة المحاولة"
 	}
 	return runDism(dismInstallArgs(path)...)
 }
@@ -248,7 +256,7 @@ func ssuDownloadArtifact(a ssuArtifact, dir string) (string, error) {
 func ssuFixSeamsWindows() ssuFixSeams {
 	return ssuFixSeams{
 		ReadSSU:  ssuCurrent,
-		RunOp:    ssuDefaultOp,
+		RunOp:    func() (int, string) { return ssuDefaultOp(lcuDefaultKB) },
 		Resolve:  ssuResolveWindows,
 		Download: ssuDownloadArtifact,
 		Verify: func(path string, a ssuArtifact) (ssuVerified, error) {

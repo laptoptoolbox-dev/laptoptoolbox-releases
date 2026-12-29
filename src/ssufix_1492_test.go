@@ -28,7 +28,9 @@ type fakeSSU struct {
 	removeC    int
 	pkg        string
 	removed    []string
+	pkgSame    bool     // اسم الحزمة قبل وبعد التثبيت واحد
 	installed_ []string // مسارات نُودي عليها بالتثبيت
+	pkgCalls   int
 }
 
 func (f *fakeSSU) seams() ssuFixSeams {
@@ -77,7 +79,16 @@ func (f *fakeSSU) seams() ssuFixSeams {
 			f.removed = append(f.removed, pkg)
 			return f.removeC, "نص الإزالة"
 		},
-		SSUPkg: func() string { return f.pkg },
+		SSUPkg: func() string {
+			f.pkgCalls++
+			if f.pkgSame {
+				return "Package_for_ServicingStack_6088~amd64~~19041.6088.1.1"
+			}
+			if f.pkgCalls == 1 {
+				return "Package_for_ServicingStack_6088~amd64~~19041.6088.1.1"
+			}
+			return f.pkg
+		},
 	}
 }
 
@@ -222,6 +233,48 @@ func TestSSUFixNotApplicableIsNotFailure(t *testing.T) {
 	}
 	if len(f.removed) != 0 {
 		t.Fatal("فيه رجوع والحالة مش فشل")
+	}
+}
+
+func TestSSUFixRebootInstallNeverRollsBack(t *testing.T) {
+	// 3010: تم ويحتاج ريستارت. لا إعادة محاولة ولا إزالة — الحزمة تبقى.
+	f := &fakeSSU{codes: []int{50, 50}, installed: []string{"10.0.19045.6000", "10.0.19045.6200"},
+		verify: goodVerify(), installC: 3010, removeC: 0,
+		pkg: "Package_for_ServicingStack_6200~amd64~~19041.6200.1.1"}
+	r := ssuSelfHeal(f.seams(), "9999999")
+	if r.Verdict != "needs-reboot" {
+		t.Fatalf("3010 لازم ينتهي needs-reboot، طلع %q (%s)", r.Verdict, r.Why)
+	}
+	if !r.NeedsReboot {
+		t.Fatal("لازم يقول إنه محتاج ريستارت")
+	}
+	if len(f.removed) != 0 {
+		t.Fatalf("إزالة SSU بعد تثبيت ناجح: %v", f.removed)
+	}
+	if f.opCalls != 1 {
+		t.Fatalf("أعاد المحاولة قبل الريستارت (%d محاولات)", f.opCalls)
+	}
+	if !strings.Contains(r.Why, "إعادة تشغيل") {
+		t.Fatalf("السبب لازم يذكر الريستارت: %q", r.Why)
+	}
+}
+
+func TestSSUFixRollbackOnlyForThePackageItInstalled(t *testing.T) {
+	// اسم الحزمة ما اتغيّرش بعد التثبيت: مفيش دليل إن البرنامج ثبّت حزمة جديدة،
+	// فمفيش إزالة.
+	f := &fakeSSU{codes: []int{50, 50}, installed: []string{"10.0.19045.6000", "10.0.19045.6200"},
+		verify: goodVerify(), installC: 0, removeC: 0,
+		pkg: "Package_for_ServicingStack_6088~amd64~~19041.6088.1.1"}
+	f.pkgSame = true
+	r := ssuSelfHeal(f.seams(), "9999999")
+	if len(f.removed) != 0 {
+		t.Fatalf("إزالة حزمة ما ثبّتهاش: %v", f.removed)
+	}
+	if r.Verdict != "failed" {
+		t.Fatalf("لازم failed من غير رجوع، طلع %q", r.Verdict)
+	}
+	if !strings.Contains(r.Why, "لم يُرجَع") {
+		t.Fatalf("السبب لازم ينفي الرجوع: %q", r.Why)
 	}
 }
 
