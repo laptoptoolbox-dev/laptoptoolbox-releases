@@ -72,6 +72,7 @@ var allowedCmds = map[string]string{
 	// 1.4.81: خطوات التفضية الكبيرة — قايمة قراءة، وتنفيذ بكارت موافقة.
 	"reclaim-list":    "خطوات تفضية المساحة الكبيرة: الإسبات وMSOCache وملف الترحيل — الحجم المقاس وحالة كل خطوة (قراءة فقط)",
 	"reclaim-verify":  "تحقق إعدادات ملف الترحيل: ond/onc/regd/regc من ويندوز والريجستري (قراءة فقط)",
+	"ssu-diag":        "تشخيص كود 50: نسخة SSU المثبتة، المطلوب للحزمة، وهل يوجد SSU معلّق (قراءة فقط)",
 	"reclaim-apply":   "تنفيذ خطوة تفضية واحدة بمعرّفها. بيقف على موافقة المستخدم على الشاشة، وبيرجّع المساحة قبل/بعد",
 	"facts":           "أرقام الجهاز المطلقة: الرام كلها وفاضيها، كل قرص بحجمه وفاضيه، وعدد بنود بدء التشغيل (قراءة فقط، أرقام فقط بلا أي اسم برنامج)",
 	"repair-list":     "قايمة بنود الإصلاح بحالتها (قراءة فقط، بأسماء البنود فقط)",
@@ -126,6 +127,7 @@ var cmdTitles = map[string]string{
 	"space":                "قياس المساحة الكامل",
 	"reclaim-list":         "خطوات تفضية المساحة",
 	"reclaim-verify":       "تحقق إعدادات ملف الترحيل",
+	"ssu-diag":             "تشخيص كود 50",
 	"reclaim-apply":        "تنفيذ خطوة تفضية",
 	"facts":                "أرقام الجهاز",
 	"repair-list":          "قايمة بنود الإصلاح",
@@ -194,6 +196,7 @@ var readOnly = map[string]bool{
 	// 1.4.81: قايمة خطوات التفضية — قراءة بس (التنفيذ reclaim-apply بكارت).
 	"reclaim-list":   true,
 	"reclaim-verify": true, // 1.4.91: قراءة إعدادات ملف الترحيل
+	"ssu-diag":       true, // 1.4.92: تشخيص كود 50 — قراءة بس
 	"install-advice": true,
 	// 1.4.26: نتيجة آخر نسخة احتياطية — قراءة من الحالة المحفوظة، مابتغيّرش حاجة.
 	"backup-progress": true,
@@ -1797,6 +1800,10 @@ func runCommand(c *command) (map[string]any, error) {
 			verdict = "مش منقول: " + e.Error()
 		}
 		return map[string]any{"settings": v, "verdict": verdict, "drive": sysDriveLetter()}, nil
+	case "ssu-diag":
+		// 1.4.92: قراءة بس — نسخة الـSSU، الحد الأدنى، وهل هناك SSU معلّق.
+		r := buildSSUDiag()
+		return map[string]any{"report": r, "text": ssuDiagText(r), "stored": ssuDiagStored()}, nil
 	case "reclaim-apply":
 		res := reclaimRunOne(c.Arg)
 		return map[string]any{"result": res}, nil

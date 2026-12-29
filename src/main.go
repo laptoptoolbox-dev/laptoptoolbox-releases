@@ -2262,6 +2262,9 @@ func newMux(port int) *http.ServeMux {
 		logEv("log-cleared", map[string]any{"files": n})
 		js(w, map[string]any{"ok": true, "files": n})
 	}))
+	// 1.4.92: تشخيص كود 50 تلقائيًا عند الإقلاع — قراءة فقط، بلا أي تغيير على
+	// الجهاز وبلا أي ضغطة من المستخدم. النتيجة تتكتب في السجل وتُحفظ.
+	go ssuDiagStartup()
 	mux.HandleFunc("/api/quit", guard(func(w http.ResponseWriter, r *http.Request) {
 		logEv("app-quit-requested", nil)
 		js(w, map[string]any{"ok": true})

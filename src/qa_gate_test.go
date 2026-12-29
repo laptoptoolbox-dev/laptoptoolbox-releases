@@ -92,6 +92,8 @@ func TestQAEveryNonReadOnlyCommandNeedsClick(t *testing.T) {
 		"reclaim-list": true,
 		// 1.4.91: تحقق إعدادات ملف الترحيل — قراءة بس.
 		"reclaim-verify": true,
+		// 1.4.92: تشخيص كود 50 — نسخة SSU والمطلوب وهل فيه SSU معلّق، قراءة بس.
+		"ssu-diag": true,
 		// 1.4.6: أرقام الجهاز — رام وأقراص وعدد بنود بدء التشغيل، قراءة فقط.
 		"facts": true,
 		// 1.4.7: قايمة بنود الإصلاح — أسماء وحالات بس، قراءة فقط. (التنفيذ
