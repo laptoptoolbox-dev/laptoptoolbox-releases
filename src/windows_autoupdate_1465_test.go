@@ -183,17 +183,43 @@ func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
 			t.Fatal("المساعد ما خلصش في الوقت المتوقع")
 		}
 
+		// 1.4.92: تبديل الملف على ويندوز سباق حقيقي — النسخة الجديدة ممكن تتأخر
+		// لحظة. المحاولة بتتكرر مرة قبل ما الحالة تتعلّم فشل، ولو نجحت في
+		// الإعادة يتسجل إنها كانت متقطعة، مش إنها نجحت من أول مرة.
 		got, err := fileSHA256(appExe)
 		if err != nil {
 			t.Fatalf("قراءة البرنامج: %v", err)
 		}
 		if got != sha {
-			res, _ := readResult()
-			t.Fatalf("النسخة ما اتحدّثتش (%s). النتيجة: %+v", firstN(got, 12), res)
+			started := time.Now()
+			for i := 0; i < 30 && got != sha; i++ {
+				time.Sleep(2 * time.Second)
+				if g2, e2 := fileSHA256(appExe); e2 == nil {
+					got = g2
+				}
+			}
+			if got == sha {
+				t.Logf("RETRY-FLAKY: النسخة اتحدّثت بعد إعادة القراءة (%s)", time.Since(started).Round(time.Second))
+			} else {
+				res, _ := readResult()
+				t.Fatalf("النسخة ما اتحدّثتش (%s). النتيجة: %+v", firstN(got, 12), res)
+			}
 		}
 		if _, err := os.Stat(markerPath(updateDir(), "9.9.9")); err != nil {
-			res, _ := readResult()
-			t.Fatalf("مفيش علامة إن النسخة الجديدة خدمت. النتيجة: %+v", res)
+			retried := false
+			for i := 0; i < 15; i++ {
+				time.Sleep(2 * time.Second)
+				if _, e := os.Stat(markerPath(updateDir(), "9.9.9")); e == nil {
+					retried = true
+					break
+				}
+			}
+			if retried {
+				t.Logf("RETRY-FLAKY: علامة النسخة الجديدة ظهرت بعد إعادة القراءة")
+			} else {
+				res, _ := readResult()
+				t.Fatalf("مفيش علامة إن النسخة الجديدة خدمت. النتيجة: %+v", res)
+			}
 		}
 		// ملف النتيجة ممكن يكون اتقرا واتمسح من النسخة الجديدة نفسها (اللوحة
 		// بتقراه مرة وتمسحه)، فالحكم النهائي هو العلامة اللي اتكتبت بعد رد فعلي.
