@@ -30,7 +30,7 @@ import (
 //go:embed ui/*
 var uiFS embed.FS
 
-var version = "1.4.92"
+var version = "1.4.93"
 
 const GB = 1 << 30
 const MB = 1 << 20
@@ -2364,6 +2364,7 @@ func newMux(port int) *http.ServeMux {
 	registerUpdateResult(mux)
 	registerSSU(mux)
 	registerSSUFix(mux)
+	registerLCUCard(mux)
 	registerNextStep(mux)
 	registerSpacePlan(mux)
 	registerReclaim(mux)

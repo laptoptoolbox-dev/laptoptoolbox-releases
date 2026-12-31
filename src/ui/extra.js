@@ -579,6 +579,25 @@ function twice(el, question) {
     } catch (e) { banner(errText(e)); }
   });
   ssuLoad();
+  // 1.4.93: كارت التحديث التجميعي — قراءة فقط، بلا أي تنزيل أو تثبيت.
+  const lcucard = q('#lcucard'), blcucard = q('#blcucard');
+  async function lcuCardLoad() {
+    if (!lcucard) return;
+    try {
+      const r = await api('/api/lcu/card');
+      const lines = (r && r.lines) || [];
+      if (!lines.length) { lcucard.hidden = true; return; }
+      lcucard.hidden = false;
+      lcucard.textContent = '';
+      lines.forEach((t) => {
+        const d = document.createElement('div');
+        d.textContent = t;
+        lcucard.appendChild(d);
+      });
+    } catch (e) { lcucard.hidden = true; }
+  }
+  if (blcucard) blcucard.addEventListener('click', lcuCardLoad);
+  lcuCardLoad();
   // 1.4.73: الخطوة الجاية اللي البرنامج وصّى بيها — قرار بأرقام، مش تقدير.
   const nextbox = q('#nextstep');
   async function nextStepLoad() {
