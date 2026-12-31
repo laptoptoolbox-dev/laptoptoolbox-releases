@@ -151,8 +151,7 @@ func lcuCardLines(c lcuCard) []string {
 		line1 += "، ونسخة Servicing Stack غير مقروءة."
 	}
 
-	line2 := "المطلوب لتثبيت حزمة KB" + lcuDefaultKB + ": Servicing Stack " + ssuMinForLCU +
-		" أو أحدث، واللي بيوصّلها تحديث تجميعي من يوليو ٢٠٢٥ (KB5062554) أو أحدث."
+	line2 := "المطلوب لتثبيت حزمة KB" + lcuDefaultKB + ": Servicing Stack " + ssuMinForLCU + " أو أحدث."
 
 	line3 := ""
 	switch {
@@ -161,7 +160,7 @@ func lcuCardLines(c lcuCard) []string {
 	case c.SSUSufficient:
 		line3 = "الفرق: نسختك تستوفي الشرط، فمفيش حاجة ناقصة من ناحية Servicing Stack."
 	default:
-		line3 = "الفرق: نسختك أقدم من المطلوب، ومعناه إن الحزمة هتُرفض بكود 50 لحد ما التحديث التجميعي يتثبت — ومفيش حزمة SSU مستقلة تنزلها."
+		line3 = "الترتيب: الأول التحديث التجميعي KB5062554 (٨ يوليو ٢٠٢٥، بناء 19044.6093) لأن جواه SSU رقم KB5063706 نسخة 19044.6088، وبعده KB5143583 — ومفيش حزمة SSU مستقلة تنزلها، فمن غير الأول التاني هيتقابل بكود 50."
 	}
 
 	line4 := "الهدف: حزمة KB" + c.Target + " بحجم " + fmtBytes(c.TargetBytes) + "، والمساحة الفاضية على C "

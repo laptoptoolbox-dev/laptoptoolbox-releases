@@ -32,7 +32,7 @@ func TestLCUCardOldSSUPicksPrereqTarget(t *testing.T) {
 	if c.SSUSufficient {
 		t.Fatal("SSU 5000 أقدم من 6088 وماينفعش يتقال إنه كفاية")
 	}
-	for _, want := range []string{"بناء 19045.5965", "19044.6088", "KB5062554", "أقدم من المطلوب", "المساحة تكفي", "مفعّل"} {
+	for _, want := range []string{"بناء 19045.5965", "19044.6088", "KB5062554", "KB5063706", "الترتيب", "المساحة تكفي", "مفعّل"} {
 		if !strings.Contains(txt, want) {
 			t.Fatalf("النص لازم يحتوي %q:\n%s", want, txt)
 		}
@@ -54,6 +54,22 @@ func TestLCUCardSufficientSSUPicksLatestTarget(t *testing.T) {
 	}
 	if !strings.Contains(txt, "تستوفي الشرط") {
 		t.Fatalf("النص لازم يقول إن النسخة تستوفي الشرط:\n%s", txt)
+	}
+}
+
+func TestLCUCardOrderNamesBothPackagesOnce(t *testing.T) {
+	// الترتيب لازم يذكر الحزمتين بترتيبهما الصحيح، وميخلطهمش.
+	c := lcuCardFor(cardSeams(19045, 5965, "10.0.19045.5000",
+		esuInfo{Measured: true, Licensed: true, Program: "ESU سنة ٢"}, 18<<30, true))
+	line3 := c.Lines[2]
+	if !strings.Contains(line3, "KB5062554") || !strings.Contains(line3, "KB5143583") {
+		t.Fatalf("سطر الترتيب لازم يذكر الحزمتين: %q", line3)
+	}
+	if strings.Index(line3, "KB5062554") > strings.Index(line3, "KB5143583") {
+		t.Fatalf("KB5062554 لازم ييجي الأول: %q", line3)
+	}
+	if strings.Contains(c.Lines[1], "KB5062554") {
+		t.Fatalf("سطر المطلوب ميكونش فيه رقم الحزمة الأولى: %q", c.Lines[1])
 	}
 }
 

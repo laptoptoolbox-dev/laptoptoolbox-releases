@@ -44,7 +44,7 @@ func TestLCUCardPreviewHTML(t *testing.T) {
 			b.WriteString("<div>" + htmlEscape(ln) + "</div>")
 		}
 		b.WriteString("</div>")
-		b.WriteString("<div class=\"row\"><button class=\"btn\">اقرا حالة التحديث التجميعي</button></div>")
+		b.WriteString("<div class=\"row\"><button class=\"btn\">اقرأ حالة التحديث التجميعي</button></div>")
 		b.WriteString("</body></html>")
 		p := filepath.Join(out, "card-"+cs.name+".html")
 		if err := os.WriteFile(p, []byte(b.String()), 0o644); err != nil {
