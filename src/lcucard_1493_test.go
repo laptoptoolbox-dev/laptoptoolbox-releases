@@ -68,8 +68,21 @@ func TestLCUCardOrderNamesBothPackagesOnce(t *testing.T) {
 	if strings.Index(line3, "KB5062554") > strings.Index(line3, "KB5143583") {
 		t.Fatalf("KB5062554 لازم ييجي الأول: %q", line3)
 	}
+	if !strings.Contains(line3, "19045.6093") {
+		t.Fatalf("جهاز 22H2 لازم يقول 19045.6093: %q", line3)
+	}
 	if strings.Contains(c.Lines[1], "KB5062554") {
 		t.Fatalf("سطر المطلوب ميكونش فيه رقم الحزمة الأولى: %q", c.Lines[1])
+	}
+}
+
+func TestLCUCardUsesDeviceBuildFamily(t *testing.T) {
+	// 21H2 (19044) لازم ياخد 19044.6093، ومياخدش رقم العائلة التانية.
+	c := lcuCardFor(cardSeams(19044, 5000, "10.0.19044.5000",
+		esuInfo{Measured: true, Licensed: true, Program: "ESU سنة ٢"}, 18<<30, true))
+	line3 := c.Lines[2]
+	if !strings.Contains(line3, "19044.6093") || strings.Contains(line3, "19045.6093") {
+		t.Fatalf("جهاز 21H2 لازم يقول 19044.6093 بس: %q", line3)
 	}
 }
 
