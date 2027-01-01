@@ -549,8 +549,15 @@ func registerSSUFix(mux *http.ServeMux) {
 				why = ssuRequirementLine(kb, v, req) + " " + verdictWhy
 			}
 		}
+		// actionAvailable: هل فيه فعل حقيقي يقدر البرنامج يعمله؟ لا يظهر زرار
+		// تنفيذ إلا لو ده true.
+		action := false
+		if pkb, err := ssuPendingSSUKB(); err == nil && pkb != "" {
+			action = true
+		}
 		js(w, map[string]any{"ok": true, "kb": kb, "measured": got, "installed": v,
-			"required": req, "requirementKnown": known, "needsFix": needs, "why": why})
+			"required": req, "requirementKnown": known, "needsFix": needs, "why": why,
+			"actionAvailable": action})
 	}))
 	mux.HandleFunc("/api/ssu/fix", guard(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {

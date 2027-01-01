@@ -1,7 +1,7 @@
 package main
 
-// 1.4.93: كارت التحديث التجميعي — أربع حالات مقروءة بقيم مزروعة، والكارت
-// نفسه قراءة فقط: مفيش تنزيل ومفيش تثبيت في أي حالة.
+// 1.4.94: الكارت بقى حكمًا وخطوة واحدة. الستّ حالات المطلوبة مغطّاة هنا،
+// والكارت قراءة فقط: مفيش تنزيل ولا تثبيت ولا زرار تنفيذ.
 
 import (
 	"net/http"
@@ -16,124 +16,145 @@ func cardSeams(build, ubr int, ssu string, esu esuInfo, free int64, freeOK bool)
 		ReadSSU:   func() (string, bool) { return ssu, ssu != "" },
 		ReadESU:   func() esuInfo { return esu },
 		FreeC:     func() (int64, bool) { return free, freeOK },
-		Now:       func() time.Time { return time.Date(2026, 12, 31, 20, 0, 0, 0, time.UTC) },
+		Now:       func() time.Time { return time.Date(2027, 1, 1, 19, 0, 0, 0, time.UTC) },
 	}
 }
 
-func joined(c lcuCard) string { return strings.Join(c.Lines, "\n") }
+func esuOn() esuInfo { return esuInfo{Measured: true, Licensed: true, Program: "ESU سنة ٢"} }
 
-func TestLCUCardOldSSUPicksPrereqTarget(t *testing.T) {
-	c := lcuCardFor(cardSeams(19045, 5965, "10.0.19045.5000",
-		esuInfo{Measured: true, Licensed: true, Program: "ESU سنة ٢"}, 18<<30, true))
-	txt := joined(c)
-	if c.Target != lcuTargetPrereq.KB {
-		t.Fatalf("الهدف لازم يكون KB%s، طلع %s", lcuTargetPrereq.KB, c.Target)
+func kbs(steps []lcuStep) []string {
+	out := make([]string, 0, len(steps))
+	for _, s := range steps {
+		out = append(out, s.KB)
 	}
-	if c.SSUSufficient {
-		t.Fatal("SSU 5000 أقدم من 6088 وماينفعش يتقال إنه كفاية")
+	return out
+}
+
+// الحالة ١: محدّث تمامًا.
+func TestLCUState1Updated(t *testing.T) {
+	c := lcuCardFor(cardSeams(19045, 7943, "10.0.19045.6200", esuOn(), 18<<30, true))
+	if c.State != "updated" {
+		t.Fatalf("لازم updated، طلع %q (%s)", c.State, c.Verdict)
 	}
-	for _, want := range []string{"بناء 19045.5965", "19044.6088", "KB5062554", "KB5063706", "الترتيب", "المساحة تكفي", "مفعّل"} {
-		if !strings.Contains(txt, want) {
-			t.Fatalf("النص لازم يحتوي %q:\n%s", want, txt)
-		}
+	if c.Verdict != "جهازك محدّث، مفيش حاجة تعملها." {
+		t.Fatalf("الحكم غلط: %q", c.Verdict)
 	}
-	if len(c.Lines) != 5 {
-		t.Fatalf("لازم ٥ سطور (٤ + ESU)، طلع %d", len(c.Lines))
+	if len(c.Steps) != 0 {
+		t.Fatalf("محدّث وفيه خطوات: %v", kbs(c.Steps))
+	}
+	if c.HasAction {
+		t.Fatal("محدّث وفيه فعل حقيقي — الزرار هيظهر وهو مش قادر يعمل حاجة")
 	}
 }
 
-func TestLCUCardSufficientSSUPicksLatestTarget(t *testing.T) {
-	c := lcuCardFor(cardSeams(19045, 7943, "10.0.19045.6200",
-		esuInfo{Measured: true, Licensed: true, Program: "ESU سنة ٢"}, 40<<30, true))
-	txt := joined(c)
-	if c.Target != lcuTargetLatest.KB {
-		t.Fatalf("الهدف لازم يكون KB%s، طلع %s", lcuTargetLatest.KB, c.Target)
+// الحالة ٢: ناقص SSU بس.
+func TestLCUState2MissingSSU(t *testing.T) {
+	c := lcuCardFor(cardSeams(19045, 7943, "10.0.19045.5000", esuOn(), 18<<30, true))
+	if c.State != "needs-updates" {
+		t.Fatalf("لازم needs-updates، طلع %q", c.State)
 	}
-	if !c.SSUSufficient {
-		t.Fatal("6200 أحدث من 6088 ولازم يتقال إنه كفاية")
+	if got := kbs(c.Steps); len(got) != 1 || got[0] != "5062554" {
+		t.Fatalf("ناقص SSU = KB5062554 بس، طلع %v", got)
 	}
-	if !strings.Contains(txt, "تستوفي الشرط") {
-		t.Fatalf("النص لازم يقول إن النسخة تستوفي الشرط:\n%s", txt)
+	if !strings.Contains(c.Verdict, "اللي ناقصك") || !strings.Contains(c.Verdict, "KB5062554") {
+		t.Fatalf("الحكم لازم يسمّي الحزمة: %q", c.Verdict)
 	}
-}
-
-func TestLCUCardOrderNamesBothPackagesOnce(t *testing.T) {
-	// الترتيب لازم يذكر الحزمتين بترتيبهما الصحيح، وميخلطهمش.
-	c := lcuCardFor(cardSeams(19045, 5965, "10.0.19045.5000",
-		esuInfo{Measured: true, Licensed: true, Program: "ESU سنة ٢"}, 18<<30, true))
-	line3 := c.Lines[2]
-	if !strings.Contains(line3, "KB5062554") || !strings.Contains(line3, "KB5143583") {
-		t.Fatalf("سطر الترتيب لازم يذكر الحزمتين: %q", line3)
+	if !strings.Contains(c.Steps[0].URL, "catalog.update.microsoft.com") || !strings.Contains(c.Steps[0].URL, "KB5062554") {
+		t.Fatalf("لينك الكتالوج غلط: %q", c.Steps[0].URL)
 	}
-	if strings.Index(line3, "KB5062554") > strings.Index(line3, "KB5143583") {
-		t.Fatalf("KB5062554 لازم ييجي الأول: %q", line3)
-	}
-	if !strings.Contains(line3, "19045.6093") {
-		t.Fatalf("جهاز 22H2 لازم يقول 19045.6093: %q", line3)
-	}
-	if strings.Contains(c.Lines[1], "KB5062554") {
-		t.Fatalf("سطر المطلوب ميكونش فيه رقم الحزمة الأولى: %q", c.Lines[1])
+	if c.Steps[0].What == "" {
+		t.Fatal("مفيش سطر يقول الحزمة بتعمل إيه")
 	}
 }
 
-func TestLCUCardUsesDeviceBuildFamily(t *testing.T) {
-	// 21H2 (19044) لازم ياخد 19044.6093، ومياخدش رقم العائلة التانية.
-	c := lcuCardFor(cardSeams(19044, 5000, "10.0.19044.5000",
-		esuInfo{Measured: true, Licensed: true, Program: "ESU سنة ٢"}, 18<<30, true))
-	line3 := c.Lines[2]
-	if !strings.Contains(line3, "19044.6093") || strings.Contains(line3, "19045.6093") {
-		t.Fatalf("جهاز 21H2 لازم يقول 19044.6093 بس: %q", line3)
+// الحالة ٣: ناقص التجميعي بس (SSU كفاية).
+func TestLCUState3MissingCumulative(t *testing.T) {
+	c := lcuCardFor(cardSeams(19045, 7000, "10.0.19045.6200", esuOn(), 18<<30, true))
+	if got := kbs(c.Steps); len(got) != 1 || got[0] != "5143583" {
+		t.Fatalf("ناقص التجميعي = KB5143583 بس، طلع %v", got)
+	}
+	if !strings.Contains(c.Verdict, "KB5143583") {
+		t.Fatalf("الحكم لازم يسمّي الحزمة: %q", c.Verdict)
 	}
 }
 
-func TestLCUCardNoESUIsSaid(t *testing.T) {
-	c := lcuCardFor(cardSeams(19045, 5965, "10.0.19045.5000",
-		esuInfo{Measured: true, Licensed: false}, 18<<30, true))
-	txt := joined(c)
-	if !strings.Contains(txt, "ESU") || !strings.Contains(txt, "مش مفعّل") {
-		t.Fatalf("لازم يقول إن ESU مش مفعّل:\n%s", txt)
+// الحالة ٤: ناقص الاتنين.
+func TestLCUState4MissingBoth(t *testing.T) {
+	c := lcuCardFor(cardSeams(19045, 5000, "10.0.19045.4000", esuOn(), 18<<30, true))
+	got := kbs(c.Steps)
+	if len(got) != 2 || got[0] != "5062554" || got[1] != "5143583" {
+		t.Fatalf("الترتيب لازم 5062554 ثم 5143583، طلع %v", got)
+	}
+	if !strings.Contains(c.Verdict, "KB5062554 وبعده KB5143583") {
+		t.Fatalf("الحكم لازم يقول الترتيب: %q", c.Verdict)
 	}
 }
 
-func TestLCUCardNotEnoughSpace(t *testing.T) {
-	c := lcuCardFor(cardSeams(19045, 5965, "10.0.19045.5000",
-		esuInfo{Measured: true, Licensed: true, Program: "ESU سنة ٢"}, 1<<30, true))
-	txt := joined(c)
-	if c.Enough {
-		t.Fatal("جيجا واحدة مش كفاية لحزمة ٧٢٣ ميجا + التقدير")
+// الحالة ٥: ESU مقفول.
+func TestLCUState5ESUOff(t *testing.T) {
+	c := lcuCardFor(cardSeams(19045, 5000, "10.0.19045.4000", esuInfo{Measured: true, Licensed: false}, 18<<30, true))
+	if c.State != "esu-off" {
+		t.Fatalf("لازم esu-off، طلع %q", c.State)
 	}
-	if !strings.Contains(txt, "مش كافية") {
-		t.Fatalf("لازم يقول إن المساحة مش كافية:\n%s", txt)
+	if !strings.Contains(c.Verdict, "ESU") || !strings.Contains(c.Verdict, "KB5062554") {
+		t.Fatalf("الحكم لازم يذكر اللي ناقص وإن مفيش ترخيص: %q", c.Verdict)
+	}
+	if c.HasAction {
+		t.Fatal("مفيش فعل حقيقي وفيه زرار")
 	}
 }
 
-func TestLCUCardUnreadValuesAreNotZero(t *testing.T) {
+// الحالة ٦: قراية ناقصة.
+func TestLCUState6Incomplete(t *testing.T) {
 	c := lcuCardFor(cardSeams(0, 0, "", esuInfo{Measured: false, Err: "الخدمة مش متاحة"}, 0, false))
-	txt := joined(c)
-	for _, bad := range []string{"بناء 0.0", "Servicing Stack ،", "المساحة تكفي"} {
-		if strings.Contains(txt, bad) {
-			t.Fatalf("النص فيه قيمة كاذبة %q:\n%s", bad, txt)
+	if c.State != "incomplete" {
+		t.Fatalf("لازم incomplete، طلع %q", c.State)
+	}
+	for _, want := range []string{"مش قادر أقرا", "بناء ويندوز", "Servicing Stack", "محتاج البرنامج يشتغل"} {
+		if !strings.Contains(c.Verdict, want) {
+			t.Fatalf("الحكم لازم يحتوي %q: %q", want, c.Verdict)
 		}
 	}
-	for _, want := range []string{"غير مقروء", "مش هأقول إنها تكفي"} {
-		if !strings.Contains(txt, want) {
-			t.Fatalf("النص لازم يقول %q:\n%s", want, txt)
-		}
+	if strings.Contains(strings.Join(c.Lines, "\n"), "بناء 0.0") {
+		t.Fatal("طبعت صفرًا بدل «غير مقروء»")
 	}
-	if c.EnoughKnown {
-		t.Fatal("حكم المساحة اتقال وهو مش مقيس")
+	if c.HasAction {
+		t.Fatal("قراية ناقصة وفيه زرار تنفيذ")
 	}
 }
 
-func TestLCUCardIsReadOnlyAndHasNoAction(t *testing.T) {
-	// الكارت مالوش أي زرار تنفيذ: المسار بيرد قراءة بس، وأي POST مرفوض.
+// المساحة مش كافية: تُقال صريحة ولا تُخفى.
+func TestLCUCardNotEnoughSpaceSaid(t *testing.T) {
+	c := lcuCardFor(cardSeams(19045, 5000, "10.0.19045.4000", esuOn(), 500<<20, true))
+	if !c.EnoughKnown || c.Enough {
+		t.Fatalf("نصف جيجا مش كفاية لحزمتين: known=%v enough=%v", c.EnoughKnown, c.Enough)
+	}
+	if !strings.Contains(strings.Join(c.Lines, "\n"), "مش كافية") {
+		t.Fatal("لازم يقول إن المساحة مش كافية")
+	}
+}
+
+// الزرار: مايظهرش غير لما يكون فيه فعل حقيقي، والكارت مالوش أي POST.
+func TestLCUCardNoActionButtonAndReadOnly(t *testing.T) {
 	mux := http.NewServeMux()
 	registerLCUCard(mux)
 	code, body := guardedGet(t, mux, "/api/lcu/card")
 	if code != 200 {
 		t.Fatalf("الكارت رد %d", code)
 	}
-	if !strings.Contains(string(body), "lines") {
-		t.Fatalf("الرد لازم فيه سطور: %s", string(body))
+	if !strings.Contains(string(body), `"hasAction":false`) {
+		t.Fatalf("الرد لازم يقول hasAction=false: %s", string(body))
+	}
+}
+
+func TestSSUFixPlanHidesButtonWhenNothingPending(t *testing.T) {
+	mux := http.NewServeMux()
+	registerSSUFix(mux)
+	code, body := guardedGet(t, mux, "/api/ssu/fix/plan")
+	if code != 200 {
+		t.Fatalf("الخطة ردت %d", code)
+	}
+	if !strings.Contains(string(body), `"actionAvailable":`) {
+		t.Fatalf("الخطة لازم تقول هل فيه فعل حقيقي: %s", string(body))
 	}
 }

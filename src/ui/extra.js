@@ -549,6 +549,12 @@ function twice(el, question) {
       ssuwarn.hidden = !needs;
       ssurow.hidden = !needs;
       if (needs) ssuwarn.textContent = r.why || 'جهازك محتاج تحديث Windows أول (SSU).';
+      // 1.4.94: زرار الإصلاح مايظهرش إلا لو فيه فعل حقيقي.
+      try {
+        const pl = await api('/api/ssu/fix/plan');
+        const can = !!(pl && pl.actionAvailable);
+        if (bssufix) bssufix.hidden = !can;
+      } catch (e) { if (bssufix) bssufix.hidden = true; }
     } catch (e) {
       ssuwarn.hidden = true;
       ssurow.hidden = true;
@@ -589,7 +595,23 @@ function twice(el, question) {
       if (!lines.length) { lcucard.hidden = true; return; }
       lcucard.hidden = false;
       lcucard.textContent = '';
-      lines.forEach((t) => {
+      // 1.4.94: الحكم أولًا بخط بارز، وبعده كل خطوة بلينك صفحتها الرسمية.
+      const vd = document.createElement('div');
+      vd.className = 'verdict';
+      vd.style.fontWeight = '700';
+      vd.textContent = (r && r.verdict) || lines[0] || '';
+      lcucard.appendChild(vd);
+      const steps = (r && r.steps) || [];
+      steps.forEach((st) => {
+        const d = document.createElement('div');
+        const a = document.createElement('a');
+        a.href = st.url; a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = 'KB' + st.kb;
+        d.appendChild(document.createTextNode(st.title + ': ' + st.what + ' '));
+        d.appendChild(a);
+        lcucard.appendChild(d);
+      });
+      lines.slice(steps.length ? 1 + steps.length : 1).forEach((t) => {
         const d = document.createElement('div');
         d.textContent = t;
         lcucard.appendChild(d);

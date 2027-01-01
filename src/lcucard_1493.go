@@ -1,16 +1,15 @@
 package main
 
-// 1.4.93: كارت «التحديث التجميعي» — قراءة فقط.
+// 1.4.94: كارت «التحديث التجميعي» بقى حكمًا وخطوة واحدة، بدل عرض أرقام.
 //
-// الغرض: أن يرى المستخدم مشكلته بالأرقام بدل أن تُسأل. الكارت يقرأ ولا يفعل:
-//   - البناء ورقم UBR من الريجستري.
-//   - نسخة Servicing Stack المثبتة (نفس قراءة 1.4.92).
-//   - حالة ESU من WMI بمعرّفات التفعيل الرسمية، بلا صلاحية مدير.
-//   - الهدف: KB5062554 إن كانت نسخة الـSSU أقل من 19044.6088، وإلا KB5143583.
-//   - حجم الهدف، والمساحة الفاضية على C، وهل تكفي.
+// لكل جهاز سطر واحد بالعربي:
+//   - ناقصه تحديثات: «اللي ناقصك: KB… وبعده KB…»، وكل واحدة بلينك صفحتها
+//     الرسمية على كتالوج مايكروسوفت وسطر يقول بتعمل إيه.
+//   - محدّث: «جهازك محدّث، مفيش حاجة تعملها» — بلا أي اقتراح تحسين.
+//   - قراءة ناقصة: يقول أي خانة مش مقروءة وإيه اللي محتاجه لقراءتها.
 //
-// لا تنزيل، ولا تثبيت، ولا زرار تنفيذ في هذه النسخة. كل رقم يُقال مقيسًا أو
-// يُقال عنه «غير مقروء»؛ ولا يُستنتج سبب أي كود فشل من هذه القراءات.
+// وقاعدة ملزمة: لو مفيش فعل حقيقي يقدر البرنامج يعمله، زرار «أصلح تلقائيًا»
+// مايظهرش. الكارت نفسه قراءة فقط: مفيش تنزيل ومفيش تثبيت ومفيش كتابة.
 
 import (
 	"net/http"
@@ -19,21 +18,49 @@ import (
 	"time"
 )
 
-// ssuMinForLCU: أقل نسخة SSU تقبلها حزمة KB5143583، من صفحة الحزمة نفسها.
-const ssuMinForLCU = "19044.6088"
+const (
+	// ssuMinForLCU: أقل نسخة SSU تقبلها حزمة KB5143583، من صفحة الحزمة نفسها.
+	ssuMinForLCU = "19044.6088"
+	// lcuTargetUBR: رقم UBR الذي يوصّله KB5143583 على 22H2.
+	lcuTargetUBR = 7943
+)
 
-// lcuTarget: حزمة تجميعية مستهدفة وحجمها المقيس من كتالوج مايكروسوفت.
+// lcuTarget: حزمة تجميعية وحجمها المقيس من كتالوج مايكروسوفت.
 type lcuTarget struct {
 	KB     string
 	Bytes  int64
 	Source string
+	Title  string
+	What   string
 }
 
 var (
 	// المقاسات مقيسة من Content-Length على رابط الكتالوج الرسمي في 2026-12-30.
-	lcuTargetPrereq = lcuTarget{KB: "5062554", Bytes: 758501019, Source: "catalog Content-Length 2026-12-30"}
-	lcuTargetLatest = lcuTarget{KB: "5143583", Bytes: 1033700528, Source: "catalog Content-Length 2026-12-30"}
+	lcuTargetPrereq = lcuTarget{
+		KB: "5062554", Bytes: 758501019, Source: "catalog Content-Length 2026-12-30",
+		Title: "تحديث تجميعي — ٨ يوليو ٢٠٢٥",
+		What:  "جواه Servicing Stack رقم KB5063706 اللي بيرفع النسخة لـ19044.6088، وبعده البناء يبقى 19045.6093.",
+	}
+	lcuTargetLatest = lcuTarget{
+		KB: "5143583", Bytes: 1033700528, Source: "catalog Content-Length 2026-12-30",
+		Title: "تحديث تجميعي — ١٠ ديسمبر ٢٠٢٦",
+		What:  "بيرفع البناء لـ19045.7943 وبيقفل ثغرة IIS اللي في CVE-2026-105519.",
+	}
 )
+
+// lcuStep: خطوة واحدة في «اللي ناقصك».
+type lcuStep struct {
+	KB    string `json:"kb"`
+	Title string `json:"title"`
+	What  string `json:"what"`
+	Bytes int64  `json:"bytes"`
+	URL   string `json:"url"`
+}
+
+// lcuCatalogURL: صفحة الحزمة الرسمية على كتالوج مايكروسوفت.
+func lcuCatalogURL(kb string) string {
+	return "https://www.catalog.update.microsoft.com/Search.aspx?q=KB" + kb
+}
 
 // esuInfo: حالة ترخيص ESU كما قرأها WMI.
 type esuInfo struct {
@@ -46,26 +73,26 @@ type esuInfo struct {
 
 // lcuCard: كل ما يعرضه الكارت.
 type lcuCard struct {
-	At           string `json:"at"`
-	Build        int    `json:"build"`
-	UBR          int    `json:"ubr"`
-	BuildOK      bool   `json:"buildOk"`
-	BuildLine    string `json:"buildLine"`
-	SSU          string `json:"ssu"`
-	SSUOK        bool   `json:"ssuOk"`
-	SSUSufficient bool  `json:"ssuSufficient"`
-	SSUKnown     bool   `json:"ssuKnown"`
-	ESU          esuInfo `json:"esu"`
-	Target       string `json:"target"`
-	TargetBytes  int64  `json:"targetBytes"`
-	TargetSource string `json:"targetSource"`
-	FreeC        int64  `json:"freeC"`
-	FreeCOK      bool   `json:"freeCOk"`
-	NeedBytes    int64  `json:"needBytes"`
-	Enough       bool   `json:"enough"`
-	EnoughKnown  bool   `json:"enoughKnown"`
-	Lines        []string `json:"lines"`
-	Verdict      string `json:"verdict"`
+	At            string   `json:"at"`
+	State         string   `json:"state"` // updated | needs-updates | esu-off | incomplete
+	Verdict       string   `json:"verdict"`
+	Steps         []lcuStep `json:"steps,omitempty"`
+	Build         int      `json:"build"`
+	UBR           int      `json:"ubr"`
+	BuildOK       bool     `json:"buildOk"`
+	BuildLine     string   `json:"buildLine"`
+	SSU           string   `json:"ssu"`
+	SSUOK         bool     `json:"ssuOk"`
+	SSUSufficient bool     `json:"ssuSufficient"`
+	SSUKnown      bool     `json:"ssuKnown"`
+	ESU           esuInfo  `json:"esu"`
+	FreeC         int64    `json:"freeC"`
+	FreeCOK       bool     `json:"freeCOk"`
+	NeedBytes     int64    `json:"needBytes"`
+	Enough        bool     `json:"enough"`
+	EnoughKnown   bool     `json:"enoughKnown"`
+	HasAction     bool     `json:"hasAction"`
+	Lines         []string `json:"lines"`
 }
 
 // lcuCardSeams: كل قراءة قابلة للاستبدال، فتُختبر الحالات بلا ويندوز.
@@ -77,14 +104,13 @@ type lcuCardSeams struct {
 	Now       func() time.Time
 }
 
-// lcuCardFor: بناء الكارت من القراءات.
+// lcuCardFor: بناء الكارت والحكم من القراءات.
 func lcuCardFor(s lcuCardSeams) lcuCard {
 	now := time.Now
 	if s.Now != nil {
 		now = s.Now
 	}
 	c := lcuCard{At: now().UTC().Format(time.RFC3339)}
-
 	if b, ubr, ok := s.ReadBuild(); ok {
 		c.Build, c.UBR, c.BuildOK = b, ubr, true
 		c.BuildLine = itoa(b) + "." + itoa(ubr)
@@ -101,8 +127,6 @@ func lcuCardFor(s lcuCardSeams) lcuCard {
 		}
 	}
 
-	// الهدف: يُختار من نسخة الـSSU المقيسة، لا من التخمين.
-	target := lcuTargetLatest
 	reqBuild, reqRev, reqOK := parseSSUReq(ssuMinForLCU)
 	if c.SSUOK && reqOK {
 		if b, r, ok := parseSSU(c.SSU); ok {
@@ -111,91 +135,136 @@ func lcuCardFor(s lcuCardSeams) lcuCard {
 			if !sameServicingFamily(b, reqBuild) && b != reqBuild {
 				c.SSUSufficient = b > reqBuild
 			}
-			if !c.SSUSufficient {
-				target = lcuTargetPrereq
-			}
 		}
 	}
-	c.Target, c.TargetBytes, c.TargetSource = target.KB, target.Bytes, target.Source
-	c.NeedBytes = lcuPeakNeed(c.TargetBytes)
-	if c.FreeCOK {
-		c.Enough, c.EnoughKnown = c.FreeC >= c.NeedBytes, true
+
+	switch {
+	case !c.BuildOK || !c.SSUKnown:
+		c.State = "incomplete"
+		c.Verdict = lcuIncompleteVerdict(c)
+	case c.SSUSufficient && c.BuildOK && c.UBR >= lcuTargetUBR:
+		c.State = "updated"
+		c.Verdict = "جهازك محدّث، مفيش حاجة تعملها."
+	case !c.ESU.Measured || !c.ESU.Licensed:
+		// النسخة ناقصة والتحديث مش هيوصل من Windows Update.
+		c.State = "esu-off"
+		c.Steps = lcuStepsFor(c)
+		c.Verdict = "اللي ناقصك: " + lcuStepsPhrase(c.Steps) + " — بس مفيش ترخيص ESU مفعّل على الجهاز، فتحديثات ويندوز ١٠ مش هتوصلك من Windows Update."
+	default:
+		c.State = "needs-updates"
+		c.Steps = lcuStepsFor(c)
+		c.Verdict = "اللي ناقصك: " + lcuStepsPhrase(c.Steps)
 	}
 
+	// الفعل الحقيقي الوحيد المتاح حاليًا هو تثبيت SSU مستقل، وده مش موجود
+	// للبيلد ده. فالكارت مايعرضش أي زرار تنفيذ.
+	c.HasAction = false
+	// الذروة تُحسب لكل خطوة على حدة (التنزيل والتثبيت متتاليان، مش مع بعض)،
+	// فالمطلوب هو أكبر خطوة — لا مجموع الخطوتين.
+	c.NeedBytes = 0
+	for _, st := range c.Steps {
+		if p := lcuPeakNeed(st.Bytes); p > c.NeedBytes {
+			c.NeedBytes = p
+		}
+	}
+	if c.NeedBytes > 0 && c.FreeCOK {
+		c.Enough, c.EnoughKnown = c.FreeC >= c.NeedBytes, true
+	}
 	c.Lines = lcuCardLines(c)
-	c.Verdict = c.Lines[len(c.Lines)-1]
 	return c
 }
 
-// lcuCardLines: النص العربي — أربعة أسطر، والخامس فقط لو ESU مش مقروء أو مش مفعّل.
-// كل قيمة مقيسة تُكتب، وأي قراءة فاشلة تُقال «غير مقروء» ولا تُستبدل بصفر.
-func lcuCardLines(c lcuCard) []string {
-	edition := "ويندوز"
-	if c.BuildOK {
-		switch {
-		case c.Build >= 22000:
-			edition = "ويندوز ١١"
-		case c.Build >= 10240:
-			edition = "ويندوز ١٠"
-		}
+// lcuIncompleteVerdict: يقول أي خانة مش مقروءة وإيه اللي محتاجه، بلا خطوات تقنية.
+func lcuIncompleteVerdict(c lcuCard) string {
+	missing := []string{}
+	if !c.BuildOK {
+		missing = append(missing, "بناء ويندوز")
 	}
-	line1 := "نسختك: " + edition
+	if !c.SSUKnown {
+		missing = append(missing, "نسخة Servicing Stack")
+	}
+	what := "محتاج البرنامج يشتغل مرة واحدة على الجهاز وهو مفتوح، وبعدها القراءة تبقى كاملة."
+	if !c.ESU.Measured {
+		what = "محتاج البرنامج يشتغل مرة واحدة على الجهاز وهو مفتوح، وبعدها القراءة تبقى كاملة."
+	}
+	return "مش قادر أقرا: " + strings.Join(missing, " و") + " — " + what
+}
+
+// lcuStepsFor: الخطوات الناقصة بترتيبها.
+func lcuStepsFor(c lcuCard) []lcuStep {
+	out := []lcuStep{}
+	add := func(t lcuTarget) {
+		out = append(out, lcuStep{KB: t.KB, Title: t.Title, What: t.What, Bytes: t.Bytes, URL: lcuCatalogURL(t.KB)})
+	}
+	if !c.SSUSufficient {
+		add(lcuTargetPrereq)
+	}
+	if c.BuildOK && c.UBR < lcuTargetUBR {
+		add(lcuTargetLatest)
+	}
+	return out
+}
+
+// lcuStepsPhrase: «KB5062554 وبعده KB5143583».
+func lcuStepsPhrase(steps []lcuStep) string {
+	if len(steps) == 0 {
+		return "مفيش"
+	}
+	parts := make([]string, 0, len(steps))
+	for _, s := range steps {
+		parts = append(parts, "KB"+s.KB)
+	}
+	if len(parts) == 1 {
+		return parts[0]
+	}
+	return strings.Join(parts[:len(parts)-1], " و") + " وبعده " + parts[len(parts)-1]
+}
+
+// lcuCardLines: الحكم أولًا، وبعده التفاصيل المقيسة، وأي قراءة فاشلة تُقال
+// «غير مقروء» ولا تُستبدل بصفر.
+func lcuCardLines(c lcuCard) []string {
+	lines := []string{c.Verdict}
+	for _, s := range c.Steps {
+		line := "KB" + s.KB + " — " + s.Title + ": " + s.What + " الحجم " + fmtBytes(s.Bytes) + ". " + s.URL
+		lines = append(lines, line)
+	}
+	dev := "نسختك: "
 	if c.BuildOK {
-		line1 += "، بناء " + c.BuildLine
+		dev += "بناء " + c.BuildLine
 	} else {
-		line1 += "، والبناء غير مقروء"
+		dev += "البناء غير مقروء"
 	}
 	if c.SSUOK {
-		line1 += "، وServicing Stack " + c.SSU + "."
+		dev += "، Servicing Stack " + c.SSU + "."
 	} else {
-		line1 += "، ونسخة Servicing Stack غير مقروءة."
+		dev += "، Servicing Stack غير مقروء."
 	}
-
-	line2 := "المطلوب لتثبيت حزمة KB" + lcuDefaultKB + ": Servicing Stack " + ssuMinForLCU + " أو أحدث."
-
-	line3 := ""
-	switch {
-	case !c.SSUKnown:
-		line3 = "الفرق: مش قادر أقول — نسخة Servicing Stack مش مقروءة على النظام ده."
-	case c.SSUSufficient:
-		line3 = "الفرق: نسختك تستوفي الشرط، فمفيش حاجة ناقصة من ناحية Servicing Stack."
-	default:
-		// رقم البناء يُكتب لعائلة الجهاز نفسه: 22H2 = 19045، و21H2 = 19044.
-		// كتابة رقم العائلة الأخرى على جهاز المستخدم خطأ ظاهر.
-		fam := 19045
-		if c.BuildOK && c.Build >= 19041 && c.Build <= 19045 {
-			fam = c.Build
-		}
-		line3 = "الترتيب: الأول التحديث التجميعي KB5062554 (٨ يوليو ٢٠٢٥) لأنه جواه SSU رقم KB5063706 نسخة 19044.6088، وبيرفع البناء لـ" +
-			itoa(fam) + ".6093، وبعده KB5143583 — ومفيش حزمة SSU مستقلة تنزلها، فمن غير الأول التاني هيتقابل بكود 50."
-	}
-
-	line4 := "الهدف: حزمة KB" + c.Target + " بحجم " + fmtBytes(c.TargetBytes) + "، والمساحة الفاضية على C "
-	if c.FreeCOK {
-		line4 += fmtBytes(c.FreeC) + "، والمطلوب تقديرًا " + fmtBytes(c.NeedBytes) + " — "
-		if c.Enough {
-			line4 += "المساحة تكفي."
+	lines = append(lines, dev)
+	if c.NeedBytes > 0 {
+		sp := "المساحة على C "
+		if c.FreeCOK {
+			sp += fmtBytes(c.FreeC) + "، والمطلوب تقديرًا لأكبر خطوة " + fmtBytes(c.NeedBytes) + " — "
+			if c.Enough {
+				sp += "تكفي."
+			} else {
+				sp += "مش كافية."
+			}
 		} else {
-			line4 += "المساحة مش كافية."
+			sp += "غير مقروءة، فمش هأقول إنها تكفي ولا لأ."
 		}
-	} else {
-		line4 += "غير مقروءة، فمش هأقول إنها تكفي ولا لأ."
+		lines = append(lines, sp)
 	}
-
-	lines := []string{line1, line2, line3, line4}
 	switch {
 	case !c.ESU.Measured:
-		lines = append(lines, "ترخيص ESU: غير مقروء"+
-			func() string {
-				if c.ESU.Err != "" {
-					return " (" + c.ESU.Err + ")"
-				}
-				return ""
-			}()+".")
+		s := "ترخيص ESU: غير مقروء"
+		if c.ESU.Err != "" {
+			s += " (" + c.ESU.Err + ")"
+		}
+		lines = append(lines, s+".")
 	case c.ESU.Licensed:
 		lines = append(lines, "ترخيص ESU: مفعّل على الجهاز ("+c.ESU.Program+").")
 	default:
-		lines = append(lines, "ترخيص ESU: مش مفعّل، فWindows Update مش هيعرض تحديثات لويندوز ١٠ من غير ترخيص.")
+		lines = append(lines, "ترخيص ESU: مش مفعّل.")
 	}
 	return lines
 }
@@ -216,11 +285,12 @@ var lcuCardDefaults func() lcuCardSeams
 func registerLCUCard(mux *http.ServeMux) {
 	mux.HandleFunc("/api/lcu/card", guard(func(w http.ResponseWriter, r *http.Request) {
 		if lcuCardDefaults == nil {
-			js(w, map[string]any{"ok": true, "measured": false,
+			js(w, map[string]any{"ok": true, "measured": false, "hasAction": false,
 				"lines": []string{"القراءة مش متاحة على هذه المنصّة."}})
 			return
 		}
 		c := lcuCardFor(lcuCardDefaults())
-		js(w, map[string]any{"ok": true, "card": c, "lines": c.Lines})
+		js(w, map[string]any{"ok": true, "card": c, "lines": c.Lines,
+			"verdict": c.Verdict, "steps": c.Steps, "hasAction": c.HasAction})
 	}))
 }
