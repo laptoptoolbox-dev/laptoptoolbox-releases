@@ -12,7 +12,7 @@ func TestSelfTestRunsAndReports(t *testing.T) {
 	withDataDir(t)
 	res := runSelfTest(time.Now())
 	if res.Total < 10 {
-		t.Fatalf("عدد الفحوص %d ، قليل جدًا", res.Total)
+		t.Fatalf("عدد الفحوص %d، قليل جدًا", res.Total)
 	}
 	if res.Passed < 0 || res.Passed > res.Total {
 		t.Fatalf("عدد الناجح %d من %d غير منطقي", res.Passed, res.Total)

@@ -2,7 +2,7 @@
 
 package main
 
-// 1.4.51: وقت تشغيل الويندوز الحالي ، من GetTickCount64 الموجودة أصلًا في
+// 1.4.51: وقت تشغيل الويندوز الحالي، من GetTickCount64 الموجودة أصلًا في
 // probe_native_windows.go.
 
 import "time"

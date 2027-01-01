@@ -83,7 +83,7 @@ func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
 			if err := app.Start(); err != nil {
 				t.Fatalf("تشغيل البرنامج: %v", err)
 			}
-			// بنستنى البرنامج يقوم فعلًا ويسجّل نفسه قبل ما نجهّز الخطة ،
+			// بنستنى البرنامج يقوم فعلًا ويسجّل نفسه قبل ما نجهّز الخطة،
 			// لو الخطة كانت موجودة قبل ما يقوم، هو اللي هيلقطها ويقفل.
 			up := false
 			for i := 0; i < 60; i++ {
@@ -127,7 +127,7 @@ func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
 				select {
 				case <-done:
 					res, _ := readResult()
-					t.Fatalf("المساعد خلص والبرنامج لسه شغال ، المفروض يستنى. النتيجة: %+v", res)
+					t.Fatalf("المساعد خلص والبرنامج لسه شغال، المفروض يستنى. النتيجة: %+v", res)
 				default:
 				}
 			} else {
@@ -135,7 +135,7 @@ func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
 			}
 			// البرنامج بيرفع نفسه (نسخة تانية بنفس الاسم)، فقتل العملية اللي
 			// إحنا بدأناها مش كفاية. بنقفل كل نسخة بتحمل اسم البرنامج ونتأكد
-			// إن اللي في ملف النسخة اختفت ، قبل كده المساعد كان بيرفض بحق
+			// إن اللي في ملف النسخة اختفت، قبل كده المساعد كان بيرفض بحق
 			// ويفضل مستني للأبد.
 			if inD := readInstance(); inD != nil {
 				t.Logf("DIAG startedPid=%d instancePid=%d same=%v", app.Process.Pid, inD.Pid, inD.Pid == app.Process.Pid)
@@ -209,7 +209,7 @@ func TestWindowsInstallReadersAutoUpdateTwoProcesses(t *testing.T) {
 	t.Run("running", func(t *testing.T) { run(t, true) })
 }
 
-// killByName: بيقفل أي عملية من نفس اسم الملف ، النسخة الجديدة اللي المساعد
+// killByName: بيقفل أي عملية من نفس اسم الملف، النسخة الجديدة اللي المساعد
 // شغّلها بتفضل شغالة، ولازم تتحرر قبل تنظيف المجلد.
 func killByName(t *testing.T, name string) {
 	t.Helper()
@@ -339,10 +339,10 @@ func TestWindowsInstallReadersUpdateStartTakesOver(t *testing.T) {
 			time.Sleep(500 * time.Millisecond)
 		}
 		if !okMarker {
-			t.Fatalf("مفيش علامة إن النسخة الجديدة خدمت (القديمة ردّت=%v) ، النسخة الجديدة سلّمت اللوحة وانسحبت", oldAnswers)
+			t.Fatalf("مفيش علامة إن النسخة الجديدة خدمت (القديمة ردّت=%v)، النسخة الجديدة سلّمت اللوحة وانسحبت", oldAnswers)
 		}
 		if !procGone(app.Process.Pid) {
-			t.Fatalf("العلامة اتكتبت والنسخة القديمة لسه شغالة ، نسختين بيخدموا")
+			t.Fatalf("العلامة اتكتبت والنسخة القديمة لسه شغالة، نسختين بيخدموا")
 		}
 		if procGone(nw.Process.Pid) {
 			t.Fatalf("النسخة الجديدة قفلت بعد ما كتبت العلامة")
@@ -369,7 +369,7 @@ func killPIDExact(t *testing.T, pid int) {
 	t.Fatalf("العملية %d ما قتلتش", pid)
 }
 
-// dumpState: دليل من جوه الحالة الفاشلة بدل التخمين ، نتيجة المساعد، وملفات
+// dumpState: دليل من جوه الحالة الفاشلة بدل التخمين، نتيجة المساعد، وملفات
 // مجلد البيانات والتحديث، وأحداث البرنامج لو موجودة.
 func dumpState(t *testing.T, data string) {
 	t.Helper()
@@ -427,7 +427,7 @@ func dumpState(t *testing.T, data string) {
 
 // TestWindowsInstallReadersProcGoneForDeadProcess: procGone لازم تقول «خلصت» لعملية انتهت
 // ومفيش حد ماسك مقبضها. كان بيرجّع «لسه شغالة» لأن ويندوز بيرجّع
-// ERROR_INVALID_PARAMETER (87) مش EINVAL ، والنتيجة إن المساعد بيرفض التحديث
+// ERROR_INVALID_PARAMETER (87) مش EINVAL، والنتيجة إن المساعد بيرفض التحديث
 // ويستنى ٣٠ ثانية على عملية ميتة.
 func TestWindowsInstallReadersProcGoneForDeadProcess(t *testing.T) {
 	if os.Getenv("LTB_WIN_READERS") != "1" {
@@ -440,7 +440,7 @@ func TestWindowsInstallReadersProcGoneForDeadProcess(t *testing.T) {
 	pid := c.Process.Pid
 	_ = c.Process.Release() // المقبض بيتقفل، فمفيش كائن عملية باقي
 	if !procGone(pid) {
-		t.Fatalf("procGone(%d) قالت لسه شغالة لعملية خلصت ، ده بيمنع التحديث", pid)
+		t.Fatalf("procGone(%d) قالت لسه شغالة لعملية خلصت، ده بيمنع التحديث", pid)
 	}
 	t.Logf("REAL-WINDOWS proc-gone ok pid=%d", pid)
 }

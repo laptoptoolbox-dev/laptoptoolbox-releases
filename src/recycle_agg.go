@@ -11,7 +11,7 @@ import (
 
 type recycleQueryFunc func(root string) (bytes int64, items int64, err error)
 
-// listFixedDriveRoots: نقطة استبدال للاختبار ، في ويندوز بترجّع جذور الأقراص الثابتة.
+// listFixedDriveRoots: نقطة استبدال للاختبار، في ويندوز بترجّع جذور الأقراص الثابتة.
 var listFixedDriveRoots = fixedDriveRoots
 
 // recycleRoots: جذور الأقراص اللي بنسأل عنها. لو العدّ ما رجعش حاجة، بنرجع لقرص النظام.
@@ -36,7 +36,7 @@ func sysDriveLetter() string {
 }
 
 // recycleRootsC: سلة قرص النظام بس. البند اللي بيظهر للمستخدم اسمه «سلة
-// المحذوفات على C»، والقياس والتنفيذ الاتنين بيقفوا على C ، أي قرص تاني
+// المحذوفات على C»، والقياس والتنفيذ الاتنين بيقفوا على C، أي قرص تاني
 // مايتلمسش ومايتحسبش في مساحة C.
 func recycleRootsC() []string {
 	letter := sysDriveLetter() + ":"
@@ -53,7 +53,7 @@ func recycleRootsC() []string {
 }
 
 // recycleEmptyResult: تصنيف نتيجة SHEmptyRecycleBinW.
-// S_FALSE (1) معناه السلة فاضية أصلًا ، ده نجاح، مش فشل.
+// S_FALSE (1) معناه السلة فاضية أصلًا، ده نجاح، مش فشل.
 func recycleEmptyResult(r uintptr) error {
 	switch r {
 	case 0, 1:

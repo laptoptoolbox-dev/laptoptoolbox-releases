@@ -3,7 +3,7 @@
   const q = (s) => document.querySelector(s);
   const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
   const setT = (id, t) => { const e = q(id); if (e) e.textContent = t; };
-  // 1.3.46: نفس القاعدة هنا ، مفيش نص إنجليزي خام في أي رسالة.
+  // 1.3.46: نفس القاعدة هنا، مفيش نص إنجليزي خام في أي رسالة.
   function errText(e) {
     if (!e) return 'سبب غير معروف.';
     if (typeof e === 'string') return /[\u0600-\u06FF]/.test(e) ? e : 'مشكلة غير متوقعة في اللوحة.';
@@ -132,7 +132,7 @@
     if (s.err) { box.textContent = 'التنزيل فشل: ' + s.err; banner('تنزيل أداة مايكروسوفت: ' + s.err); return; }
     if (s.done) {
       box.textContent = 'تم التنزيل: ' + s.path + '\nالحجم: ' + mb(s.got) +
-        (s.sig ? '\nالتوقيع الرقمي: ' + s.sig + (s.signer ? ' ، ' + s.signer : '') : '') +
+        (s.sig ? '\nالتوقيع الرقمي: ' + s.sig + (s.signer ? '، ' + s.signer : '') : '') +
         '\nيمكنك تشغيلها من مجلد التنزيلات.';
       return;
     }
@@ -180,7 +180,7 @@
     if (txt !== undefined && txt !== null) d.textContent = String(txt);
     return d;
   }
-  /* كل اسم جهاز جاي من Tailscale، فبيتحط كنص بس ، مش HTML */
+  /* كل اسم جهاز جاي من Tailscale، فبيتحط كنص بس، مش HTML */
   function devRow(d, mode) {
     const row = el('div', 'dev ' + (d.online ? 'on' : 'off'));
     const m = el('div', 'm');
@@ -351,7 +351,7 @@
     // 1.4.20: مفيش دايالوج. أول دوسة تحذير على الزرار نفسه، وتاني دوسة تنفّذ.
     if (rfa.dataset.armed !== '1') {
       rfa.dataset.armed = '1';
-      rfa.textContent = 'متأكد؟ دوس تاني ، كل الأجهزة هتحتاج اقتران جديد';
+      rfa.textContent = 'متأكد؟ دوس تاني، كل الأجهزة هتحتاج اقتران جديد';
       banner('هتفقد اعتماد كل الأجهزة المعتمدة. دوس تاني على نفس الزرار في ١٥ ثانية.');
       setTimeout(() => {
         if (rfa.dataset.armed === '1') {
@@ -365,7 +365,7 @@
     rfa.textContent = 'انسَ كل الأجهزة (إعادة اقتران)';
     forgetDev('', true);
   });
-  const rka = null; // 1.4.56: مفيش مفتاح خروج تلقائي ، البرنامج مبيقفلش نفسه.
+  const rka = null; // 1.4.56: مفيش مفتاح خروج تلقائي، البرنامج مبيقفلش نفسه.
   if (rka) rka.addEventListener('change', async () => {
     try {
       const st = await api('/api/r/keepalive', { on: !!rka.checked });
@@ -432,7 +432,7 @@
           arCode = r.code;
           cd.hidden = false;
           cb.hidden = false;
-          cd.textContent = 'كود الاقتران: ' + r.code + ' ، انسخه وابعته لأنيس مرة واحدة، وبعده يقدر يقرا التقارير. وبعد النسخ مش هيظهر تاني؛ ولو ضاع، اضغط «إعادة اقتران».';
+          cd.textContent = 'كود الاقتران: ' + r.code + '، انسخه وابعته لأنيس مرة واحدة، وبعده يقدر يقرا التقارير. وبعد النسخ مش هيظهر تاني؛ ولو ضاع، اضغط «إعادة اقتران».';
         } else {
           cd.hidden = true;
           cb.hidden = true;
@@ -447,7 +447,7 @@
       if (tgs) {
         let l;
         if (!r.tgReady) {
-          l = 'تليجرام: محتاج توكن بوت ومعرّف محادثة' + (r.tgWhy ? ' ، ' + r.tgWhy : '');
+          l = 'تليجرام: محتاج توكن بوت ومعرّف محادثة' + (r.tgWhy ? '، ' + r.tgWhy : '');
         } else if (r.tgOn) {
           l = 'تليجرام: شغال · معرّف المحادثة ' + (r.tgChat || '،') + ' · التوكن محفوظ مشفّر';
         } else {
@@ -472,7 +472,7 @@
     copyText(arCode, 'نُسخ كود الاقتران');
     try { await api('/api/autoreport', { CodeShown: true }); await arLoad(); } catch (e) { banner(errText(e)); }
   });
-// 1.4.20: تأكيد بدون أي دايالوج ، دوسة تانية على نفس الزرار في 15 ثانية.
+// 1.4.20: تأكيد بدون أي دايالوج، دوسة تانية على نفس الزرار في 15 ثانية.
 function twice(el, question) {
   if (el.dataset.armed === '1') {
     delete el.dataset.armed;
@@ -482,7 +482,7 @@ function twice(el, question) {
   el.dataset.label = el.textContent;
   el.dataset.armed = '1';
   el.textContent = 'متأكد؟ دوس تاني';
-  banner(question + ' ، دوس تاني على نفس الزرار في ١٥ ثانية.');
+  banner(question + '، دوس تاني على نفس الزرار في ١٥ ثانية.');
   setTimeout(() => {
     if (el.dataset.armed === '1') {
       delete el.dataset.armed;
@@ -495,12 +495,12 @@ function twice(el, question) {
   // ---------- 1.4.43: خروج كامل ----------
   const bquit = q('#bquit'), quitbox = q('#quitbox');
   if (bquit) bquit.addEventListener('click', async () => {
-    if (!twice(bquit, 'البرنامج هيتقفل بالكامل ، القناة واللوحة وأي نسخة في الخلفية.')) return;
+    if (!twice(bquit, 'البرنامج هيتقفل بالكامل، القناة واللوحة وأي نسخة في الخلفية.')) return;
     try {
       await api('/api/quit', {});
       if (quitbox) quitbox.textContent = 'البرنامج بيتقفل… تقدر تقفل الصفحة دي.';
     } catch (e) {
-      if (quitbox) quitbox.textContent = errText(e) + ' ، أو اقفله من التاسك مانجر: taskkill /F /IM LaptopToolbox.exe';
+      if (quitbox) quitbox.textContent = errText(e) + '، أو اقفله من التاسك مانجر: taskkill /F /IM LaptopToolbox.exe';
     }
   });
 
@@ -518,7 +518,7 @@ function twice(el, question) {
     try {
       const r = await api('/api/restore', {});
       if (rpbox) rpbox.textContent = r.started ? 'نقطة الاستعادة بتتعمل…' : (r.why || '');
-      // بنسأل لحد ما تخلص ، مفيش وعود، الحالة من البرنامج نفسه.
+      // بنسأل لحد ما تخلص، مفيش وعود، الحالة من البرنامج نفسه.
       for (let i = 0; i < 90; i++) {
         await new Promise((ok) => setTimeout(ok, 2000));
         const st = await rpLoad();
@@ -539,7 +539,7 @@ function twice(el, question) {
   if (rpbox) rpLoad();
 
   // ---------- 1.4.72: تحذير الـSSU وزرار «افتح Windows Update» ----------
-  // بيظهر بس لو GET /api/ssu قال إن الجهاز محتاج تحديث ، مش دايم.
+  // بيظهر بس لو GET /api/ssu قال إن الجهاز محتاج تحديث، مش دايم.
   const ssuwarn = q('#ssuwarn'), ssurow = q('#ssurow'), bwuset = q('#bwuset');
   async function ssuLoad() {
     if (!ssuwarn || !ssurow) return;
@@ -585,7 +585,7 @@ function twice(el, question) {
     } catch (e) { banner(errText(e)); }
   });
   ssuLoad();
-  // 1.4.93: كارت التحديث التجميعي ، قراءة فقط، بلا أي تنزيل أو تثبيت.
+  // 1.4.93: كارت التحديث التجميعي، قراءة فقط، بلا أي تنزيل أو تثبيت.
   const lcucard = q('#lcucard'), blcucard = q('#blcucard');
   async function lcuCardLoad() {
     if (!lcucard) return;
@@ -607,7 +607,7 @@ function twice(el, question) {
         const a = document.createElement('a');
         a.href = st.url; a.target = '_blank'; a.rel = 'noopener';
         a.textContent = 'KB' + st.kb;
-        // 1.4.94: رقم الحزمة بيظهر مرة واحدة بس ، كعنوان للينك في أول السطر.
+        // 1.4.94: رقم الحزمة بيظهر مرة واحدة بس، كعنوان للينك في أول السطر.
         d.appendChild(a);
         d.appendChild(document.createTextNode('، ' + st.title + ': ' + st.what));
         lcucard.appendChild(d);
@@ -621,7 +621,7 @@ function twice(el, question) {
   }
   if (blcucard) blcucard.addEventListener('click', lcuCardLoad);
   lcuCardLoad();
-  // 1.4.73: الخطوة الجاية اللي البرنامج وصّى بيها ، قرار بأرقام، مش تقدير.
+  // 1.4.73: الخطوة الجاية اللي البرنامج وصّى بيها، قرار بأرقام، مش تقدير.
   const nextbox = q('#nextstep');
   async function nextStepLoad() {
     if (!nextbox) return;
@@ -629,7 +629,7 @@ function twice(el, question) {
       const r = await api('/api/nextstep');
       if (r && r.title) {
         nextbox.hidden = false;
-        nextbox.textContent = 'الخطوة الجاية: ' + r.title + ' ، ' + (r.why || '');
+        nextbox.textContent = 'الخطوة الجاية: ' + r.title + '، ' + (r.why || '');
       } else {
         nextbox.hidden = true;
       }
@@ -661,7 +661,7 @@ function twice(el, question) {
     let eula = 0;
     try { const st = await api('/api/windows-update/state'); eula = Number((st && st.eula) || 0); } catch (e) { eula = 0; }
     const msg = 'التثبيت ده بيغيّر ملفات النظام، وممكن يحتاج إعادة تشغيل.'
-      + (eula > 0 ? (' وفيه ' + eula + ' تحديث محتاج موافقة ترخيص مايكروسوفت ، الموافقة عليها جزء من التثبيت.') : '')
+      + (eula > 0 ? (' وفيه ' + eula + ' تحديث محتاج موافقة ترخيص مايكروسوفت، الموافقة عليها جزء من التثبيت.') : '')
       + ' نكمل؟';
     if (!twice(bwuinstall, msg)) return;
     wubox.textContent = 'بيثبّت تحديثات ويندوز… ده ممكن ياخد وقت.';
@@ -677,7 +677,7 @@ function twice(el, question) {
     } catch (e) { wubox.textContent = errText(e); }
   });
 
-  // ---------- 1.4.76: خطة التفضية ، كل بند مقاس، والتنفيذ بضغطة ----------
+  // ---------- 1.4.76: خطة التفضية، كل بند مقاس، والتنفيذ بضغطة ----------
   const bplan = q('#bplan'), planlist = q('#planlist'), planverdict = q('#planverdict');
   async function planLoad() {
     if (!planlist) return;
@@ -694,7 +694,7 @@ function twice(el, question) {
         row.className = 'row';
         const size = it.measured
           ? gbT(it.bytes) + (it.partial ? ' (على الأقل)' : '')
-          : 'مش مقاس' + (it.why ? ' ، ' + it.why : '');
+          : 'مش مقاس' + (it.why ? '، ' + it.why : '');
         const after = it.afterMeasured ? ' · الفاضي بعده: ' + gbT(it.after) : '';
         const danger = it.reversible ? '' : ' · مفيش رجوع';
         row.textContent = it.name + ': ' + size + after + danger + ' ';
@@ -705,7 +705,7 @@ function twice(el, question) {
           b.addEventListener('click', async () => {
             const msg = it.reversible
               ? ('هيتفضّى: ' + it.name + ' (' + gbT(it.bytes) + '). نكمل؟')
-              : ('هيتفضّى نهائيًا: ' + it.name + ' (' + gbT(it.bytes) + ') ، مفيش رجوع بعد كده. نكمل؟');
+              : ('هيتفضّى نهائيًا: ' + it.name + ' (' + gbT(it.bytes) + ')، مفيش رجوع بعد كده. نكمل؟');
             if (!twice(b, msg)) return;
             b.disabled = true;
             try {
@@ -723,7 +723,7 @@ function twice(el, question) {
   if (bplan) bplan.addEventListener('click', planLoad);
   window.planLoad = planLoad;
 
-  // ---------- 1.4.81: خطوات التفضية الكبيرة ، كل خطوة بكارت موافقة ----------
+  // ---------- 1.4.81: خطوات التفضية الكبيرة، كل خطوة بكارت موافقة ----------
   const breclaim = q('#breclaim'), reclaimlist = q('#reclaimlist');
   async function reclaimLoad() {
     if (!reclaimlist) return;
@@ -735,8 +735,8 @@ function twice(el, question) {
         const row = document.createElement('div');
         row.className = 'row';
         const size = it.done
-          ? 'معمولة أصلًا ، مفيش حاجة تتفضّى'
-          : (it.measured ? gbT(it.bytes) : ('مش مقاس' + (it.measureWhy ? ' ، ' + it.measureWhy : '')));
+          ? 'معمولة أصلًا، مفيش حاجة تتفضّى'
+          : (it.measured ? gbT(it.bytes) : ('مش مقاس' + (it.measureWhy ? '، ' + it.measureWhy : '')));
         row.textContent = it.name + ': ' + size + (it.needsReboot ? ' · بعد ريستارت' : '') + ' ';
         if (it.done) { reclaimlist.appendChild(row); return; }
         const b = document.createElement('button');
@@ -829,7 +829,7 @@ function twice(el, question) {
     return e.returnValue;
   });
 
-  // 1.4.9: الإغلاق الحقيقي. التاب لما يتقفل، البرنامج بيقفل معاه ، مفيش بقاء
+  // 1.4.9: الإغلاق الحقيقي. التاب لما يتقفل، البرنامج بيقفل معاه، مفيش بقاء
   // صامت في الخلفية. لو فيه فحص شغال، البرنامج بيكمّل الفحص وبعدها بيقفل،
   // والكارت بيقول ده في سطر واحد.
   const quitDone = '<div class="closedone">أُغلق. يمكنك إغلاق هذا التبويب.<br><br>' +
@@ -852,7 +852,7 @@ function twice(el, question) {
     b1.textContent = 'أكمّله في الخلفية وأقفل';
     b1.addEventListener('click', async () => {
       try { await api('/api/bye', {}); } catch (e) {}
-      document.body.innerHTML = '<div class="closedone">البرنامج شغال في الخلفية لحد ما الفحص يخلص، أو لحد ما تقفل قناة الأوامر لو كانت مفتوحة ، وبعدها بيقفل لوحده.<br><br>' +
+      document.body.innerHTML = '<div class="closedone">البرنامج شغال في الخلفية لحد ما الفحص يخلص، أو لحد ما تقفل قناة الأوامر لو كانت مفتوحة، وبعدها بيقفل لوحده.<br><br>' +
         '<span>تقفل التاب دلوقتي عادي.</span></div>';
     });
     const b2 = document.createElement('button');
@@ -929,7 +929,7 @@ function twice(el, question) {
       const r = await api('/api/backup/dest');
       if (bkdstI && r.dst) bkdstI.value = r.dst;
       if (bkdstS) bkdstS.textContent = r.dst
-        ? ('المكان المحفوظ: ' + r.dst + (r.why ? ' ، ' + r.why : ''))
+        ? ('المكان المحفوظ: ' + r.dst + (r.why ? '، ' + r.why : ''))
         : 'لسه مفيش مكان محفوظ. اكتب مكانًا واحفظه الأول.';
     } catch (e) { /* الشاشة تفضل زي ما هي */ }
   }

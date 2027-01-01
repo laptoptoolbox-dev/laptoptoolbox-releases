@@ -44,7 +44,7 @@ type lcuState struct {
 	Installed bool   `json:"installed"`
 	Reboot    bool   `json:"reboot"`
 	Why       string `json:"why"`
-	// SpaceNote: تحذير المساحة وقت بدء التنزيل ، بيتخزن مع الحالة عشان
+	// SpaceNote: تحذير المساحة وقت بدء التنزيل، بيتخزن مع الحالة عشان
 	// lcu-progress تقدر تقوله للمستخدم في أي وقت، مش يتكتب في السجل وبس.
 	SpaceNote string    `json:"spaceNote"`
 	Started   time.Time `json:"started"`
@@ -87,7 +87,7 @@ var (
 )
 
 // parseCatalogRows: صفوف الكتالوج من صفحة البحث. كل صف فيه معرّف التحديث،
-// وعنوانه، وحجمه بالبايت. العنوان والحجم من نفس الصف ، مفيش تخمين.
+// وعنوانه، وحجمه بالبايت. العنوان والحجم من نفس الصف، مفيش تخمين.
 func parseCatalogRows(page string) []catalogRow {
 	var out []catalogRow
 	for _, tr := range strings.Split(page, "<tr") {
@@ -168,11 +168,11 @@ func badCatalogTitle(t string) bool {
 }
 
 // catalogTitleFitsBuild: لو عنوان الحزمة فيه رقم بناء (19045.6456)، لازم يكون
-// أحدث من البناء اللي على الجهاز. لو البناء مش مقروء، مفيش رفض ، بس مفيش تأكيد كاذب.
+// أحدث من البناء اللي على الجهاز. لو البناء مش مقروء، مفيش رفض، بس مفيش تأكيد كاذب.
 func catalogTitleFitsBuild(title string) (bool, string) {
 	cur, ok := windowsBuildFn()
 	if !ok {
-		return false, "بناء الويندوز مش مقروء ، مش هختار حزمة من غير ما أعرف بناءك"
+		return false, "بناء الويندوز مش مقروء، مش هختار حزمة من غير ما أعرف بناءك"
 	}
 	nums := buildNumsInTitle(title)
 	if len(nums) == 0 {
@@ -190,7 +190,7 @@ func catalogTitleFitsBuild(title string) (bool, string) {
 	return true, ""
 }
 
-// windowsBuildFn: قراءة بناء الجهاز ، بتتبدّل في الاختبار.
+// windowsBuildFn: قراءة بناء الجهاز، بتتبدّل في الاختبار.
 var windowsBuildFn = windowsBuild
 
 // buildNumsInTitle: كل أرقام البناء اللي في العنوان (19045.6456 → 6456).
@@ -248,7 +248,7 @@ func checkMsuURL(raw, kb string) error {
 	return nil
 }
 
-// msuLooksReal: أول بايتات الملف لازم تكون توقيع CAB ("MSCF") ، أي حاجة تانية
+// msuLooksReal: أول بايتات الملف لازم تكون توقيع CAB ("MSCF")، أي حاجة تانية
 // معناها إن اللي نزل مش ملف تحديث.
 func msuLooksReal(path string) error {
 	f, err := os.Open(path)
@@ -280,12 +280,12 @@ func lcuFilePath(kb string, row catalogRow) string {
 var (
 	// 1.4.37: مهلة استلام الهيدرز. قبل كده العميل كان بمهلة ٣٠ دقيقة كاملة
 	// ومفيش مهلة للهيدرز ولا للخمول، فلو اتصال مايكروسوفت اتعلّق قبل أول بايت
-	// البرنامج يقعد ساكت نص ساعة وبعدها بس يقول فشل ، ده اللي حصل فعلًا.
+	// البرنامج يقعد ساكت نص ساعة وبعدها بس يقول فشل، ده اللي حصل فعلًا.
 	lcuHTTPClient = func() *http.Client {
 		return &http.Client{
 			// 1.4.38: مفيش مهلة كلية. جيجا على نت بطيء ممكن تاخد ساعة، والمهلة
 			// الكلية كانت هتقطع تنزيل شغال عادي. الحماية بقت من مهلة الخمول
-			// (٦٠ ثانية بدون بايت جديد) ومهلة الهيدرز ، دول اللي بيمنعوا التعليق.
+			// (٦٠ ثانية بدون بايت جديد) ومهلة الهيدرز، دول اللي بيمنعوا التعليق.
 			Timeout: 0,
 			Transport: &http.Transport{
 				Proxy:                 http.ProxyFromEnvironment,
@@ -381,30 +381,30 @@ type winBuildInfo struct {
 	UBR    int
 }
 
-// Line: «19045.2965» ، نفس الشكل اللي بيتكتب في صفحات مايكروسوفت.
+// Line: «19045.2965»، نفس الشكل اللي بيتكتب في صفحات مايكروسوفت.
 func (w winBuildInfo) Line() string {
 	return strconv.Itoa(w.Family) + "." + strconv.Itoa(w.UBR)
 }
 
 // kbPageApplies (1.4.53): صفحة دعم مايكروسوفت للحزمة بتقول إنها لنسخة 22H2
 // العادية؟ لو الصفحة مكتوب عليها ESU أو LTSC في «Applies To» ومش مكتوب فيها
-// Home/Pro، يبقى الحزمة مش لنسخته ، والسبب بيترجع عربي.
+// Home/Pro، يبقى الحزمة مش لنسخته، والسبب بيترجع عربي.
 // مش قادر أقرا الصفحة = مفيش منع (مفيش رفض من غير دليل).
 func kbPageApplies(kb string) (bool, string) {
 	page, err := lcuGet("https://support.microsoft.com/help/" + kb)
 	if err != nil {
 		// 1.4.53 (مراجعة أنيسة): أهلية مجهولة = مفيش تنزيل ولا تثبيت.
-		return false, "مش قادر أتأكد إن الحزمة مناسبة لبناءك (صفحة مايكروسوفت مش مقروءة) ، مش هعمل حاجة"
+		return false, "مش قادر أتأكد إن الحزمة مناسبة لبناءك (صفحة مايكروسوفت مش مقروءة)، مش هعمل حاجة"
 	}
 	return kbAppliesFromText(stripTags(page))
 }
 
-// kbAppliesFromText: نفس القاعدة على نص جاهز ، قابلة للاختبار من غير نت.
+// kbAppliesFromText: نفس القاعدة على نص جاهز، قابلة للاختبار من غير نت.
 func kbAppliesFromText(raw string) (bool, string) {
 	txt := strings.ToLower(raw)
 	i := strings.Index(txt, "applies to")
 	if i < 0 {
-		return false, "صفحة مايكروسوفت مفيهاش قسم Applies To ، أهلية الحزمة غير معروفة، ومش هعمل حاجة"
+		return false, "صفحة مايكروسوفت مفيهاش قسم Applies To، أهلية الحزمة غير معروفة، ومش هعمل حاجة"
 	}
 	block := txt[i:]
 	if len(block) > 400 {
@@ -413,7 +413,7 @@ func kbAppliesFromText(raw string) (bool, string) {
 	esu := strings.Contains(block, "esu") || strings.Contains(block, "ltsc")
 	normal := strings.Contains(block, "home") || strings.Contains(block, "pro")
 	if esu && !normal {
-		return false, "الحزمة دي مكتوب عند مايكروسوفت إنها لـESU أو LTSC، مش لنسخة 22H2 العادية ، مش هتنزّل حاجة"
+		return false, "الحزمة دي مكتوب عند مايكروسوفت إنها لـESU أو LTSC، مش لنسخة 22H2 العادية، مش هتنزّل حاجة"
 	}
 	return true, ""
 }
@@ -458,7 +458,7 @@ func lcuDownload(url, path string, total int64) (int64, error) {
 		return got, err
 	}
 	lcuSet(func(s *lcuState) {
-		s.Why = "الاتصال بمايكروسوفت متعلّق ، هنجرب تاني"
+		s.Why = "الاتصال بمايكروسوفت متعلّق، هنجرب تاني"
 	})
 	logEv("lcu-retry", map[string]any{"why": firstN(err.Error(), 200)})
 	_ = os.Remove(path)
@@ -483,7 +483,7 @@ func lcuDownloadOnce(url, path string, total int64) (int64, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return 0, err
 	}
-	// 1.4.37: مهلة خمول ، لو مفيش بايت جديد، بنلغي الطلب ونقول السبب.
+	// 1.4.37: مهلة خمول، لو مفيش بايت جديد، بنلغي الطلب ونقول السبب.
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
@@ -543,7 +543,7 @@ func lcuDownloadOnce(url, path string, total int64) (int64, error) {
 		if rerr != nil {
 			if stalled {
 				lcuSet(func(s *lcuState) { s.Got = got })
-				return got, errors.New("التنزيل واقف: مفيش بايت جديد من " + lcuIdleText() + " ، الاتصال بمايكروسوفت اتعلّق. جرّب تاني.")
+				return got, errors.New("التنزيل واقف: مفيش بايت جديد من " + lcuIdleText() + "، الاتصال بمايكروسوفت اتعلّق. جرّب تاني.")
 			}
 			break
 		}
@@ -568,7 +568,7 @@ func lcuIdleText() string {
 func lcuNetReason(err error) string {
 	msg := err.Error()
 	if strings.Contains(msg, "timeout") || strings.Contains(msg, "deadline") {
-		return "مايكروسوفت ما ردّتش في الوقت المتوقع ، الاتصال بطيء أو محجوب. جرّب تاني بعد شوية."
+		return "مايكروسوفت ما ردّتش في الوقت المتوقع، الاتصال بطيء أو محجوب. جرّب تاني بعد شوية."
 	}
 	return "مش قادر أوصل لسيرفر تحديث مايكروسوفت. اتأكد من الإنترنت وجرّب تاني."
 }
@@ -578,17 +578,17 @@ func lcuNetReason(err error) string {
 func lcuStartCmd(c *command, now time.Time) (map[string]any, error) {
 	kb := lcuKBArg(c.Arg)
 	if kb == "" {
-		return map[string]any{"ok": false, "why": "رقم الـKB غير مفهوم ، لازم أرقام بس، زي kb=5143583"}, nil
+		return map[string]any{"ok": false, "why": "رقم الـKB غير مفهوم، لازم أرقام بس، زي kb=5143583"}, nil
 	}
 	if lcuRunning() {
-		return map[string]any{"ok": false, "why": "فيه تحديث شغال بالفعل ، استنى يخلص"}, nil
+		return map[string]any{"ok": false, "why": "فيه تحديث شغال بالفعل، استنى يخلص"}, nil
 	}
 	// 1.4.58 (مراجعة QA): مجلد تنزيل التحديث جوه %TEMP%، وهو نفس جذر بند
 	// التنظيف. فلو فيه تنظيف شغال، التنزيل بيستنى بدل ما الملفات تتمسح تحته.
 	if cleanRunningNow() {
-		return map[string]any{"ok": false, "why": "فيه تنظيف شغال على القرص ، تحديث ويندوز بيستنى يخلص"}, nil
+		return map[string]any{"ok": false, "why": "فيه تنظيف شغال على القرص، تحديث ويندوز بيستنى يخلص"}, nil
 	}
-	// 1.4.41: مفيش تثبيت من غير نقطة استعادة ناجحة ، الترتيب بيتمنع في الكود نفسه.
+	// 1.4.41: مفيش تثبيت من غير نقطة استعادة ناجحة، الترتيب بيتمنع في الكود نفسه.
 	// 1.4.51: الشرط بقى على تشغيل الويندوز مش على جلسة العملية، لأن قفل
 	// البرنامج وفتحه كان بيبطّل نقطة موجودة ومتحققة (حصل فعلًا 16 ديسمبر).
 	if ok, why := restoreGateForBoot(); !ok {
@@ -615,7 +615,7 @@ func lcuWorker(c *command, kb string) {
 		fail(err.Error())
 		return
 	}
-	// 1.4.53: فحص الأهلية قبل تنزيل أي بايت ، الحزمة لازم تكون لنسخته.
+	// 1.4.53: فحص الأهلية قبل تنزيل أي بايت، الحزمة لازم تكون لنسخته.
 	if ok, why := kbPageApplies(kb); !ok {
 		logEv("lcu-not-applicable", map[string]any{"kb": kb, "why": why})
 		fail(why)
@@ -624,7 +624,7 @@ func lcuWorker(c *command, kb string) {
 	path := lcuFilePath(kb, catalogRow{UpdateID: filepath.Base(url)})
 	got := int64(0)
 	// 1.4.32: الحساب بقى لقمّة الاستهلاك، مش لحجم الملف. الملف بينزل في Temp،
-	// بيتنسخ في ProgramData، وdism بيفك الحزمة في WinSxS ، فالتلاتة ممكن
+	// بيتنسخ في ProgramData، وdism بيفك الحزمة في WinSxS، فالتلاتة ممكن
 	// يتواجدوا في نفس اللحظة. 1.4.31 كانت بتحسب حجم الملف + ٥١٢ ميجا بس، وده
 	// كان بيخلّي الفحص يعدّي والتنزيل يخلص وبعدها التثبيت يقع على المساحة.
 	spaceNote := ""
@@ -658,7 +658,7 @@ func lcuWorker(c *command, kb string) {
 		lcuSet(func(st *lcuState) { st.SpaceNote = spaceNote })
 	}
 	// 1.4.28: لو الملف اتنزّل واتحقق قبل كده (مثلًا التثبيت اتوقف عشان الصلاحية)
-	// بنستخدمه من غير تنزيل تاني ، بس بعد إعادة التحقق من حجمه وتوقيعه.
+	// بنستخدمه من غير تنزيل تاني، بس بعد إعادة التحقق من حجمه وتوقيعه.
 	if st, serr := os.Stat(path); serr == nil && size > 0 && st.Size() == size && msuLooksReal(path) == nil {
 		if ok, verr := verifyMSUSignature(path); verr == nil && ok {
 			got = st.Size()
@@ -690,7 +690,7 @@ func lcuWorker(c *command, kb string) {
 		}
 	}
 	sum["bytes"] = got
-	// 1.4.31: بصمة الملف اللي اتفحص ، اللي بيروح لـdism لازم يطابقها.
+	// 1.4.31: بصمة الملف اللي اتفحص، اللي بيروح لـdism لازم يطابقها.
 	sha, herr := msuSHA256(path)
 	if herr != nil {
 		fail("مش قادر أحسب بصمة ملف التحديث")
@@ -698,7 +698,7 @@ func lcuWorker(c *command, kb string) {
 	}
 	sum["sha256"] = sha
 	lcuSet(func(s *lcuState) { s.Verified = true; s.Phase = "install" })
-	// 1.4.53 (مراجعة أنيسة): الأهلية بتتأكد تاني قبل التثبيت ، تغيّرت بعد
+	// 1.4.53 (مراجعة أنيسة): الأهلية بتتأكد تاني قبل التثبيت، تغيّرت بعد
 	// التنزيل = مفيش تثبيت.
 	if ok, why := kbPageApplies(kb); !ok {
 		logEv("lcu-not-applicable-preinstall", map[string]any{"kb": kb, "why": why})
@@ -706,7 +706,7 @@ func lcuWorker(c *command, kb string) {
 		return
 	}
 	// 1.4.71: قبل أي تثبيت، نتأكد إن الـServicing Stack كفاية. لو أقدم من المطلوب،
-	// بنوقف قبل أي لمس وبقول السبب ، بدل ما نستنى ٨٠ دقيقة ونطلع بكود 50.
+	// بنوقف قبل أي لمس وبقول السبب، بدل ما نستنى ٨٠ دقيقة ونطلع بكود 50.
 	if ssuOK, ssuWhy, ssuVer := ssuGate(kb); !ssuOK {
 		logEv("lcu-ssu-old", map[string]any{"ssu": ssuVer, "kb": kb, "why": ssuWhy})
 		fail(ssuWhy)
@@ -733,7 +733,7 @@ func lcuWorker(c *command, kb string) {
 	if inst.Why != "" {
 		sum["why"] = inst.Why
 	}
-	// 1.4.31: نص dism وأكواد الخروج والمسار ، عشان أي فشل يتشخّص من نصه.
+	// 1.4.31: نص dism وأكواد الخروج والمسار، عشان أي فشل يتشخّص من نصه.
 	if inst.SafePath != "" {
 		sum["safe_path"] = inst.SafePath
 	}
@@ -764,7 +764,7 @@ func lcuInstallPart(combined string) string {
 	return combined
 }
 
-// lcuKBArg: رقم الـKB من الأمر ، «kb=5143583» أو رقم لوحده. أرقام بس.
+// lcuKBArg: رقم الـKB من الأمر، «kb=5143583» أو رقم لوحده. أرقام بس.
 func lcuKBArg(arg string) string {
 	s := strings.TrimSpace(arg)
 	if k, v, ok := strings.Cut(s, "="); ok {
@@ -787,7 +787,7 @@ func lcuKBArg(arg string) string {
 	return s
 }
 
-// lcuProgressPayload: حالة التحديث ، من غير أي مسار.
+// lcuProgressPayload: حالة التحديث، من غير أي مسار.
 func lcuProgressPayload() map[string]any {
 	s := lcuSnapshot()
 	out := map[string]any{
@@ -803,7 +803,7 @@ func lcuProgressPayload() map[string]any {
 	}
 	if !s.Started.IsZero() {
 		out["started"] = s.Started.UTC().Format(time.RFC3339)
-		// 1.4.31: مؤشر انتظار واضح ، التحقق والتثبيت بياخدوا وقت من غير نسبة،
+		// 1.4.31: مؤشر انتظار واضح، التحقق والتثبيت بياخدوا وقت من غير نسبة،
 		// فالوقت اللي عدّ هو الدليل إنه شغال مش واقف.
 		if s.Phase == "verify" || s.Phase == "install" {
 			out["elapsed"] = int(time.Since(s.Started).Seconds())
@@ -844,13 +844,13 @@ func unescapeHTML(s string) string {
 // ليه: محاولة 1.4.30 رجّعت كود ٨٧ من dism (ERROR_INVALID_PARAMETER)، يعني
 // dism رفض شكل الأمر نفسه. السبب المشتبه فيه إن الأمر كان بيتبنى جوه PowerShell
 // Start-Process بعلامات تنصيص مكتوبة بإيدنا حوالين مسار الملف، والملف كان في
-// مجلد Temp داخل بروفايل المستخدم ، ولو اسم المستخدم فيه مسافة، المسار بيتقسم.
+// مجلد Temp داخل بروفايل المستخدم، ولو اسم المستخدم فيه مسافة، المسار بيتقسم.
 // التصحيح: (١) الملف بيتنقل لمسار من غير مسافات، (٢) dism بيتنادى ببارامترات
-// منفصلة من غير PowerShell، (٣) فحص قراءة بـdism قبل أي تثبيت ، لو الأمر نفسه
+// منفصلة من غير PowerShell، (٣) فحص قراءة بـdism قبل أي تثبيت، لو الأمر نفسه
 // مرفوض، بنوقف قبل ما نلمس أي حاجة، (٤) نص dism الكامل بيتسجل.
 //
 // 1.4.31 (بعد مراجعة البوابة): اللي بيروح لـdism لازم يبقى هو الملف اللي اتفحص
-// بالبصمة ، مفيش إعادة استخدام لأي ملف بنفس الحجم من غير مطابقة بصمة. وكمان:
+// بالبصمة، مفيش إعادة استخدام لأي ملف بنفس الحجم من غير مطابقة بصمة. وكمان:
 // النسخة الوسيطة بتتمسح بعد النجاح وبعد الفشل، وفيه فحص مساحة قبل التنزيل.
 
 // lastN: آخر n حرف من نص طويل (بالأحرف مش البايت، عشان العربي مايتقطّعش).
@@ -862,7 +862,7 @@ func lastN(s string, n int) string {
 	return "…" + string(r[len(r)-n:])
 }
 
-// msuSafePath: مكان التثبيت الآمن ، ProgramData، من غير مسافات في الطريق.
+// msuSafePath: مكان التثبيت الآمن، ProgramData، من غير مسافات في الطريق.
 func msuSafePath(programData, base string) string {
 	return filepath.Join(programData, "LaptopToolbox", "updates", base)
 }
@@ -886,7 +886,7 @@ func lcuSpaceDirs(downloadPath string) []string {
 	return dirs
 }
 
-// dismProbeArgs: أمر قراءة بس ، بيثبت إن نداء dism نفسه شغال على الجهاز.
+// dismProbeArgs: أمر قراءة بس، بيثبت إن نداء dism نفسه شغال على الجهاز.
 func dismProbeArgs() []string { return []string{"/online", "/get-packages"} }
 
 // dismInstallArgs: بارامترات منفصلة، مفيش علامات تنصيص ولا سلسلة واحدة ملزوقة.
@@ -932,7 +932,7 @@ func dismCodeArabic(code int) string {
 // msuCopyTo: بينقل الملف لمساره الآمن، وبيرجّع المسار اللي فعلاً هيتثبّت.
 // القاعدة: إعادة الاستخدام مسموحة بس لو بصمة الملف الموجود = بصمة الملف اللي
 // اتفحص. أي اختلاف = نسخ جديد من المصدر، وبعد النسخ بنتأكد من البصمة تاني.
-// لو المصدر نفسه مش مطابق للبصمة المتفق عليها، بنرفض ، مفيش تثبيت لملف مش متأكدين منه.
+// لو المصدر نفسه مش مطابق للبصمة المتفق عليها، بنرفض، مفيش تثبيت لملف مش متأكدين منه.
 func msuCopyTo(src, dst, wantSHA string, hash hashFunc) (string, error) {
 	if st, err := os.Stat(dst); err == nil && st.Size() > 0 && wantSHA != "" {
 		if got, herr := hash(dst); herr == nil && strings.EqualFold(got, wantSHA) {
@@ -977,7 +977,7 @@ func msuCopyTo(src, dst, wantSHA string, hash hashFunc) (string, error) {
 	return dst, nil
 }
 
-// lcuInstallFlow: الفحص، وبعدين مطابقة البصمة، وبعدين التثبيت ، والتنظيف في كل
+// lcuInstallFlow: الفحص، وبعدين مطابقة البصمة، وبعدين التثبيت، والتنظيف في كل
 // الحالات. مفيش تثبيت خالص لو الفحص أو البصمة فشلوا.
 func lcuInstallFlow(pkg, wantSHA string, hash hashFunc, run dismRunner, cleanup func(string)) (installed, reboot bool, why, dismOut string, probeCode, installCode int) {
 	defer func() {
@@ -987,12 +987,12 @@ func lcuInstallFlow(pkg, wantSHA string, hash hashFunc, run dismRunner, cleanup 
 	}()
 	probeCode, dismOut = run(dismProbeArgs()...)
 	if probeCode != 0 {
-		return false, false, "نداء dism نفسه مرفوض على الجهاز: " + dismCodeArabic(probeCode) + " ، فوقفنا قبل أي تثبيت", dismOut, probeCode, -1
+		return false, false, "نداء dism نفسه مرفوض على الجهاز: " + dismCodeArabic(probeCode) + "، فوقفنا قبل أي تثبيت", dismOut, probeCode, -1
 	}
 	if wantSHA != "" {
 		got, herr := hash(pkg)
 		if herr != nil || !strings.EqualFold(got, wantSHA) {
-			return false, false, "الملف اللي هيتثبّت مش هو اللي اتفحص (البصمة مختلفة) ، فوقفنا قبل التثبيت", dismOut, probeCode, -1
+			return false, false, "الملف اللي هيتثبّت مش هو اللي اتفحص (البصمة مختلفة)، فوقفنا قبل التثبيت", dismOut, probeCode, -1
 		}
 	}
 	installCode, out2 := run(dismInstallArgs(pkg)...)

@@ -25,9 +25,9 @@ func TestLCUHTTPTimeoutsConfigured(t *testing.T) {
 	if lcuIdleLimit != 60*time.Second {
 		t.Fatalf("مهلة الخمول %v مش 60 ثانية", lcuIdleLimit)
 	}
-	// 1.4.38: مفيش مهلة كلية ، تنزيل جيجا على نت بطيء مش يتقطع.
+	// 1.4.38: مفيش مهلة كلية، تنزيل جيجا على نت بطيء مش يتقطع.
 	if cl.Timeout != 0 {
-		t.Fatalf("لسه فيه مهلة كلية %v ، هتقطع تنزيل بطيء", cl.Timeout)
+		t.Fatalf("لسه فيه مهلة كلية %v، هتقطع تنزيل بطيء", cl.Timeout)
 	}
 }
 
@@ -111,7 +111,7 @@ func TestLCUDownloadRetriesOnce(t *testing.T) {
 // 4) والسبب بيظهر في lcu-progress نفسه، مش في السجل بس.
 func TestLCUReasonVisibleInProgress(t *testing.T) {
 	lcuSet(func(s *lcuState) {
-		*s = lcuState{Phase: "download", KB: "5143583", Why: "الاتصال بمايكروسوفت متعلّق ، هنجرب تاني"}
+		*s = lcuState{Phase: "download", KB: "5143583", Why: "الاتصال بمايكروسوفت متعلّق، هنجرب تاني"}
 	})
 	defer lcuSet(func(s *lcuState) { *s = lcuState{Phase: "idle"} })
 	p := lcuProgressPayload()

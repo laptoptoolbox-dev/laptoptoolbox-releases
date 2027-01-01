@@ -47,7 +47,7 @@ func Test1444EnableFailsCleanlyOffWindows(t *testing.T) {
 	restoreEnableSet(func(st *restoreEnableState) { *st = restoreEnableState{Phase: "idle"} })
 }
 
-// سطر الملخص بقى فيه كود dism وآخر SSU ، عشان التشخيص يوصل في القناة.
+// سطر الملخص بقى فيه كود dism وآخر SSU، عشان التشخيص يوصل في القناة.
 func Test1444DiagSummaryCarriesNumbers(t *testing.T) {
 	c := &command{Cmd: "update-diag", ID: "abc123"}
 	sum := map[string]any{

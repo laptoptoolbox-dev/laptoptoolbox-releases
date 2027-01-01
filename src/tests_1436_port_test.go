@@ -56,7 +56,7 @@ func TestHolderIsOursDecision(t *testing.T) {
 		t.Fatal("اسمنا نفسه اتحسب مش بتاعنا")
 	}
 	if holderIsOurs("chrome.exe") {
-		t.Fatal("برنامج تاني اتحسب بتاعنا ، كده نقتل عملية مش بتاعتنا")
+		t.Fatal("برنامج تاني اتحسب بتاعنا، كده نقتل عملية مش بتاعتنا")
 	}
 	if holderIsOurs("") {
 		t.Fatal("اسم فاضي اتحسب بتاعنا")

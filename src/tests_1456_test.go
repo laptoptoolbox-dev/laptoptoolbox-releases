@@ -150,7 +150,7 @@ func Test1456RepairLastShowsVerdictText(t *testing.T) {
 	if !strings.Contains(line, "مفيش ملفات نظام تالفة") {
 		t.Fatalf("الحكم مش ظاهر في repair-last: %s", line)
 	}
-	if strings.Contains(line, "خلص بكود 0 ،") {
+	if strings.Contains(line, "خلص بكود 0،") {
 		t.Errorf("الكود مش بديل عن الحكم: %s", line)
 	}
 	fixed := []logEvent{{T: at, Ev: "dism-repair-done", M: map[string]any{
@@ -193,7 +193,7 @@ func Test1456NoSelfCloseAfterAnHourIdle(t *testing.T) {
 		t.Fatal("لسه فيه خروج من مسار الخمول")
 	}
 	// والقناة: بعد ساعة خمول الفحص الدوري لسه بيعتبرها محتاجة تبعتها من جديد،
-	// يعني مفيش «البرنامج قفل نفسه» ، ده اللي بيخلي الأمر يوصل.
+	// يعني مفيش «البرنامج قفل نفسه»، ده اللي بيخلي الأمر يوصل.
 	if !channelStale(time.Now()) && checkChannelWatchdog(time.Now()) {
 		t.Logf("المراقب شغال عادي بعد ساعة خمول")
 	}
@@ -274,7 +274,7 @@ func uiFileForTest(t *testing.T, name string) string {
 	return string(b)
 }
 
-// ،،، 1.4.56 (مراجعة أنيسة) ،،،
+//،،، 1.4.56 (مراجعة أنيسة)،،،
 
 func unitTestDir(t *testing.T) {
 	t.Helper()
@@ -308,7 +308,7 @@ func Test1456ResultUnitNeedsEvidence(t *testing.T) {
 	t.Logf("UNIT verdict=%s rules=%d", u.Verdict, u.Rules)
 }
 
-// ١٣) كتابة مقطوعة في النص: الملف يبقى غير معروف ، مفيش وحدة نص-نص.
+// ١٣) كتابة مقطوعة في النص: الملف يبقى غير معروف، مفيش وحدة نص-نص.
 func Test1456ResultUnitTruncatedWriteIsUnknown(t *testing.T) {
 	unitTestDir(t)
 	if err := saveResultUnit(resultUnit{Kind: "dism-repair", Cycle: "c1", Verdict: "لقى ملفات تالفة وصلّحها",
@@ -401,7 +401,7 @@ func Test1456StaleCycleCannotOverrideNewer(t *testing.T) {
 		t.Fatal("الأحدث اترفضت")
 	}
 	if acceptCycleResult("scan", c1, base.Add(4*time.Minute)) {
-		t.Fatal("دورة أقدم قبلت نتيجتها بعد الأحدث ، ده السباق اللي اتمنع")
+		t.Fatal("دورة أقدم قبلت نتيجتها بعد الأحدث، ده السباق اللي اتمنع")
 	}
 	cancelCycle(c2, base.Add(5*time.Minute))
 	if acceptCycleResult("scan", c2, base.Add(6*time.Minute)) {

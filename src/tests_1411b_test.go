@@ -36,7 +36,7 @@ func TestPathChecksAreInTheRightPlace(t *testing.T) {
 			body = body[:j]
 		}
 		if strings.Contains(body, "checkCurExe(") {
-			t.Fatalf("%s جوه المساعد وبتنادي checkCurExe ، ده بيرفض كل تحديث", fn)
+			t.Fatalf("%s جوه المساعد وبتنادي checkCurExe، ده بيرفض كل تحديث", fn)
 		}
 	}
 }

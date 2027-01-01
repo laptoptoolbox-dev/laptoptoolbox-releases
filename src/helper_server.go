@@ -20,7 +20,7 @@ type helperDeps struct {
 	Key []byte
 	Now func() time.Time
 	Run func(cleanItem) *cleanJob
-	// RemoveThreat: إزالة تهديد برقمه ، بتنفّذ في الجلسة المرفوعة بس.
+	// RemoveThreat: إزالة تهديد برقمه، بتنفّذ في الجلسة المرفوعة بس.
 	RemoveThreat func(int64) map[string]any
 	Job          func() map[string]any
 	Log          func(ev string, extra map[string]any)
@@ -52,7 +52,7 @@ func helperHandler(st *helperState, d helperDeps) http.Handler {
 	}
 	guard := func(h func(http.ResponseWriter, *http.Request)) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
-			// 127.0.0.1 بس ، أي عنوان تاني بيترفض حتى لو وصل للسوكيت.
+			// 127.0.0.1 بس، أي عنوان تاني بيترفض حتى لو وصل للسوكيت.
 			host, _, err := net.SplitHostPort(r.RemoteAddr)
 			if err != nil || (host != "127.0.0.1" && host != "::1") {
 				deny(w, "الجلسة بتقبل طلبات من الجهاز نفسه بس")
@@ -93,7 +93,7 @@ func helperHandler(st *helperState, d helperDeps) http.Handler {
 		}
 		it, ok := findItem(c.Item)
 		if !ok {
-			// 1.3.29: نوع أمر تاني ، إزالة تهديد برقمه. الرقم جزء من الأمر الموقّع.
+			// 1.3.29: نوع أمر تاني، إزالة تهديد برقمه. الرقم جزء من الأمر الموقّع.
 			kind, tid, pok := parseHelperItem(c.Item)
 			if !pok || kind != "threat" {
 				deny(w, "البند مش معروف")
@@ -108,7 +108,7 @@ func helperHandler(st *helperState, d helperDeps) http.Handler {
 			if d.Log != nil {
 				d.Log("helper-threat-remove", map[string]any{"threatId": tid, "ok": res["ok"]})
 			}
-			// الأمر اتنفّذ فعلًا، فالرد 200 ، والنتيجة الحقيقية جوه result.
+			// الأمر اتنفّذ فعلًا، فالرد 200، والنتيجة الحقيقية جوه result.
 			js(w, map[string]any{"ok": true, "kind": "threat", "threatId": tid, "result": res})
 			return
 		}

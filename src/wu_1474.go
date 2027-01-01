@@ -1,6 +1,6 @@
 package main
 
-// 1.4.74 → 1.4.75: تحديث ويندوز بالمسار الرسمي ، من جوه البرنامج، بموافقة المستخدم.
+// 1.4.74 → 1.4.75: تحديث ويندوز بالمسار الرسمي، من جوه البرنامج، بموافقة المستخدم.
 //
 // قرار المرحلة ٢: البرنامج مايحقنش حزمة SSU بنفسه. المسار الرسمي هو Windows
 // Update نفسه (وكيل Windows Update Agent عبر COM)، والبرنامج بيقوده من غير أي
@@ -36,7 +36,7 @@ type wuState struct {
 	At         string   `json:"at"`
 }
 
-// wuStateScript: قراءة بس ، مفيش تثبيت ولا تنزيل ولا موافقة على أي ترخيص.
+// wuStateScript: قراءة بس، مفيش تثبيت ولا تنزيل ولا موافقة على أي ترخيص.
 const wuStateScript = `$ErrorActionPreference='Stop'
 try {
   $svc = (Get-Service wuauserv -ErrorAction Stop).Status.ToString()
@@ -110,7 +110,7 @@ func wuInstallScriptFor(allowEula bool) string {
 
 // runPSRaw: بينفّذ PowerShell ويرجّع المخرج وكود الخروج.
 // مفيش -ExecutionPolicy هنا: ده سكربت inline بـ-Command، وسياسة التنفيذ
-// بتخص ملفات .ps1 مش الأوامر المباشرة ، فمفيش داعي نلتفّ عليها.
+// بتخص ملفات.ps1 مش الأوامر المباشرة، فمفيش داعي نلتفّ عليها.
 func runPSRaw(script string, timeout time.Duration) (string, int) {
 	if runtime.GOOS != "windows" {
 		return "", -1
@@ -119,7 +119,7 @@ func runPSRaw(script string, timeout time.Duration) (string, int) {
 	return decodeCmdOut(res.Out), res.Code
 }
 
-// readWUState: بيقرا حالة التحديثات ، قراءة بس.
+// readWUState: بيقرا حالة التحديثات، قراءة بس.
 func readWUState() wuState {
 	st := wuState{At: time.Now().Format(time.RFC3339)}
 	out, code := runPSRaw(wuStateScript, 90*time.Second)
@@ -184,7 +184,7 @@ func parseWUInstall(out string) (wuInstallOutcome, bool) {
 	return o, true
 }
 
-// wuInstallText: الشرح اللي المستخدم بيقراه ، بعدد اللي اتثبت واللي فشل.
+// wuInstallText: الشرح اللي المستخدم بيقراه، بعدد اللي اتثبت واللي فشل.
 func wuInstallText(o wuInstallOutcome) string {
 	if o.EulaNeeded > 0 && o.Skipped > 0 && o.Installed == 0 && o.Failed == 0 {
 		return "فيه " + itoa(o.EulaNeeded) + " تحديث محتاج موافقة ترخيص مايكروسوفت، ولسه ماتوافقش عليها."
@@ -259,7 +259,7 @@ func registerWindowsUpdate(mux *http.ServeMux) {
 			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
 			return
 		}
-		// خطوة بتغيّر ملفات النظام ، لازم تأكيد صريح من الواجهة بعد ما
+		// خطوة بتغيّر ملفات النظام، لازم تأكيد صريح من الواجهة بعد ما
 		// المستخدم يقرا إنها هتثبت تحديثات ويندوز.
 		if r.URL.Query().Get("confirm") != "1" {
 			jerr(w, http.StatusBadRequest, "التثبيت ده بيغيّر ملفات النظام. لازم تأكيد صريح الأول.")

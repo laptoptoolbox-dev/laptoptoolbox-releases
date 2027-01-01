@@ -53,7 +53,7 @@ func TestCleanRowsCSV(t *testing.T) {
 	}
 	s := string(b)
 	if !strings.HasPrefix(s, "\ufeff") {
-		t.Fatal("مفيش BOM ، إكسل هيعرض العربي متكسّر")
+		t.Fatal("مفيش BOM، إكسل هيعرض العربي متكسّر")
 	}
 	if !strings.Contains(s, "الحالة,الاسم,المسار") {
 		t.Fatalf("العناوين ناقصة: %s", s[:120])
@@ -101,8 +101,8 @@ func TestCleanRowsSavedAndReloaded(t *testing.T) {
 	}
 }
 
-// TestRecycleRunRecordsEveryFile: التنفيذ الحقيقي بيسجّل صف لكل ملف ، اتمسح
-// وفشل واتخطى ، بالحجم، مش أرقام بس.
+// TestRecycleRunRecordsEveryFile: التنفيذ الحقيقي بيسجّل صف لكل ملف، اتمسح
+// وفشل واتخطى، بالحجم، مش أرقام بس.
 func TestRecycleRunRecordsEveryFile(t *testing.T) {
 	withDataDir(t)
 	root := t.TempDir()

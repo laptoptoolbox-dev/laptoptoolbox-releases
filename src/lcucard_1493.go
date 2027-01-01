@@ -5,7 +5,7 @@ package main
 // لكل جهاز سطر واحد بالعربي:
 //   - ناقصه تحديثات: «اللي ناقصك: KB… وبعده KB…»، وكل واحدة بلينك صفحتها
 //     الرسمية على كتالوج مايكروسوفت وسطر يقول بتعمل إيه.
-//   - محدّث: «جهازك محدّث، مفيش حاجة تعملها» ، بلا أي اقتراح تحسين.
+//   - محدّث: «جهازك محدّث، مفيش حاجة تعملها»، بلا أي اقتراح تحسين.
 //   - قراءة ناقصة: يقول أي خانة مش مقروءة وإيه اللي محتاجه لقراءتها.
 //
 // وقاعدة ملزمة: لو مفيش فعل حقيقي يقدر البرنامج يعمله، زرار «أصلح تلقائيًا»
@@ -149,7 +149,7 @@ func lcuCardFor(s lcuCardSeams) lcuCard {
 		// النسخة ناقصة والتحديث مش هيوصل من Windows Update.
 		c.State = "esu-off"
 		c.Steps = lcuStepsFor(c)
-		c.Verdict = "اللي ناقصك: " + lcuStepsPhrase(c.Steps) + " ، بس مفيش ترخيص ESU مفعّل على الجهاز، فتحديثات ويندوز ١٠ مش هتوصلك من Windows Update."
+		c.Verdict = "اللي ناقصك: " + lcuStepsPhrase(c.Steps) + "، بس مفيش ترخيص ESU مفعّل على الجهاز، فتحديثات ويندوز ١٠ مش هتوصلك من Windows Update."
 	default:
 		c.State = "needs-updates"
 		c.Steps = lcuStepsFor(c)
@@ -160,7 +160,7 @@ func lcuCardFor(s lcuCardSeams) lcuCard {
 	// للبيلد ده. فالكارت مايعرضش أي زرار تنفيذ.
 	c.HasAction = false
 	// الذروة تُحسب لكل خطوة على حدة (التنزيل والتثبيت متتاليان، مش مع بعض)،
-	// فالمطلوب هو أكبر خطوة ، لا مجموع الخطوتين.
+	// فالمطلوب هو أكبر خطوة، لا مجموع الخطوتين.
 	c.NeedBytes = 0
 	for _, st := range c.Steps {
 		if p := lcuPeakNeed(st.Bytes); p > c.NeedBytes {
@@ -187,7 +187,7 @@ func lcuIncompleteVerdict(c lcuCard) string {
 	if !c.ESU.Measured {
 		what = "محتاج البرنامج يشتغل مرة واحدة على الجهاز وهو مفتوح، وبعدها القراءة تبقى كاملة."
 	}
-	return "مش قادر أقرا: " + strings.Join(missing, " و") + " ، " + what
+	return "مش قادر أقرا: " + strings.Join(missing, " و") + "، " + what
 }
 
 // lcuStepsFor: الخطوات الناقصة بترتيبها.
@@ -225,7 +225,7 @@ func lcuStepsPhrase(steps []lcuStep) string {
 func lcuCardLines(c lcuCard) []string {
 	lines := []string{c.Verdict}
 	for _, s := range c.Steps {
-		line := "KB" + s.KB + " ، " + s.Title + ": " + s.What + " الحجم " + fmtBytes(s.Bytes) + ". " + s.URL
+		line := "KB" + s.KB + "، " + s.Title + ": " + s.What + " الحجم " + fmtBytes(s.Bytes) + ". " + s.URL
 		lines = append(lines, line)
 	}
 	dev := "نسختك: "
@@ -243,7 +243,7 @@ func lcuCardLines(c lcuCard) []string {
 	if c.NeedBytes > 0 {
 		sp := "المساحة على C "
 		if c.FreeCOK {
-			sp += fmtBytes(c.FreeC) + "، والمطلوب تقديرًا لأكبر خطوة " + fmtBytes(c.NeedBytes) + " ، "
+			sp += fmtBytes(c.FreeC) + "، والمطلوب تقديرًا لأكبر خطوة " + fmtBytes(c.NeedBytes) + "، "
 			if c.Enough {
 				sp += "تكفي."
 			} else {
@@ -281,7 +281,7 @@ func fmtBytes(n int64) string {
 // lcuCardDefaults: القراءات الحقيقية حسب المنصّة.
 var lcuCardDefaults func() lcuCardSeams
 
-// registerLCUCard: GET /api/lcu/card ، قراءة فقط، بلا أي أثر على الجهاز.
+// registerLCUCard: GET /api/lcu/card، قراءة فقط، بلا أي أثر على الجهاز.
 func registerLCUCard(mux *http.ServeMux) {
 	mux.HandleFunc("/api/lcu/card", guard(func(w http.ResponseWriter, r *http.Request) {
 		if lcuCardDefaults == nil {

@@ -19,7 +19,7 @@ func TestElevStateUnknownIsNotFalse(t *testing.T) {
 	reason := "مش قادر أقرأ حالة الصلاحية"
 	elevState = func() (bool, bool, string) { return false, false, reason }
 	if elevKnown() {
-		t.Fatal("الحالة المجهولة اتحسبت معروفة ، ده اللي بيخلي المستخدم يشوف «مش مسؤول» وهو مسؤول")
+		t.Fatal("الحالة المجهولة اتحسبت معروفة، ده اللي بيخلي المستخدم يشوف «مش مسؤول» وهو مسؤول")
 	}
 	if elevBool() {
 		t.Fatal("الحالة المجهولة اتحسبت مرفوعة")
@@ -99,7 +99,7 @@ func TestAdminItemsStillNeedClickWhenElevated(t *testing.T) {
 }
 
 // T7) الحادثة الأصلية: نسخة شغالة، والمستخدم شغّل نسخة تانية مرفوعة.
-// 1.4.32: الجديدة بتروح على اللوحة المفتوحة وتقفل ، مش خروج صامت في الفراغ،
+// 1.4.32: الجديدة بتروح على اللوحة المفتوحة وتقفل، مش خروج صامت في الفراغ،
 // ومش ديالوج خطأ.
 func TestOriginalIncidentNoSilentExit(t *testing.T) {
 	running := func() (bool, string, bool) { return true, version, false }
@@ -115,7 +115,7 @@ func TestOriginalIncidentNoSilentExit(t *testing.T) {
 		t.Fatal("actExitFocused مش موجود في main.go")
 	}
 	if strings.Contains(string(b), "takeOverFailedMsg(") && strings.Contains(string(b), "case actExitFocused:\n\t\t\tfatalBox") {
-		t.Fatal("مسار actExitFocused بيطلع رسالة ، لازم يخرج بهدوء")
+		t.Fatal("مسار actExitFocused بيطلع رسالة، لازم يخرج بهدوء")
 	}
 }
 
@@ -152,11 +152,11 @@ func TestPlanStartupUnknownElevationNoAccusation(t *testing.T) {
 	}
 }
 
-// البند 2: «احفظ التقرير» قبل أول فحص ، رسالة تقول للمستخدم يعمل إيه.
+// البند 2: «احفظ التقرير» قبل أول فحص، رسالة تقول للمستخدم يعمل إيه.
 func TestReportBeforeScanMessage(t *testing.T) {
 	m := reportNotReadyMsg()
 	if strings.TrimSpace(m) == "" {
-		t.Fatal("مفيش رسالة قبل أول فحص ، يعني صفحة فاضية أو 404")
+		t.Fatal("مفيش رسالة قبل أول فحص، يعني صفحة فاضية أو 404")
 	}
 	if !strings.Contains(m, "افحص الجهاز") || !strings.Contains(m, "احفظ التقرير") {
 		t.Fatalf("الرسالة مش بتقول للمستخدم يعمل إيه: %q", m)
@@ -169,7 +169,7 @@ func TestAdminRefusedWhenElevationUnknown(t *testing.T) {
 	defer func() { elevState = old }()
 	elevState = func() (bool, bool, string) { return false, false, "مش قادر أقرا التوكن" }
 	if !adminRefuseUnknown() {
-		t.Fatal("صلاحية مجهولة عدّت بند إداري ، المفروض رفض")
+		t.Fatal("صلاحية مجهولة عدّت بند إداري، المفروض رفض")
 	}
 	elevState = func() (bool, bool, string) { return false, true, "" }
 	if adminRefuseUnknown() {

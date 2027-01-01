@@ -1,6 +1,6 @@
 package main
 
-// 1.4.72: زرار «افتح Windows Update» في اللوحة ، يظهر بس لما الحالة تقول إن
+// 1.4.72: زرار «افتح Windows Update» في اللوحة، يظهر بس لما الحالة تقول إن
 // الجهاز محتاج تحديث، ومابيظهرش في الحالة العادية.
 //
 // الاختبار بيقيس حاجتين: إن الزرار موجود ومربوط فعلًا بالمسارات الصح في الواجهة
@@ -23,7 +23,7 @@ func TestSSUButtonWiredInPanel(t *testing.T) {
 	// مخفي افتراضيًا: يظهر بس لما الحالة تقول محتاج تحديث.
 	i := strings.Index(html, `id="ssurow"`)
 	if i < 0 || !strings.Contains(html[max0(i-80):i+40], "hidden") {
-		t.Fatal("صف الزرار لازم يبدأ مخفي (hidden) ، مش يظهر دايم")
+		t.Fatal("صف الزرار لازم يبدأ مخفي (hidden)، مش يظهر دايم")
 	}
 
 	extra := readUIFile(t, "extra.js")
@@ -56,7 +56,7 @@ func max0(n int) int {
 func TestSSUUpdateSettingsRouteMethodGuard(t *testing.T) {
 	mux := http.NewServeMux()
 	registerSSU(mux)
-	// GET مرفوض ، الفتح فعل، لازم POST.
+	// GET مرفوض، الفتح فعل، لازم POST.
 	if code, _ := guardedGet(t, mux, "/api/windows/update-settings"); code != http.StatusMethodNotAllowed {
 		t.Fatalf("GET لازم يرد 405، رد %d", code)
 	}

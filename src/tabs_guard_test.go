@@ -38,7 +38,7 @@ func TestEveryUIPathIsRegistered(t *testing.T) {
 		}
 	}
 	if len(seen) < 20 {
-		t.Fatalf("المسارات اللي اتقرت قليلة (%d) ، الاختبار مش بيقرا الواجهة صح", len(seen))
+		t.Fatalf("المسارات اللي اتقرت قليلة (%d)، الاختبار مش بيقرا الواجهة صح", len(seen))
 	}
 	for p := range seen {
 		if !strings.Contains(src, `"`+p+`"`) {

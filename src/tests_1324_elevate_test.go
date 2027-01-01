@@ -110,7 +110,7 @@ func TestElevationUsesShellExecuteExAndLogs(t *testing.T) {
 	}
 }
 
-// TestSoftwareDistributionNoteIsHonest: 1.4.58 ، النص لازم يقول إن مفيش شرط عمر،
+// TestSoftwareDistributionNoteIsHonest: 1.4.58، النص لازم يقول إن مفيش شرط عمر،
 // وإن الملف المستخدم بيتخطى وبيتسجل.
 func TestSoftwareDistributionNoteIsHonest(t *testing.T) {
 	var note string

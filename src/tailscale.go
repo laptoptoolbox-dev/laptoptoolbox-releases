@@ -169,7 +169,7 @@ func parseTSStatus(b []byte) (tsSnap, error) {
 			s.Self.IPs = raw.TailscaleIPs
 		}
 	}
-	// T2: معرّف حساب صفر معناه حقل ناقص ، ما ينفعش يعدّي على إنه «نفس الحساب».
+	// T2: معرّف حساب صفر معناه حقل ناقص، ما ينفعش يعدّي على إنه «نفس الحساب».
 	if raw.Self != nil && s.Self.UserID <= 0 {
 		return tsSnap{}, fmt.Errorf("%w: معرّف حساب الحاسوب غير موجود في status", errShape)
 	}

@@ -135,7 +135,7 @@ func TestWindowsInstallReadersSSUFixChain(t *testing.T) {
 			t.Fatalf("توقف ومع ذلك نادى التثبيت أو إعادة المحاولة: install=%d retry=%d", r.InstallCode, r.RetryCode)
 		}
 	default:
-		t.Fatalf("حكم غير متوقع: %s ، %s", r.Verdict, r.Why)
+		t.Fatalf("حكم غير متوقع: %s، %s", r.Verdict, r.Why)
 	}
 }
 

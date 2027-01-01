@@ -105,7 +105,7 @@ func TestRunBackupUsesFreshFolderNeverReuses(t *testing.T) {
 }
 
 // مجلد فيه ملفات بنفس الأسماء: البرنامج بيفتح مجلد نسخة جديد، والملف القديم
-// مايتغيّرش. يعني القرار إما مجلد جديد أو رفض ، مش كتابة فوق ملف موجود.
+// مايتغيّرش. يعني القرار إما مجلد جديد أو رفض، مش كتابة فوق ملف موجود.
 func TestRunBackupRefusesCollidingFileAndKeepsOld(t *testing.T) {
 	base := t.TempDir()
 	src := filepath.Join(base, "Documents")
@@ -157,7 +157,7 @@ func TestFreeBackupDirNameSkipsExisting(t *testing.T) {
 }
 
 // ملف بصمات قديم في مكان النسخة: ممنوع يتكتب فوقه، والنسخة ماتتعلّمش «متحققة».
-// (البوابة كسرت الحماية دي والسويت فضلت خضراء ، ده التست اللي كان ناقص.)
+// (البوابة كسرت الحماية دي والسويت فضلت خضراء، ده التست اللي كان ناقص.)
 func TestRunBackupManifestNeverOverwritten(t *testing.T) {
 	base := t.TempDir()
 	src := filepath.Join(base, "Documents")

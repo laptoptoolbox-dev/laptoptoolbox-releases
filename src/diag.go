@@ -1,7 +1,7 @@
 package main
 
 // وضع التشخيص: بيشغّل الفحوصات بالترتيب، بيسجل لكل واحد نتيجته وسببه ووقته،
-// وبيطلّع ملف نصي واحد. قراءة بس ، مفيش أي تغيير على الجهاز.
+// وبيطلّع ملف نصي واحد. قراءة بس، مفيش أي تغيير على الجهاز.
 // مفيش بيانات شخصية: المسارات اللي فيها اسم المستخدم واسم الجهاز والعناوين بتتاخد بالعلامة <...>.
 
 import (
@@ -214,25 +214,25 @@ func diagText(rep diagReport) string {
 	b.WriteString("التاريخ: " + rep.At + "\n")
 	b.WriteString("إصدار البرنامج: " + rep.Env.App + "\n")
 	b.WriteString("نظام التشغيل اللي البرنامج شايفه: " + rep.Env.OS + " (" + rep.Env.Arch + ")\n\n")
-	b.WriteString("، البيئة ،\n")
+	b.WriteString("، البيئة،\n")
 	b.WriteString("PowerShell: " + orDash(rep.Env.PS) + "\n")
 	b.WriteString("ويندوز: " + orDash(rep.Env.Win) + "\n")
 	b.WriteString("winget: " + orDash(rep.Env.Winget) + "\n")
 	b.WriteString("صلاحيات المستخدم: " + orDash(rep.Env.Admin) + "\n\n")
-	b.WriteString("، الفحوصات ،\n")
+	b.WriteString("، الفحوصات،\n")
 	for i, s := range rep.Steps {
 		line := fmt.Sprintf("%d. %s: ", i+1, s.Name)
 		if s.OK {
 			line += fmt.Sprintf("نجح في %d مللي ثانية", s.Ms)
 			if s.Value != "" {
-				line += " ، " + s.Value
+				line += "، " + s.Value
 			}
 		} else {
 			line += fmt.Sprintf("فشل في %d مللي ثانية، السبب: %s", s.Ms, s.Why)
 		}
 		b.WriteString(line + "\n")
 	}
-	b.WriteString("\n، الخلاصة ،\n" + rep.Summary + "\n")
+	b.WriteString("\n، الخلاصة،\n" + rep.Summary + "\n")
 	b.WriteString("\nهذا الفحص لم يغيّر شيئًا على الجهاز غير ملف التقرير هذا في مجلد البرنامج.\n")
 	b.WriteString("فحص تحديثات ويندوز يسأل خدمة ويندوز نفسها (Windows Update) عبر الإنترنت، والبرنامج لا يرسل شيئًا عنك.\n")
 	return b.String()

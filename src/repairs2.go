@@ -1,6 +1,6 @@
 package main
 
-// 1.4.3: توسيع الإصلاحات الحقيقية ، من بندين لتلاتة زيادة.
+// 1.4.3: توسيع الإصلاحات الحقيقية، من بندين لتلاتة زيادة.
 //
 // كل بند هنا بيغيّر حاجة على الجهاز فعلًا، وكل واحد ليه:
 //   • قراءة حالة من الجهاز قبل أي كتابة،
@@ -141,7 +141,7 @@ func repair2ApplyReal(id string) (prior string, measured string, err error) {
 			if d >= 0 {
 				measured = "المساحة الفاضية زادت " + fmtB(float64(d)) + " (" + fmtB(float64(freeBefore)) + " ← " + fmtB(float64(freeAfter)) + ")."
 			} else {
-				measured = "المساحة الفاضية نقصت " + fmtB(float64(-d)) + " ، غالبًا ملفات تانية اتكتبت في نفس الوقت."
+				measured = "المساحة الفاضية نقصت " + fmtB(float64(-d)) + "، غالبًا ملفات تانية اتكتبت في نفس الوقت."
 			}
 		}
 	}
@@ -245,7 +245,7 @@ func repair2List() []map[string]any {
 }
 
 // expectedAfterRestore: القيمة اللي لازم تتقرا بعد التراجع. للسكون الحالة
-// الأصلية لو مش موجودة هي «مفعّل» (1)، مش absent ، عشان كده المقارنة مش مع prior.
+// الأصلية لو مش موجودة هي «مفعّل» (1)، مش absent، عشان كده المقارنة مش مع prior.
 func expectedAfterRestore(id, prior string) (string, bool) {
 	switch id {
 	case "hibernate":
@@ -278,7 +278,7 @@ func repair2StepMeta(id string) (label, path string) {
 	return id, ""
 }
 
-// repair2Trial: «جرّب وارجّع» لبند جديد ، كتابة، قراءة، رجوع، قراءة تانية.
+// repair2Trial: «جرّب وارجّع» لبند جديد، كتابة، قراءة، رجوع، قراءة تانية.
 // البند بيفضل مقفول لحد ما التجربة تنجح، زي البنود القديمة بالظبط.
 func repair2Trial(id string) trialResult {
 	def, ok := repair2ByID(id)
@@ -295,7 +295,7 @@ func repair2Trial(id string) trialResult {
 	prior, measured, err := opsRepair2Apply(id)
 	if err != nil {
 		res.Why = "الكتابة نفسها فشلت: " + firstN(scrubOut(err.Error()), 120)
-		res.Left = "مفيش تغيير اتأكد ، الكتابة ما اتمّتش"
+		res.Left = "مفيش تغيير اتأكد، الكتابة ما اتمّتش"
 		trialPut(res)
 		return res
 	}

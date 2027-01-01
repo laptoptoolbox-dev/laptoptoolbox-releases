@@ -186,7 +186,7 @@ func Test1441LCURequiresRestorePointFirst(t *testing.T) {
 	restoreSet(func(st *restoreState) { *st = restoreState{Phase: "idle"} })
 }
 
-// 1.4.42: سطر lcu-dism من غير كود رقمي مش دليل ، «مش مقروء» مش صفر.
+// 1.4.42: سطر lcu-dism من غير كود رقمي مش دليل، «مش مقروء» مش صفر.
 func Test1442MissingInstallCodeIsNotZero(t *testing.T) {
 	for _, log := range []string{
 		`{"t":"2026-12-16T10:00:00Z","ev":"lcu-dism","out":"x"}`,
@@ -198,7 +198,7 @@ func Test1442MissingInstallCodeIsNotZero(t *testing.T) {
 			t.Fatalf("سطر من غير كود رقمي اتقري كأنه فشل بكود %d: %s", code, log)
 		}
 	}
-	// الكود الرقمي ، رقم أو نص أرقام ، لسه بيتقري.
+	// الكود الرقمي، رقم أو نص أرقام، لسه بيتقري.
 	if code, _, _, ok := lastLCUFailure(`{"t":"2026-12-16T10:00:00Z","ev":"lcu-dism","install":50,"out":"x"}`); !ok || code != 50 {
 		t.Fatalf("كود رقمي مش مقروء: %d ok=%v", code, ok)
 	}

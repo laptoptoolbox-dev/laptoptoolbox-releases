@@ -72,14 +72,14 @@ func TestModelsAreJudgedAgainstTheMachine(t *testing.T) {
 	if note == "" || !strings.Contains(note, "مفيش موديل") {
 		t.Fatalf("مفيش تحذير لما مفيش موديل بيسع: %q", note)
 	}
-	// جهاز كبير: ٨B بيسع، و٧٠B لأ ، ٧٠B محتاج حوالي ٥٣ جيجا رام فعلًا.
+	// جهاز كبير: ٨B بيسع، و٧٠B لأ، ٧٠B محتاج حوالي ٥٣ جيجا رام فعلًا.
 	big := aiBudgetGB(int64(64*gb), int64(40*gb), int64(200*gb), true)
 	out2, _ := aiAnnotateModels([]map[string]any{{"id": "llama-3.1-8b"}, {"id": "llama-3.1-70b"}}, big)
 	if out2[0]["fits"] != true {
 		t.Fatal("8B مش مناسب على جهاز 64 جيجا رام؟")
 	}
 	if out2[1]["fits"] != false {
-		t.Fatal("70B اتقال إنه بيسع في ٣٦ جيجا ميزانية ، رقم مش صادق")
+		t.Fatal("70B اتقال إنه بيسع في ٣٦ جيجا ميزانية، رقم مش صادق")
 	}
 	// وموديل مناسب فعلًا = مفيش تحذير.
 	_, note3 := aiAnnotateModels([]map[string]any{{"id": "llama-3.1-8b"}}, big)

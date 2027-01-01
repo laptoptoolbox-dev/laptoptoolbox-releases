@@ -15,7 +15,7 @@ import (
 // helperFlag: الوسيط اللي بيشغّل الوضع ده. أي حاجة تانية = تشغيل عادي.
 const helperFlag = "--helper-session"
 
-// helperSingleFlag: جلسة اتفتحت مخصوص لبند واحد ، تقفل بعد ما يخلص.
+// helperSingleFlag: جلسة اتفتحت مخصوص لبند واحد، تقفل بعد ما يخلص.
 const helperSingleFlag = "--helper-single"
 
 // helperSessionInfo: اللي بتكتبه الجلسة عشان اللوحة تعرف توصلها.

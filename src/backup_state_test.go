@@ -168,7 +168,7 @@ func TestQA1343GateReadsVerifiedOnly(t *testing.T) {
 	}
 }
 
-// ٨) نفس الجلسة: نسخة متحققة بعدها محاولة فاشلة ، البوابة لازم تفضل شايفة
+// ٨) نفس الجلسة: نسخة متحققة بعدها محاولة فاشلة، البوابة لازم تفضل شايفة
 // المتحققة. ده المسار اللي الـQA لقاه بيفشل (الذاكرة كانت بتتقرا الأول).
 func TestQA1344SameSessionGateKeepsVerified(t *testing.T) {
 	clearBackupMemory()

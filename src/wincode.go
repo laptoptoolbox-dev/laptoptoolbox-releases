@@ -37,7 +37,7 @@ func errWinCode(err error) (uint32, bool) {
 func winCodeArabic(code uint32) string {
 	switch code {
 	case 5, 0x80070005:
-		return "مفيش صلاحية على الملف ، محتاج صلاحية مدير"
+		return "مفيش صلاحية على الملف، محتاج صلاحية مدير"
 	case 0x8000ffff:
 		return "ويندوز رفض العملية (E_UNEXPECTED): ملفات محمية أو سلة تالفة، ومحتاجة صلاحية مدير"
 	case 32:
@@ -48,9 +48,9 @@ func winCodeArabic(code uint32) string {
 	return "خطأ ويندوز غير معروف"
 }
 
-// winCodeLine: «(كود ويندوز 0x8000ffff ، التفسير)».
+// winCodeLine: «(كود ويندوز 0x8000ffff، التفسير)».
 func winCodeLine(code uint32) string {
-	return fmt.Sprintf("(كود ويندوز 0x%x ، %s)", code, winCodeArabic(code))
+	return fmt.Sprintf("(كود ويندوز 0x%x، %s)", code, winCodeArabic(code))
 }
 
 // permAfterTakeownErr: الحذف رفض رغم إننا أخدنا الملكية ووسّعنا الصلاحية.

@@ -1,6 +1,6 @@
 package main
 
-// 1.4.61 (طلب سبكي، عن طريق main): مفتاح واحد جوه البرنامج ، «نفّذ من غير ما
+// 1.4.61 (طلب سبكي، عن طريق main): مفتاح واحد جوه البرنامج، «نفّذ من غير ما
 // تسألني». سبكي شكواه الأساسية إنه بيتطلب منه يضغط كل مرة، فالمفتاح ده بيخليه
 // هو اللي يقرر: يفتحه بنفسه، ويقفله بنفسه في أي وقت.
 //
@@ -47,7 +47,7 @@ func autoRunSet(on bool) {
 	}
 }
 
-// autoRunStatus: حالة المفتاح للواجهة والقناة ، بما فيها آخر تنفيذ تلقائي.
+// autoRunStatus: حالة المفتاح للواجهة والقناة، بما فيها آخر تنفيذ تلقائي.
 func autoRunStatus(now time.Time) map[string]any {
 	out := map[string]any{
 		"on":      autoRunOn(),
@@ -104,7 +104,7 @@ func autoRunOnce(now time.Time) string {
 	}
 
 	// ٢) بنود التسريع: البنود اللي بتتقفل بس (اللي شغالة دلوقتي)،
-	// ومش بنفتح حاجة كانت مقفولة ، الفتح مش «تسريع».
+	// ومش بنفتح حاجة كانت مقفولة، الفتح مش «تسريع».
 	if list, err := speedListPayload(now); err == nil {
 		ids := autoRunSpeedIDs(list)
 		if len(ids) > 0 {
@@ -126,8 +126,8 @@ func autoRunOnce(now time.Time) string {
 	return strings.Join(parts, " · ")
 }
 
-// autoRunCleanIDs: بنود التنظيف اللي مسموح تتشغّل لوحدها ، القابلة للتنفيذ،
-// وبس ، مش بنود الحذف اللي مالهاش رجوع.
+// autoRunCleanIDs: بنود التنظيف اللي مسموح تتشغّل لوحدها، القابلة للتنفيذ،
+// وبس، مش بنود الحذف اللي مالهاش رجوع.
 func autoRunCleanIDs(list map[string]any) []string {
 	items, _ := list["items"].([]map[string]any)
 	out := []string{}
@@ -168,7 +168,7 @@ func autoRunSpeedIDs(list map[string]any) []string {
 }
 
 // startAutoRunLoop: الحلقة اللي بتشتغل طول ما البرنامج شغال. مابتلمسش حاجة
-// والمفتاح مقفول ، بتنام وتصحى تسأل.
+// والمفتاح مقفول، بتنام وتصحى تسأل.
 func startAutoRunLoop() {
 	go func() {
 		t := time.NewTimer(autoRunFirst)

@@ -1,6 +1,6 @@
 package main
 
-// 1.3.58: المحرك المحلي ، تشغيل موديل مفتوح على جهاز المستخدم نفسه.
+// 1.3.58: المحرك المحلي، تشغيل موديل مفتوح على جهاز المستخدم نفسه.
 //
 // الفكرة: البرنامج ده تطبيق ويندوز أصلي، فمفيش أصل صفحة ولا CORS ولا حجب من
 // المتصفح: هو بيتكلم مع 127.0.0.1 بعميل HTTP عادي. اللي بيعمل هنا:
@@ -48,7 +48,7 @@ func aiBase(key string) (string, string, error) {
 			return "http://" + s.Addr, s.Name, nil
 		}
 	}
-	return "", "", errors.New("سيرفر غير معروف ، اختار واحد من القايمة")
+	return "", "", errors.New("سيرفر غير معروف، اختار واحد من القايمة")
 }
 
 // portOpen: هل فيه حاجة بتسمع على المنفذ؟ (TCP بس، من غير أي طلب)
@@ -138,10 +138,10 @@ func aiRecommend(total, free int64, diskFree int64, ok bool) (string, string) {
 			chosen = t
 		}
 	}
-	why := fmt.Sprintf("الرام عندك %.1f جيجا، الفاضي منها %.1f جيجا، وفاضي على القرص %.1f جيجا ، فالحجم اللي بيسع بأمان هو %s.",
+	why := fmt.Sprintf("الرام عندك %.1f جيجا، الفاضي منها %.1f جيجا، وفاضي على القرص %.1f جيجا، فالحجم اللي بيسع بأمان هو %s.",
 		totalGB, freeGB, diskGB, chosen.Label)
 	if budget < aiRecTiers[0].Need {
-		why = fmt.Sprintf("الرام عندك %.1f جيجا والفاضي %.1f جيجا بس، وفاضي على القرص %.1f جيجا ، يعني حتى أصغر موديل هيكون ضيق. اقفل شوية برامج الأول، أو ابدأ بـ%s وقلّل السياق.",
+		why = fmt.Sprintf("الرام عندك %.1f جيجا والفاضي %.1f جيجا بس، وفاضي على القرص %.1f جيجا، يعني حتى أصغر موديل هيكون ضيق. اقفل شوية برامج الأول، أو ابدأ بـ%s وقلّل السياق.",
 			totalGB, freeGB, diskGB, chosen.Label)
 	}
 	return chosen.Label, why
@@ -246,7 +246,7 @@ func aiModels(key string) ([]map[string]any, error) {
 	req, _ := http.NewRequestWithContext(ctx, "GET", base+"/v1/models", nil)
 	resp, err := aiHTTP.Do(req)
 	if err != nil {
-		return nil, errors.New("مقدرتش أوصل للسيرفر ، اتأكد إنه شغال وإن المنفذ مفتوح")
+		return nil, errors.New("مقدرتش أوصل للسيرفر، اتأكد إنه شغال وإن المنفذ مفتوح")
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
@@ -259,7 +259,7 @@ func aiModels(key string) ([]map[string]any, error) {
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(body, &doc); err != nil {
-		return nil, errors.New("رد السيرفر مش بالشكل المتوقع ، يمكن يكون ده مش سيرفر متوافق مع OpenAI")
+		return nil, errors.New("رد السيرفر مش بالشكل المتوقع، يمكن يكون ده مش سيرفر متوافق مع OpenAI")
 	}
 	out := []map[string]any{}
 	for _, d := range doc.Data {
@@ -268,7 +268,7 @@ func aiModels(key string) ([]map[string]any, error) {
 		}
 	}
 	if len(out) == 0 {
-		return nil, errors.New("السيرفر شغال بس مفيش موديل محمّل ، حمّل موديل من جوه LM Studio وبعدين دوّر تاني")
+		return nil, errors.New("السيرفر شغال بس مفيش موديل محمّل، حمّل موديل من جوه LM Studio وبعدين دوّر تاني")
 	}
 	return out, nil
 }
@@ -301,7 +301,7 @@ func aiChat(w http.ResponseWriter, r *http.Request, in aiChatIn) {
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := aiHTTP.Do(req)
 	if err != nil {
-		jerr(w, http.StatusBadGateway, "مقدرتش أوصل للسيرفر ، اتأكد إنه شغال")
+		jerr(w, http.StatusBadGateway, "مقدرتش أوصل للسيرفر، اتأكد إنه شغال")
 		return
 	}
 	defer resp.Body.Close()
@@ -338,7 +338,7 @@ type aiChatIn struct {
 	} `json:"messages"`
 }
 
-// registerAI: مسار واحد لكل حاجة (حالة/موديلات/دردشة) ، أقل سطح ممكن.
+// registerAI: مسار واحد لكل حاجة (حالة/موديلات/دردشة)، أقل سطح ممكن.
 func registerAI(mux *http.ServeMux) {
 	mux.HandleFunc("/api/ai", guard(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "GET" {
@@ -353,7 +353,7 @@ func registerAI(mux *http.ServeMux) {
 				"hint":     aiHint(up),
 				"cors":     aiCORSNote(),
 				"rec":      map[string]any{"size": size, "why": why},
-				"readonly": "البرنامج بيدوّر ويعرض ويكلم السيرفر بس. مش بيشغّل سيرفر ولا بيوقفه ولا بينزّل موديل ، ده بضغطتك إنت من برّاه.",
+				"readonly": "البرنامج بيدوّر ويعرض ويكلم السيرفر بس. مش بيشغّل سيرفر ولا بيوقفه ولا بينزّل موديل، ده بضغطتك إنت من برّاه.",
 			})
 			return
 		}
@@ -364,7 +364,7 @@ func registerAI(mux *http.ServeMux) {
 		var in aiChatIn
 		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 		if err := dec.Decode(&in); err != nil {
-			jerr(w, http.StatusBadRequest, "الطلب مش مقروء ، ابعت العملية واسم السيرفر")
+			jerr(w, http.StatusBadRequest, "الطلب مش مقروء، ابعت العملية واسم السيرفر")
 			return
 		}
 		switch in.Op {
@@ -383,7 +383,7 @@ func registerAI(mux *http.ServeMux) {
 		case "chat":
 			aiChat(w, r, in)
 		default:
-			jerr(w, http.StatusBadRequest, "عملية غير معروفة ، المتاح: جلب الموديلات أو الدردشة")
+			jerr(w, http.StatusBadRequest, "عملية غير معروفة، المتاح: جلب الموديلات أو الدردشة")
 		}
 	}))
 }

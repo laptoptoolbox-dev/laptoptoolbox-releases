@@ -1,6 +1,6 @@
 package main
 
-// 1.4.81: تفضية المساحة بخطوات كبيرة ، الإسبات، MSOCache، وملف الترحيل.
+// 1.4.81: تفضية المساحة بخطوات كبيرة، الإسبات، MSOCache، وملف الترحيل.
 //
 // سبكي وافق على التلاتة بالاسم. كل واحدة:
 //   - بتتقاس قبل (الحجم الحقيقي، ومش مقاس = «مش مقاس» مش صفر).
@@ -35,7 +35,7 @@ type reclaimAction struct {
 	MeasureWhy  string `json:"measureWhy,omitempty"`
 }
 
-// reclaimActionsList: التلاتة اللي سبكي وافق عليهم ، مفيش غيرهم.
+// reclaimActionsList: التلاتة اللي سبكي وافق عليهم، مفيش غيرهم.
 func reclaimActionsList() []reclaimAction {
 	letter := sysDriveLetter()
 	return []reclaimAction{
@@ -55,7 +55,7 @@ func reclaimActionsList() []reclaimAction {
 }
 
 // reclaimPlan: الأوامر والمسارات الفعلية لبند واحد. التنفيذ بياخد من هنا،
-// والاختبار بيحرس نفس القيمة دي ، مش علامة ولا نص.
+// والاختبار بيحرس نفس القيمة دي، مش علامة ولا نص.
 type reclaimPlan struct {
 	Commands []string
 	Paths    []string
@@ -87,12 +87,12 @@ func reclaimPlanFor(id string) reclaimPlan {
 //
 // 1.4.89 (ملاحظة الـQA على 1.4.88): «فيه إعداد D» مش دليل إن النقل حصل.
 // السكربت القديم كان بيتأكد من D بس، وكان بيبلع فشل إزالة إعداد قرص النظام
-// بـ-ErrorAction SilentlyContinue ، فطلع «تم» والملف لسه متظبط على C.
+// بـ-ErrorAction SilentlyContinue، فطلع «تم» والملف لسه متظبط على C.
 // دلوقتي: الإزالة بتحصل والخطأ بيتقال، والتحقق من المصدرين (CIM + الريجستري
 // اللي ويندوز بيقرا منه فعلًا)، والرد بيرجّع العدّادات عشان الحكم يتحسب في Go.
 // أي فشل بيطلّع "ERR:" + نص الاستثناء، عشان السبب يوصل للمستخدم مش فاضي.
 func pagefileMoveScript() string {
-	// 1.4.90: (١) D الأول ويتأكد، بعد كده (٢) يتشال إعداد C ، فالجهاز مابيقعدش
+	// 1.4.90: (١) D الأول ويتأكد، بعد كده (٢) يتشال إعداد C، فالجهاز مابيقعدش
 	// من غير ملف ترحيل في أي لحظة. (٣) ويندوز ساعات بيمسح الإعداد كله لما
 	// إعداد قرص النظام يتشال، فبنعيد D بعد الإزالة ونتحقق من المصدرين.
 	// (٤) لو التحقق مش نضيف: رجوع كامل للأصل بالحرف.
@@ -109,14 +109,14 @@ try {
   if ($origAuto) { (Get-CimInstance Win32_ComputerSystem) | Set-CimInstance -Property @{AutomaticManagedPagefile=$false} }
   Add-D
   $dNow = @(Get-PfCim | Where-Object { $_.Name -like 'D:*' })
-  if ($dNow.Count -eq 0) { 'ERR:إعداد D مااتظبطش ، مامسحتش إعداد قرص النظام' }
+  if ($dNow.Count -eq 0) { 'ERR:إعداد D مااتظبطش، مامسحتش إعداد قرص النظام' }
   else {
     $c0 = @(Get-PfCim | Where-Object { $_.Name -eq $sys })
     if ($c0.Count -gt 0) {
       try { $c0 | Remove-CimInstance -ErrorAction Stop } catch { 'ERR:إزالة إعداد قرص النظام فشلت: ' + $_.Exception.Message }
     }
     # ٢ب) ويندوز بيرجّع إعداد قرص النظام من الريجستري، فبنكتب القيمة النهائية
-    # (D بس) في PagingFiles ، المصدر اللي ويندوز بيقرا منه فعلًا.
+    # (D بس) في PagingFiles، المصدر اللي ويندوز بيقرا منه فعلًا.
     $pfNow = Get-PfReg
     $keep = @($pfNow | Where-Object { $_ -notlike "$env:SystemDrive\*" })
     if (@($keep | Where-Object { $_ -like 'D:*' }).Count -eq 0) { $keep += ($dPath + ' 0 0') }
@@ -151,7 +151,7 @@ try {
 }`
 }
 
-// pagefileSettingsProbe (1.4.91): قراءة إعدادات ملف الترحيل من المصدرين ،
+// pagefileSettingsProbe (1.4.91): قراءة إعدادات ملف الترحيل من المصدرين،
 // قراءة بس، عشان سطر التحقق يبقى متاح عن بُعد مش في سجل الجهاز لوحده.
 func pagefileSettingsProbe() (string, error) {
 	script := `$reg = 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management'
@@ -218,7 +218,7 @@ func pagefileVerdict(out string) error {
 	}
 	// 1.4.90 (رن ويندوز حقيقي): إعداد قرص النظام في الريجستري هو اللي بيحدد
 	// مكان الملف بعد الريستارت. الـCIM بيفضل فيه إعداد C طول ما الملف شغال
-	// (مستحيل يتشال من غير ريستارت) ، فالحكم على الإعداد، مش على الملف الشغال.
+	// (مستحيل يتشال من غير ريستارت)، فالحكم على الإعداد، مش على الملف الشغال.
 	if vals["regc"] > 0 {
 		return errString("إعداد ملف الترحيل على قرص النظام لسه موجود بعد الإزالة")
 	}
@@ -238,7 +238,7 @@ func reclaimFind(id string) (reclaimAction, bool) {
 	return reclaimAction{}, false
 }
 
-// reclaimOnWindows: نقطة استبدال للاختبار ، القياس الحقيقي على ويندوز بس.
+// reclaimOnWindows: نقطة استبدال للاختبار، القياس الحقيقي على ويندوز بس.
 var reclaimOnWindows = func() bool { return runtime.GOOS == "windows" }
 
 // reclaimPSRaw وreclaimElevated: نقاط استبدال للاختبار، عشان مسار التنفيذ
@@ -261,7 +261,7 @@ var hibernateSize = func() (int64, string, bool) {
 	return st.Size(), "", true
 }
 
-// reclaimMeasure: قياس البند دلوقتي ، قراءة بس.
+// reclaimMeasure: قياس البند دلوقتي، قراءة بس.
 func reclaimMeasure(id string) (int64, bool, string) {
 	if !reclaimOnWindows() {
 		return 0, false, "القياس ده على ويندوز بس"
@@ -297,7 +297,7 @@ func reclaimMeasure(id string) (int64, bool, string) {
 // pagefileSize: حجم ملف الترحيل الحقيقي. المصدر الأول ويندوز نفسه
 // (Win32_PageFileUsage.AllocatedBaseSize بالميجابايت)، لأن الملف مقفول
 // ومش مضمون إن os.Stat يقراه. لو ويندوز مارجّعش، بنجرّب مسار الملف، ولو
-// الاتنين فشلوا بنرجّع سبب ، مش صفر.
+// الاتنين فشلوا بنرجّع سبب، مش صفر.
 var pagefileSize = func() (int64, string, bool) {
 	return pagefileSizeNow()
 }
@@ -316,7 +316,7 @@ if ($u.Count -eq 0) { 'NONE' } else { $u[0].AllocatedBaseSize }`
 	out = strings.TrimSpace(out)
 	switch {
 	case out == "NONE":
-		// مفيش ملف ترحيل على قرص النظام: ده مش فشل قراءة ، ده معناه إنه
+		// مفيش ملف ترحيل على قرص النظام: ده مش فشل قراءة، ده معناه إنه
 		// اتنقل أو مقفول. صفر مقاس، والبند بيتعلّم «منفّذ».
 		return 0, "", true
 	case out == "":
@@ -346,7 +346,7 @@ func pagefileFileSize() (int64, bool) {
 	return st.Size(), true
 }
 
-// reclaimResult: نتيجة خطوة واحدة ، قبل/بعد بأرقام.
+// reclaimResult: نتيجة خطوة واحدة، قبل/بعد بأرقام.
 type reclaimResult struct {
 	ID          string   `json:"id"`
 	Name        string   `json:"name"`
@@ -390,7 +390,7 @@ func reclaimRunOne(id string) reclaimResult {
 	var stepErr error
 	switch id {
 	case "hibernate-off":
-		// 1.4.89: كود ويندوز نفسه جزء من الحكم. «الملف مش موجود» لوحده مش نجاح ،
+		// 1.4.89: كود ويندوز نفسه جزء من الحكم. «الملف مش موجود» لوحده مش نجاح،
 		// ممكن الأمر نفسه يكون فشل والملف ماكانش موجود أصلًا.
 		out, code := reclaimPSRaw(`$ErrorActionPreference='Stop'; `+strings.Join(plan.Commands, "; ")+`; if ($LASTEXITCODE -ne 0) { 'PWRFAIL=' + $LASTEXITCODE } elseif (Test-Path "$env:SystemDrive\hiberfil.sys") { 'STILL_THERE' } else { 'GONE' }`, 2*time.Minute)
 		res.Steps = append(res.Steps, "powercfg /h off (كود "+itoa(code)+")")
@@ -403,9 +403,9 @@ func reclaimRunOne(id string) reclaimResult {
 			// 1.4.89: مفيش قياس قبل = مفيش «تم». الملف اللي ماكانش موجود
 			// مايتقالش عليه إنه اتشال، ومفيش مساحة تتحسب.
 			if !res.BeforeOK {
-				stepErr = errString("حجم ملف الإسبات قبل التنفيذ مش مقاس ، مش هقول تم")
+				stepErr = errString("حجم ملف الإسبات قبل التنفيذ مش مقاس، مش هقول تم")
 			} else if res.Before <= 0 {
-				stepErr = errString("مفيش ملف إسبات على الجهاز ، مفيش حاجة اتشالت")
+				stepErr = errString("مفيش ملف إسبات على الجهاز، مفيش حاجة اتشالت")
 			} else {
 				res.Steps = append(res.Steps, "hiberfil.sys اتشال")
 			}
@@ -464,12 +464,12 @@ func reclaimRunOne(id string) reclaimResult {
 		res.Freed, res.FreedOK = 0, false
 	}
 	if !res.BeforeOK {
-		res.Steps = append(res.Steps, "الحجم قبل التنفيذ مش مقاس ، الرقم ده من فاضي القرص بس")
+		res.Steps = append(res.Steps, "الحجم قبل التنفيذ مش مقاس، الرقم ده من فاضي القرص بس")
 	}
 	// 1.4.89: ملف الترحيل بيفضل على قرص النظام لحد الريستارت حتى بعد ما
 	// الإعداد يتنقل، فممنوع نقول إن المساحة اتفرّجت دلوقتي.
 	if id == "pagefile-d" && res.OK && res.After > 0 {
-		res.Steps = append(res.Steps, "ملف الترحيل لسه على "+letter+" لحد الريستارت ، المساحة بتتحرر بعد إعادة التشغيل، مش قبله")
+		res.Steps = append(res.Steps, "ملف الترحيل لسه على "+letter+" لحد الريستارت، المساحة بتتحرر بعد إعادة التشغيل، مش قبله")
 	}
 	logEv("reclaim", map[string]any{"id": id, "ok": res.OK, "before": res.Before,
 		"after": res.After, "freed": res.Freed, "freeBefore": res.FreeBefore,

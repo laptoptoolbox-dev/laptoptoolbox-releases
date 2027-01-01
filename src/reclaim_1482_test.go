@@ -10,7 +10,7 @@ import (
 )
 
 // الحالة اللي القياس نفسه فشل فيها (مش "مفيش ملف"): سبب واضح، مش صفر كداب.
-// ملاحظة: "مفيش ملف على قرص النظام" مش فشل ، دي حالة مقاسة بصفر وبتتغطى في
+// ملاحظة: "مفيش ملف على قرص النظام" مش فشل، دي حالة مقاسة بصفر وبتتغطى في
 // TestReclaimDoneWhenNothingLeft.
 func TestPagefileMeasureUnknownSaysWhy(t *testing.T) {
 	old, oldWin := pagefileSize, reclaimOnWindows
@@ -56,7 +56,7 @@ func TestReclaimUnmeasuredBeforeIsNotSuccessNumber(t *testing.T) {
 	}
 }
 
-// لو الفاضي على C ما اتقاسش، الـ«اتفرّج» مايتحسبش ، الفرق لازم يفضل مش مقاس.
+// لو الفاضي على C ما اتقاسش، الـ«اتفرّج» مايتحسبش، الفرق لازم يفضل مش مقاس.
 func TestReclaimFreedNeedsMeasuredFree(t *testing.T) {
 	b, err := os.ReadFile("reclaim_1481.go")
 	if err != nil {

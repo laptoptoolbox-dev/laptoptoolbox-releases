@@ -139,7 +139,7 @@ func newHelperSession(now time.Time) (*helperSession, error) {
 	return &helperSession{Token: base64.RawURLEncoding.EncodeToString(b), Started: now, LastWork: now}, nil
 }
 
-// Touch: بيتنادى بعد أي شغل فعلي ، بيأجّل القفل.
+// Touch: بيتنادى بعد أي شغل فعلي، بيأجّل القفل.
 func (h *helperSession) Touch(now time.Time) {
 	h.LastWork = now
 	h.Items++
@@ -154,7 +154,7 @@ func (h *helperSession) Expired(now time.Time, singleItem bool) bool {
 	return now.Sub(h.LastWork) >= helperIdle
 }
 
-// Remaining: كام دقيقة فاضلة قبل القفل التلقائي ، للعرض على الشاشة.
+// Remaining: كام دقيقة فاضلة قبل القفل التلقائي، للعرض على الشاشة.
 func (h *helperSession) Remaining(now time.Time) time.Duration {
 	d := helperIdle - now.Sub(h.LastWork)
 	if d < 0 {

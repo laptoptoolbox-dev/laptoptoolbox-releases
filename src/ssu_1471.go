@@ -9,11 +9,11 @@ package main
 // 1.4.72 (رفض الجودة، وكان صح): الرقم اللي بنحكم بيه لازم يكون رقم الحزمة اللي
 // إحنا بننزّلها فعلًا، مش رقم عام. صفحة KB5143583 (آخر حزمة تجميعية لويندوز ١٠
 // 22H2 اللي البرنامج بينزّلها) بتقول نصًا إنها محتاجة SSU ‏19044.6088 أو أحدث.
-// الرقم القديم (3636) كان بيعدّي أجهزة بين 3636 و6087، وبعدين تفشل بكود 50 ،
+// الرقم القديم (3636) كان بيعدّي أجهزة بين 3636 و6087، وبعدين تفشل بكود 50،
 // نفس العيب اللي الفحص معمول عشانه.
 //
 // حزم SSU المستقلة موجودة فعلًا على كتالوج مايكروسوفت (زي KB5043936 وKB5063706
-// وKB5068780)، فمفيش حاجة اسمها «مفيش SSU مستقلة» ، البرنامج مش بينزّلها، بس
+// وKB5068780)، فمفيش حاجة اسمها «مفيش SSU مستقلة»، البرنامج مش بينزّلها، بس
 // الفحص بيقول للمستخدم يحدّث من Windows Update.
 
 import (
@@ -34,7 +34,7 @@ var lcuSSURequirement = map[string]string{
 }
 
 // errWindowsUpdateOpen: مقدرناش نفتح صفحة التحديث.
-var errWindowsUpdateOpen = errors.New("مقدرتش أفتح صفحة Windows Update ، افتحها من الإعدادات بنفسك")
+var errWindowsUpdateOpen = errors.New("مقدرتش أفتح صفحة Windows Update، افتحها من الإعدادات بنفسك")
 
 var ssuVerRe = regexp.MustCompile(`(\d+)\.(\d+)\.(\d+)\.(\d+)`)
 
@@ -79,7 +79,7 @@ func parseSSUReq(s string) (build, revision int, ok bool) {
 	return b, r, true
 }
 
-// sameServicingFamily: 19041..19045 نفس خط الخدمة ، رقم الـSSU بيتقارن بينهم
+// sameServicingFamily: 19041..19045 نفس خط الخدمة، رقم الـSSU بيتقارن بينهم
 // بالـrevision، لأن كلهم بيتحدّثوا بنفس الحزم.
 func sameServicingFamily(a, b int) bool {
 	in := func(x int) bool { return x >= 19041 && x <= 19045 }
@@ -117,7 +117,7 @@ func ssuVerdictForKB(kb, ssu string) (ok bool, why string) {
 		" افتح Windows Update، خلّص التحديثات، وبعدها ارجع ثبّت الحزمة."
 }
 
-// ssuCurrent: نسخة الـSSU على الجهاز ، من الريجستري، ولو مش موجودة من قائمة
+// ssuCurrent: نسخة الـSSU على الجهاز، من الريجستري، ولو مش موجودة من قائمة
 // حزم dism (المصدر اللي بيشتغل على كل نسخ ويندوز، بما فيها السيرفر).
 func ssuCurrent() (string, bool) {
 	if runtime.GOOS != "windows" {
@@ -129,7 +129,7 @@ func ssuCurrent() (string, bool) {
 	return ssuFromDism()
 }
 
-// ssuFromRegistry: مفتاح CBS\Version ، أسرع طريق على ويندوز 10/11.
+// ssuFromRegistry: مفتاح CBS\Version، أسرع طريق على ويندوز 10/11.
 func ssuFromRegistry() (string, bool) {
 	key := `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\Version`
 	res := runCmdTimeout("reg", []string{"query", key, "/ve"}, nil, 8*time.Second)
@@ -152,7 +152,7 @@ func ssuFromRegistry() (string, bool) {
 	return v, true
 }
 
-// ssuFromDism: اسم حزمة الـServicing Stack في قائمة الحزم ، ده الرقم اللي
+// ssuFromDism: اسم حزمة الـServicing Stack في قائمة الحزم، ده الرقم اللي
 // ويندوز نفسه بيحكم بيه على الحزمة التجميعية.
 var ssuPkgRe = regexp.MustCompile(`Package_for_ServicingStack[^\s]*?~(\d+\.\d+\.\d+\.\d+)`)
 
@@ -183,7 +183,7 @@ func ssuGate(kb string) (ok bool, why string, ssu string) {
 	return ok, why, v
 }
 
-// openWindowsUpdate: بيفتح صفحة التحديث في ويندوز ، خطوة «افتح Windows Update».
+// openWindowsUpdate: بيفتح صفحة التحديث في ويندوز، خطوة «افتح Windows Update».
 func openWindowsUpdate() error {
 	if runtime.GOOS != "windows" {
 		return nil
@@ -196,8 +196,8 @@ func openWindowsUpdate() error {
 }
 
 // registerSSU: مسارات الـSSU في اللوحة.
-// GET  /api/ssu                    ، نسخة الـSSU واللازم والفرق (قراءة بس).
-// POST /api/windows/update-settings ، زرار «افتح Windows Update».
+// GET  /api/ssu                   ، نسخة الـSSU واللازم والفرق (قراءة بس).
+// POST /api/windows/update-settings، زرار «افتح Windows Update».
 func registerSSU(mux *http.ServeMux) {
 	mux.HandleFunc("/api/ssu", guard(func(w http.ResponseWriter, r *http.Request) {
 		v, got := ssuCurrent()

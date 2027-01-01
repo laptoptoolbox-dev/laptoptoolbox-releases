@@ -27,7 +27,7 @@ type takeOverEnv struct {
 const takeOverWait = 5 * time.Second
 
 // manualKillHint: آخر طريق لما البرنامج مش قادر يقفل النسخة القديمة بنفسه.
-// من غير PID بنقول الأمر العام بس ، مفيش سطر «اكتب:» وبعده فراغ.
+// من غير PID بنقول الأمر العام بس، مفيش سطر «اكتب:» وبعده فراغ.
 func manualKillHint(pid int) string {
 	m := "\n\nأمر الإغلاق اليدوي:\nافتح Run واكتب:\n"
 	if pid > 0 {
@@ -69,7 +69,7 @@ func takeOverRunning(env takeOverEnv) (bool, string) {
 		if err := env.Terminate(in.Pid); err != nil {
 			return false, fmt.Sprintf("النسخة القديمة (رقم العملية %d) ما قفلتش لوحدها، ومقدرتش أنهيها: %v", in.Pid, err)
 		}
-		// 1.4.43: التأكد إن العملية قفلت فعلًا قبل ما نلمس أي ملف ، مش بس القفل.
+		// 1.4.43: التأكد إن العملية قفلت فعلًا قبل ما نلمس أي ملف، مش بس القفل.
 		if env.Alive != nil && !waitGone(env, in.Pid, takeOverWait) {
 			return false, fmt.Sprintf("النسخة القديمة (رقم العملية %d) لسه شغالة بعد محاولة الإنهاء", in.Pid)
 		}
@@ -121,7 +121,7 @@ func requestExitRunning(port int, secret string) error {
 	return fmt.Errorf("رمز %d", resp.StatusCode)
 }
 
-// takeOverFailedMsg: آخر رسالة قبل ما نقفل ، بالعربي وبسبب واضح.
+// takeOverFailedMsg: آخر رسالة قبل ما نقفل، بالعربي وبسبب واضح.
 // جملة «شغّلت كمسؤول» بتظهر بس لما نكون مرفوعين فعلًا، والـPID بيتبعت
 // عشان أمر الإغلاق يبقى محدد مش عام.
 func takeOverFailedMsg(why string, pid int, elevated bool) string {

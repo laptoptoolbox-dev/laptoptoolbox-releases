@@ -1,6 +1,6 @@
 package main
 
-// 1.3.41: تقرير التوافق وترشيح النسخة ، قراءة بس، مفيش أي تغيير في الجهاز.
+// 1.3.41: تقرير التوافق وترشيح النسخة، قراءة بس، مفيش أي تغيير في الجهاز.
 //
 // قواعد ثابتة في الملف ده:
 //   - مفيش رقم إصدار ويندوز مكتوب في الكود. الإصدار المعلن بيتقرا من
@@ -19,7 +19,7 @@ import (
 )
 
 type instMeasurements struct {
-	// الأقراص: السعة الكلية والفاضي منها ، رقمين منفصلين.
+	// الأقراص: السعة الكلية والفاضي منها، رقمين منفصلين.
 	TotalC int64
 	FreeC  int64
 	TotalD int64
@@ -37,7 +37,7 @@ type instMeasurements struct {
 	TPM        string // ready | off | absent | unknown
 	Firmware   string // uefi | legacy | unknown
 
-	// أسباب «مش مقروء» ، بتتعرض مع القيمة، مش بتتبلع.
+	// أسباب «مش مقروء»، بتتعرض مع القيمة، مش بتتبلع.
 	ProbeWhy      string
 	TpmWhy        string
 	SecureBootWhy string
@@ -109,22 +109,22 @@ func buildAdvice(m instMeasurements) instAdvice {
 	case !m.LatestOK || m.LatestBuild <= 0:
 		verLine = fmt.Sprintf("النسخة: جهازك %s (بناء %d) · أحدث إصدار عام: مش قادر أقرا من Release Health.",
 			nameOr(m.BuildName), m.Build)
-		notice("أحدث إصدار عام مش مقروء من Release Health ، مش بنقول إنك محدّث ولا لأ.")
+		notice("أحدث إصدار عام مش مقروء من Release Health، مش بنقول إنك محدّث ولا لأ.")
 	case m.LatestBuild > m.Build:
 		verLine = fmt.Sprintf("النسخة: جهازك %s (بناء %d) · أحدث إصدار عام مدعوم %s (بناء %d).",
 			nameOr(m.BuildName), m.Build, m.LatestName, m.LatestBuild)
 	case m.LatestBuild == m.Build:
-		verLine = fmt.Sprintf("النسخة: جهازك %s (بناء %d) · أحدث إصدار عام مدعوم %s (بناء %d) ، إنت عليه.",
+		verLine = fmt.Sprintf("النسخة: جهازك %s (بناء %d) · أحدث إصدار عام مدعوم %s (بناء %d)، إنت عليه.",
 			nameOr(m.BuildName), m.Build, m.LatestName, m.LatestBuild)
 	default:
-		verLine = fmt.Sprintf("النسخة: جهازك %s (بناء %d) · أحدث إصدار عام مدعوم %s (بناء %d) ، بناء جهازك أعلى.",
+		verLine = fmt.Sprintf("النسخة: جهازك %s (بناء %d) · أحدث إصدار عام مدعوم %s (بناء %d)، بناء جهازك أعلى.",
 			nameOr(m.BuildName), m.Build, m.LatestName, m.LatestBuild)
 	}
 	if m.LatestOK && m.LatestServiced && m.LatestEnd != "" {
 		verLine += " دعم " + m.LatestName + " لحد " + m.LatestEnd + "."
 	} else if m.LatestOK {
 		verLine += " دعم " + m.LatestName + " خلص."
-		notice("أحدث إصدار عام معلن خلص دعمه في Release Health ، الترشيح عليه مش آمن، ومحتاج قرار.")
+		notice("أحدث إصدار عام معلن خلص دعمه في Release Health، الترشيح عليه مش آمن، ومحتاج قرار.")
 	}
 
 	// ٢) القرص: السعة والفاضي، منفصلين. ٢٠ جيجا إرشاد.
@@ -133,8 +133,8 @@ func buildAdvice(m instMeasurements) instAdvice {
 		diskLine += fmt.Sprintf(" · قرص D: السعة %s · الفاضي %s", gib(m.TotalD), gib(m.FreeD))
 	}
 	if m.FreeC > 0 && m.FreeC < freeSpaceGuidance {
-		diskLine += fmt.Sprintf(" ، الفاضي أقل من الإرشاد (%s)، وده إرشاد مش شرط.", gib(freeSpaceGuidance))
-		notice("المساحة الفاضية أقل من الإرشاد ، الترقية من Windows Update بتدبّر مساحتها بنفسها.")
+		diskLine += fmt.Sprintf("، الفاضي أقل من الإرشاد (%s)، وده إرشاد مش شرط.", gib(freeSpaceGuidance))
+		notice("المساحة الفاضية أقل من الإرشاد، الترقية من Windows Update بتدبّر مساحتها بنفسها.")
 	} else if m.FreeC <= 0 {
 		notice("المساحة الفاضية مش مقروءة" + withWhy(m.FreeWhy) + ".")
 	}
@@ -147,19 +147,19 @@ func buildAdvice(m instMeasurements) instAdvice {
 		" · TPM " + tpmWord(m.TPM) + withWhy(m.TpmWhy) +
 		" · تشفير القرص " + diskCryptWord(m.BitLocker)
 	if m.SecureBoot == "off" {
-		fwLine += " ، Secure Boot مقفول، ومش بنغيّره من هنا."
+		fwLine += "، Secure Boot مقفول، ومش بنغيّره من هنا."
 		notice("Secure Boot مقفول: الترقية من Windows Update مابتطلبوش، لكن التسطيب من فلاشة محتاجه مفعّل في الفيرموير.")
 	}
 	if m.TPM == "off" {
-		notice("TPM موجود بس مش مفعّل/مش مُفعَّل بالكامل ، لازم يتظبط من الفيرموير، ومش بنغيّره من هنا.")
+		notice("TPM موجود بس مش مفعّل/مش مُفعَّل بالكامل، لازم يتظبط من الفيرموير، ومش بنغيّره من هنا.")
 	}
 	if m.BitLocker == "on" {
-		block("تشفير القرص مفعّل ، لازم يتوقف أو يتعلق قبل التسطيب")
+		block("تشفير القرص مفعّل، لازم يتوقف أو يتعلق قبل التسطيب")
 	} else if m.BitLocker == "unknown" || m.BitLocker == "" {
 		notice("حالة تشفير القرص مش مقروءة من غير صلاحية مدير.")
 	}
 	if m.OEMKey == "absent" {
-		block("مفيش مفتاح تفعيل في الفيرموير ، ويندوز مش هيتفعّل بعد التسطيب")
+		block("مفيش مفتاح تفعيل في الفيرموير، ويندوز مش هيتفعّل بعد التسطيب")
 	} else if m.OEMKey == "unknown" || m.OEMKey == "" {
 		notice("مفتاح التفعيل من الفيرموير مش مقروء من غير صلاحية مدير.")
 	}
@@ -184,9 +184,9 @@ func buildAdvice(m instMeasurements) instAdvice {
 	case a.Path == "none":
 		last = "مفيش زرار: إنت على أحدث إصدار عام مدعوم، ومفيش ملف ويندوز على الجهاز، فمفيش حاجة تتعمل."
 	default:
-		last = "الزرار: «افتح Windows Update» ، الترقية الرسمية من هناك، من غير ملف ولا فلاشة."
+		last = "الزرار: «افتح Windows Update»، الترقية الرسمية من هناك، من غير ملف ولا فلاشة."
 		if a.Path == "media" {
-			last = "الزرار: «سطّب من الملف الموجود» ، لأنك على أحدث إصدار أصلًا."
+			last = "الزرار: «سطّب من الملف الموجود»، لأنك على أحدث إصدار أصلًا."
 		}
 	}
 	a.Ready = len(a.Blockers) == 0 && a.Path != "none"
@@ -228,12 +228,12 @@ func chooseInstallRoute(m instMeasurements) (path, target, why string) {
 	}
 
 	if !m.LatestOK || m.LatestBuild <= 0 {
-		return "windows-update", "", "Windows Update ، Release Health مش مقروء، فالإصدار بيتحدد من Windows Update نفسه، من غير ملف ولا فلاشة."
+		return "windows-update", "", "Windows Update، Release Health مش مقروء، فالإصدار بيتحدد من Windows Update نفسه، من غير ملف ولا فلاشة."
 	}
 
 	switch {
 	case m.LatestBuild > m.Build:
-		why := fmt.Sprintf("الترقية إلى %s (بناء %d) من Windows Update ، لأنه أحدث إصدار عام مدعوم، وجهازك مطابق: ",
+		why := fmt.Sprintf("الترقية إلى %s (بناء %d) من Windows Update، لأنه أحدث إصدار عام مدعوم، وجهازك مطابق: ",
 			m.LatestName, m.LatestBuild)
 		var facts []string
 		if m.IsWin11 {
@@ -270,7 +270,7 @@ func chooseInstallRoute(m instMeasurements) (path, target, why string) {
 }
 
 // withWhy: بيلزق سبب «مش مقروء» جنب القيمة. مفيش سبب = مفيش لزقة.
-// sizeOrWhy: الرقم لو مقروء، وإلا «مش مقروء» بسببه ، لكل قيمة سببها.
+// sizeOrWhy: الرقم لو مقروء، وإلا «مش مقروء» بسببه، لكل قيمة سببها.
 func sizeOrWhy(v int64, why string) string {
 	if v > 0 {
 		return gib(v)

@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// 1) التسجيل مع بدء ويندوز: الكتابة لوحدها مش دليل ، لازم نقرأ المفتاح بعدها.
+// 1) التسجيل مع بدء ويندوز: الكتابة لوحدها مش دليل، لازم نقرأ المفتاح بعدها.
 func TestRegisterStartupVerifiesReadBack(t *testing.T) {
 	okWrite := func(string) error { return nil }
 	if ok, why := registerStartupAndVerify(`C:\a\LaptopToolbox.exe`, okWrite, func() (string, bool) { return "", false }); ok || why == "" {
@@ -107,7 +107,7 @@ func TestOtherCopySilentMsgShowsPid(t *testing.T) {
 		t.Fatalf("الرسالة مش بتقول مين ماسك البرنامج: %q", m)
 	}
 	if strings.Contains(m, "8099") {
-		t.Fatal("الرسالة لسه بتذكر بورت ثابت ، البورت بقى ديناميكي")
+		t.Fatal("الرسالة لسه بتذكر بورت ثابت، البورت بقى ديناميكي")
 	}
 	if !strings.Contains(m, "ريستارت") && !strings.Contains(m, "تخرج بنفسها") {
 		t.Fatalf("الرسالة مش بتقول يعمل إيه: %q", m)
@@ -117,7 +117,7 @@ func TestOtherCopySilentMsgShowsPid(t *testing.T) {
 // 1.4.32: البرنامج بيفتح مسؤول من أول لحظة، والتحديث الذاتي بقى مسموح وهو
 // مرفوع (النسخة اللي بيتكتب مكانها بقت في ProgramData محمي + تحقق SHA-256).
 // الضمانات الجديدة اللي لازم تفضل قايمة:
-//  ١) المانيفست requireAdministrator ، مفيش asInvoker.
+//  ١) المانيفست requireAdministrator، مفيش asInvoker.
 //  ٢) مفيش أي مسار بيرجّع نسخة عادية ولا بيرفض التحديث بسبب الصلاحية.
 //  ٣) مساعد التحديث بيتكتب في ProgramData، ومش بيتنفّذ قبل ما بصمته تتأكد.
 func TestElevatedUpdateContract(t *testing.T) {
@@ -147,7 +147,7 @@ func TestElevatedUpdateContract(t *testing.T) {
 	}
 }
 
-// ولو النسخة اللي اتحضّرت مش مطابقة، مفيش تشغيل ، والنسخة الغلط بتتمسح.
+// ولو النسخة اللي اتحضّرت مش مطابقة، مفيش تشغيل، والنسخة الغلط بتتمسح.
 func TestStagedHelperHashMismatchRefused(t *testing.T) {
 	dir := t.TempDir()
 	src := filepath.Join(dir, "me.bin")

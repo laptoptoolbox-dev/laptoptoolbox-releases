@@ -2,7 +2,7 @@ package main
 
 // 1.4.10/1.4.11: التحديث الذاتي.
 // 1.4.10: اسم الملف التنفيذي مش شرط (المتصفح بينزّل «LaptopToolbox (1).exe»).
-// 1.4.11: لكن المسار الحالي لازم يكون الملف الشغال نفسه ، من غير الشرط ده
+// 1.4.11: لكن المسار الحالي لازم يكون الملف الشغال نفسه، من غير الشرط ده
 // خطة تحديث موقّعة كانت بتستبدل أي ملف عادي متسمّى في الخطة.
 
 import (
@@ -61,10 +61,10 @@ func TestCheckCurExeHasNoNameGate(t *testing.T) {
 	src := string(b)
 	body := funcBody(t, src, "checkCurExe")
 	if strings.Contains(body, `"LaptopToolbox.exe"`) || strings.Contains(body, `"LaptopToolbox"`) {
-		t.Fatal("لسه فيه شرط على اسم الملف جوه checkCurExe ، الاسم مش شرط من 1.4.10")
+		t.Fatal("لسه فيه شرط على اسم الملف جوه checkCurExe، الاسم مش شرط من 1.4.10")
 	}
 	if !strings.Contains(body, "exePathOf()") {
-		t.Fatal("checkCurExe مش بيتحقق إن المسار هو الملف الشغال ، ثغرة استبدال ملف عادي")
+		t.Fatal("checkCurExe مش بيتحقق إن المسار هو الملف الشغال، ثغرة استبدال ملف عادي")
 	}
 	// والقراءة نفسها لازم تكون من os.Executable في الإنتاج.
 	if !strings.Contains(src, "var exePathOf = os.Executable") {
@@ -83,6 +83,6 @@ func TestPathWarningMessage(t *testing.T) {
 		t.Fatal("رسالة التحذير مبقتش تقول إن البرنامج شغال من مجلد مؤقت")
 	}
 	if strings.Contains(body, "مش اسم البرنامج") {
-		t.Fatal("رسالة التحذير لسه بتتكلم عن اسم الملف ، اتشال في 1.4.10")
+		t.Fatal("رسالة التحذير لسه بتتكلم عن اسم الملف، اتشال في 1.4.10")
 	}
 }

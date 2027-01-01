@@ -1,6 +1,6 @@
 package main
 
-// 1.4.92: تشخيص كود 50 ، قراءة فقط، وأي رقم غير مقروء يُقال عنه غير مقروء.
+// 1.4.92: تشخيص كود 50، قراءة فقط، وأي رقم غير مقروء يُقال عنه غير مقروء.
 
 import (
 	"net/http"
@@ -18,7 +18,7 @@ func TestSSUDiagReportsUnreadWhenNothingMeasured(t *testing.T) {
 		t.Fatal("التشخيص من غير وقت")
 	}
 	if r.Measured {
-		t.Skip("النظام ده بيقرا SSU فعلًا ، الاختبار مخصص للحالة غير المقروءة")
+		t.Skip("النظام ده بيقرا SSU فعلًا، الاختبار مخصص للحالة غير المقروءة")
 	}
 	if !strings.Contains(r.Verdict, "غير مقروء") {
 		t.Fatalf("لازم يقول إن النسخة غير مقروءة: %q", r.Verdict)

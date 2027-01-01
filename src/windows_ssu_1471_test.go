@@ -2,7 +2,7 @@
 
 package main
 
-// 1.4.71: قراءة الـSSU على ويندوز حقيقي ، الفحص لازم يشتغل فعلًا على الجهاز،
+// 1.4.71: قراءة الـSSU على ويندوز حقيقي، الفحص لازم يشتغل فعلًا على الجهاز،
 // مش يعدّي وهو مش قادر يقرا.
 
 import (
@@ -37,7 +37,7 @@ func TestWindowsInstallReadersSSURead(t *testing.T) {
 	t.Logf("REAL-WINDOWS ssu ok version=%s build=%d revision=%d gate=pass", v, b, rev)
 }
 
-// 1.4.72: المسارات نفسها على ويندوز حقيقي ، قراءة الحالة، وزرار الفتح بيرد.
+// 1.4.72: المسارات نفسها على ويندوز حقيقي، قراءة الحالة، وزرار الفتح بيرد.
 func TestWindowsInstallReadersSSUApi(t *testing.T) {
 	if os.Getenv("LTB_WIN_READERS") != "1" {
 		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
@@ -113,7 +113,7 @@ func TestWindowsInstallReadersNextStep(t *testing.T) {
 	t.Logf("REAL-WINDOWS next-step id=%s percent=%v title=%v", id, ns["percent"], ns["title"])
 }
 
-// 1.4.74: المسار الرسمي لتحديث ويندوز على ويندوز حقيقي ، قراءة بس.
+// 1.4.74: المسار الرسمي لتحديث ويندوز على ويندوز حقيقي، قراءة بس.
 func TestWindowsInstallReadersWindowsUpdateState(t *testing.T) {
 	if os.Getenv("LTB_WIN_READERS") != "1" {
 		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
@@ -145,7 +145,7 @@ func TestWindowsInstallReadersWindowsUpdateState(t *testing.T) {
 	}
 }
 
-// 1.4.76: خطة التفضية على ويندوز حقيقي ، قراءة بس، والأرقام بتتسجل زي ما هي.
+// 1.4.76: خطة التفضية على ويندوز حقيقي، قراءة بس، والأرقام بتتسجل زي ما هي.
 func TestWindowsInstallReadersSpacePlan(t *testing.T) {
 	if os.Getenv("LTB_WIN_READERS") != "1" {
 		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
@@ -177,7 +177,7 @@ func TestWindowsInstallReadersSpacePlan(t *testing.T) {
 	}
 }
 
-// 1.4.80: أمر space على ويندوز حقيقي ، نفس المسار اللي القناة بتنفّذه.
+// 1.4.80: أمر space على ويندوز حقيقي، نفس المسار اللي القناة بتنفّذه.
 func TestWindowsInstallReadersSpaceCmd(t *testing.T) {
 	if os.Getenv("LTB_WIN_READERS") != "1" {
 		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
@@ -203,7 +203,7 @@ func TestWindowsInstallReadersSpaceCmd(t *testing.T) {
 	t.Logf("REAL-WINDOWS space-cmd-text %s", spaceCmdText(r)[:minInt(len(spaceCmdText(r)), 120)])
 }
 
-// 1.4.81: خطوات التفضية على ويندوز حقيقي ، قياس بس، مفيش تنفيذ.
+// 1.4.81: خطوات التفضية على ويندوز حقيقي، قياس بس، مفيش تنفيذ.
 func TestWindowsInstallReadersReclaimList(t *testing.T) {
 	if os.Getenv("LTB_WIN_READERS") != "1" {
 		t.Skip("بيتشغّل بس مع LTB_WIN_READERS=1")
@@ -228,7 +228,7 @@ func TestWindowsInstallReadersReclaimList(t *testing.T) {
 	if len(out.Items) != 3 {
 		t.Fatalf("لازم 3 خطوات، طلع %d", len(out.Items))
 	}
-	// 1.4.82: قياس ملف الترحيل من ويندوز نفسه ، الحالتين لازم يتقالوا صح.
+	// 1.4.82: قياس ملف الترحيل من ويندوز نفسه، الحالتين لازم يتقالوا صح.
 	n, why, ok := pagefileSizeNow()
 	t.Logf("REAL-WINDOWS pagefile allocated=%d measured=%v why=%q", n, ok, why)
 	if ok {
@@ -247,7 +247,7 @@ func TestWindowsInstallReadersReclaimList(t *testing.T) {
 	}
 }
 
-// 1.4.83: تنفيذ مسار التفضية فعلًا على ويندوز حقيقي ، مش قايمة بس.
+// 1.4.83: تنفيذ مسار التفضية فعلًا على ويندوز حقيقي، مش قايمة بس.
 // بيتشغّل في نفس الوظيفة (LTB_WIN_READERS=1)، وكل خطوة بترجع حالتها الأصلية.
 func TestWindowsInstallReadersReclaimMutate(t *testing.T) {
 	if os.Getenv("LTB_WIN_READERS") != "1" {
@@ -276,7 +276,7 @@ func TestWindowsInstallReadersReclaimMutate(t *testing.T) {
 
 	// ٢) الإسبات: بنحاول نفعّله عشان الملف يتخلق فعلًا، وبعدها البند لازم يشيله.
 	// 1.4.89: لو الرنر مابيدعمش الإسبات (S4 مش متاح في الـVM)، الاختبار مابيسكتش
-	// ومابيقولش تم ، بيثبت إن البند نفسه مابيدّعيش نجاح ولا مساحة في الحالة دي،
+	// ومابيقولش تم، بيثبت إن البند نفسه مابيدّعيش نجاح ولا مساحة في الحالة دي،
 	// وبيسجّل سبب ويندوز بالحرف.
 	enableOut, _ := runPSRaw(`$o = (powercfg /h on 2>&1 | Out-String); 'CODE=' + $LASTEXITCODE + ' OUT=' + $o`, 2*time.Minute)
 	t.Logf("REAL-WINDOWS hibernate-enable %q", lastN(strings.TrimSpace(enableOut), 400))
@@ -290,7 +290,7 @@ func TestWindowsInstallReadersReclaimMutate(t *testing.T) {
 				break
 			}
 			if time.Now().After(deadline) {
-				t.Fatalf("hiberfil.sys ماتخلقش بعد powercfg /h on ، مسار الإسبات مااتجرّبش")
+				t.Fatalf("hiberfil.sys ماتخلقش بعد powercfg /h on، مسار الإسبات مااتجرّبش")
 			}
 			time.Sleep(2 * time.Second)
 		}
@@ -332,7 +332,7 @@ func TestWindowsInstallReadersReclaimMutate(t *testing.T) {
 
 	// ٣) ملف الترحيل: الرنر مالوش D، فبنعمل VHD ونركّبه كـD: وننفّذ عليه
 	// بجد، وبعدها بنرجّع كل حاجة ونفصله. لو الـVHD نفسه مش ممكن، بنسجّل السبب
-	// ونفشل ، مش بنقول تم.
+	// ونفشل، مش بنقول تم.
 	before, _, okBefore := pagefileSizeNow()
 	t.Logf("REAL-WINDOWS pagefile before=%d measured=%v", before, okBefore)
 	haveD := ensureDriveD(t)
@@ -371,7 +371,7 @@ if (-not (Get-CimInstance Win32_PageFileSetting | Where-Object { $_.Name -eq $p 
 		if res.FreedOK || res.Freed != 0 {
 			t.Fatalf("بند فشل ادّعى مساحة: freed=%d measured=%v", res.Freed, res.FreedOK)
 		}
-		t.Logf("REAL-WINDOWS pagefile-d: الرنر مابيقبلش ملف ترحيل على D ، البند رفض بسبب: %s", res.Why)
+		t.Logf("REAL-WINDOWS pagefile-d: الرنر مابيقبلش ملف ترحيل على D، البند رفض بسبب: %s", res.Why)
 	}
 	// الرجوع: إدارة تلقائية تاني، وإزالة إعداد D، وفصل الـVHD.
 	if out, code := runPSRaw(`$cs = Get-CimInstance Win32_ComputerSystem
@@ -393,7 +393,7 @@ func ensureDriveD(t *testing.T) bool {
 			return false
 		}
 		_ = os.Remove(p)
-		// 1.4.89: الكتابة مش كفاية ، ويندوز بيرفض ملف ترحيل على قرص مش ثابت
+		// 1.4.89: الكتابة مش كفاية، ويندوز بيرفض ملف ترحيل على قرص مش ثابت
 		// (DriveType 3)، فالـVHD لازم يتركّب لما D مش ثابت.
 		out, _ := runPSRaw(`(Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='D:'").DriveType`, 60*time.Second)
 		return strings.TrimSpace(out) == "3"

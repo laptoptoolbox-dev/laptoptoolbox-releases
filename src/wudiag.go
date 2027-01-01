@@ -1,12 +1,12 @@
 package main
 
-// 1.4.41: تشخيص رفض تحديث ويندوز ، قراءة فقط، مفيش أي تثبيت ولا تنزيل.
+// 1.4.41: تشخيص رفض تحديث ويندوز، قراءة فقط، مفيش أي تثبيت ولا تنزيل.
 //
 // اللي بيجمعه: قايمة الحزم المثبتة من dism /online /get-packages، وآخر
 // Servicing Stack مثبت وتاريخه، وكود ونص آخر محاولة تثبيت من سجل البرنامج
 // نفسه، وآخر سطور الخطأ من سجل CBS بتاع ويندوز.
 //
-// كل حاجة بتتقرا بتتحول لعربي، وأي رقم مش مقروء بيقول «مش مقروء» وسببه ،
+// كل حاجة بتتقرا بتتحول لعربي، وأي رقم مش مقروء بيقول «مش مقروء» وسببه،
 // مفيش صفر ولا قيمة مخترعة.
 
 import (
@@ -158,7 +158,7 @@ func lastLCUFailure(logText string) (code int, text, at string, ok bool) {
 		if json.Unmarshal([]byte(s), &m) != nil {
 			continue
 		}
-		// 1.4.42: سطر من غير كود رقمي مش دليل على فشل ، بنكمّل لسطر أقدم،
+		// 1.4.42: سطر من غير كود رقمي مش دليل على فشل، بنكمّل لسطر أقدم،
 		// ولو مفيش ولا سطر فيه كود، النتيجة «مش مقروء». مفيش صفر مخترع.
 		n, hasCode := logInt(m["install"])
 		if !hasCode {
@@ -200,7 +200,7 @@ type wuDiag struct {
 
 // buildWUDiagText: التقرير العربي اللي بيظهر جوه البرنامج.
 func buildWUDiagText(d wuDiag) string {
-	L := []string{"تشخيص رفض تحديث ويندوز ، قراءة فقط"}
+	L := []string{"تشخيص رفض تحديث ويندوز، قراءة فقط"}
 	if d.FailOK {
 		line := "آخر محاولة تثبيت: فشلت بكود dism " + strconv.Itoa(d.FailCode)
 		if d.FailAt != "" {
@@ -210,19 +210,19 @@ func buildWUDiagText(d wuDiag) string {
 		if d.FailText != "" {
 			L = append(L, "نص dism: "+d.FailText)
 		} else {
-			L = append(L, "نص dism: مش مقروء ، البرنامج ماسجّلش نص خطأ للتثبيت، والسبب تحت في سطور CBS.")
+			L = append(L, "نص dism: مش مقروء، البرنامج ماسجّلش نص خطأ للتثبيت، والسبب تحت في سطور CBS.")
 		}
 	} else {
-		L = append(L, "آخر محاولة تثبيت: مش مقروء ، مفيش سجل محاولة في ملف البرنامج")
+		L = append(L, "آخر محاولة تثبيت: مش مقروء، مفيش سجل محاولة في ملف البرنامج")
 	}
 	if d.SSUOK {
 		line := "آخر Servicing Stack مثبت: " + d.SSU.Name
 		if d.SSU.InstallTime != "" {
-			line += " ، اتثبّت " + d.SSU.InstallTime
+			line += "، اتثبّت " + d.SSU.InstallTime
 		}
 		L = append(L, line)
 	} else {
-		L = append(L, "آخر Servicing Stack مثبت: مش مقروء ، مفيش حزمة ServicingStack في رد dism")
+		L = append(L, "آخر Servicing Stack مثبت: مش مقروء، مفيش حزمة ServicingStack في رد dism")
 	}
 	if d.Packages > 0 {
 		L = append(L, "عدد الحزم المثبتة: "+strconv.Itoa(d.Packages))

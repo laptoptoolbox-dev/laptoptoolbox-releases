@@ -1,7 +1,7 @@
 package main
 
 // عميل الجلسة في اللوحة: بيفتح الجلسة المرفوعة، بيوقّع الأوامر ويبعتها،
-// وبيقفلها. اللوحة نفسها مابتترفعش ، كل اللي بيرتفع هو الجلسة.
+// وبيقفلها. اللوحة نفسها مابتترفعش، كل اللي بيرتفع هو الجلسة.
 
 import (
 	"bytes"
@@ -18,7 +18,7 @@ import (
 var helperSpawnHook func(single bool) error
 
 // helperStart: بيطلب الرفع وينتظر ملف الجلسة. لو المستخدم رفض UAC أو الجلسة
-// ماقامتش في الوقت المحدد، بيرجع خطأ صريح ، مفيش «شكلها شغالة».
+// ماقامتش في الوقت المحدد، بيرجع خطأ صريح، مفيش «شكلها شغالة».
 func helperStart(single bool, wait time.Duration) (helperSessionInfo, error) {
 	clearHelperInfo()
 	if helperSpawnHook == nil {

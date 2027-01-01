@@ -57,13 +57,13 @@ var (
 	issued   = map[string]issuedTarget{}
 )
 
-// issueID: معرّف قصير ثابت مشتق من النوع والمفتاح ، نفس البند = نفس المعرّف.
+// issueID: معرّف قصير ثابت مشتق من النوع والمفتاح، نفس البند = نفس المعرّف.
 func issueID(kind, key string) string {
 	h := sha256.Sum256([]byte("ltb-issue-v1\n" + kind + "\n" + key))
 	return hex.EncodeToString(h[:])[:10]
 }
 
-// issueReset: كل قائمة جديدة بتبدأ صفحة نضيفة ، القوائم القديمة بتبقى لاغية.
+// issueReset: كل قائمة جديدة بتبدأ صفحة نضيفة، القوائم القديمة بتبقى لاغية.
 func issueReset() {
 	issuedMu.Lock()
 	issued = map[string]issuedTarget{}
@@ -104,7 +104,7 @@ func issueGet(id string, now time.Time) (issuedTarget, bool) {
 	return t, true
 }
 
-// issueTake: بعد التنفيذ المعرّف بيتشال ، نفس الأمر مبيتنفّذش مرتين.
+// issueTake: بعد التنفيذ المعرّف بيتشال، نفس الأمر مبيتنفّذش مرتين.
 func issueTake(id string, now time.Time) (issuedTarget, bool) {
 	issuedMu.Lock()
 	defer issuedMu.Unlock()
@@ -148,7 +148,7 @@ func detailReasonOf(cat string) string {
 
 var sevWeight = map[string]int{"high": 0, "mid": 1, "low": 2, "info": 3}
 
-// detailPayload: اللي بيطلع على القناة بعد الفحص ، أرقام مقيسة وفئات ثابتة.
+// detailPayload: اللي بيطلع على القناة بعد الفحص، أرقام مقيسة وفئات ثابتة.
 // مفيش عنوان بند، ولا سبب حر، ولا اسم برنامج، ولا مسار.
 func detailPayload(r *Raw, rep *Report) map[string]any {
 	out := map[string]any{"v": version}
@@ -296,7 +296,7 @@ func validStartupName(s string) bool {
 	return !strings.ContainsAny(s, "\t\n\r")
 }
 
-// startupList: قراءة بس ، أسماء برامج بدء التشغيل وحالتها.
+// startupList: قراءة بس، أسماء برامج بدء التشغيل وحالتها.
 // 1.3.16: المهلة القصيرة (30 ثانية) كانت بتخلي الأمر يفشل مرة وينجح مرة على نفس
 // الجهاز. المهلة بقت أطول، وفيه محاولة تانية، والسبب بيتسجل في السجل.
 var (
@@ -488,7 +488,7 @@ var pendingItemSize = func(ci cleanItem) (int64, bool) {
 }
 
 // pendingSizes: أحجام بنود الأمر المعلّق، عشان كارت الموافقة الواحد يعرض
-// «البند وحجمه» والمجموع. قراءة بس ، مفيش أي تغيير على الجهاز.
+// «البند وحجمه» والمجموع. قراءة بس، مفيش أي تغيير على الجهاز.
 func pendingSizes(c *command, now time.Time) ([]map[string]any, int64, bool) {
 	items := pendingItems(c)
 	total := int64(0)
@@ -588,7 +588,7 @@ func cleanListPayload(now time.Time) map[string]any {
 			"why_unknown": whyUnknown,
 			"admin":       it.Admin,
 			"strong":      it.Strong,
-			// 1.4.61 (تصحيح لهجة): حذف ملفات التنظيف نهائي ، مش «قابل للتراجع».
+			// 1.4.61 (تصحيح لهجة): حذف ملفات التنظيف نهائي، مش «قابل للتراجع».
 			"reversible": false,
 			"permanent":  true,
 			"detail":     detail,
@@ -733,7 +733,7 @@ func cleanApply(arg string, now time.Time) (map[string]any, error) {
 		}
 		targets = append(targets, t)
 	}
-	// 1.4.58: قفل واحد على المورد ، نفس اللي التنظيف بياخده.
+	// 1.4.58: قفل واحد على المورد، نفس اللي التنظيف بياخده.
 	if err := resClaim("clean-apply", "clean-op"); err != nil {
 		return nil, err
 	}
@@ -754,7 +754,7 @@ func cleanApply(arg string, now time.Time) (map[string]any, error) {
 			return nil, errors.New("المعرّف استُعمل بالفعل")
 		}
 		it, _ := findItem(t.Key)
-		// 1.4.60: نفس مسار البرنامج بالتفصيل ، أسباب التخطي بتتجمّع وتتحفظ،
+		// 1.4.60: نفس مسار البرنامج بالتفصيل، أسباب التخطي بتتجمّع وتتحفظ،
 		// بدل ما دفعة القناة تفضل تقول «اتخطى» من غير سبب.
 		f, left, fails, err := opsCleanRunDetail(it)
 		r := map[string]any{"id": issueID(t.Kind, t.Key), "name": it.Name, "freed_mb": int(f / MB)}
@@ -957,7 +957,7 @@ func detailLine(sum map[string]any) string {
 	return "تفاصيل: " + strings.Join(parts, "، ")
 }
 
-// topReasons: أهم أسباب التخطي في سطر واحد ، بالعدد، من غير أي مسار ولا اسم ملف.
+// topReasons: أهم أسباب التخطي في سطر واحد، بالعدد، من غير أي مسار ولا اسم ملف.
 // 1.4.60: دفعة القناة كانت بتحفظ Reasons فاضية، فالتقرير يقول «اتخطى» من غير سبب.
 func topReasons(m map[string]int, n int) string {
 	if len(m) == 0 || n <= 0 {

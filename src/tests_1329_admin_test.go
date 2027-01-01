@@ -82,10 +82,10 @@ func TestFolderPrepRecordedPerSID(t *testing.T) {
 
 // ٦) فشل بصلاحية = «محتاج صلاحية مدير» وزرار الرفع، وفشل تاني لأ.
 func TestNeedAdminFromFails(t *testing.T) {
-	if !needAdminFromFails([]string{"x.txt ، مرفوض: مفيش صلاحية على الملف (كود ويندوز 0x5 ، ...)"}) {
+	if !needAdminFromFails([]string{"x.txt، مرفوض: مفيش صلاحية على الملف (كود ويندوز 0x5،...)"}) {
 		t.Fatal("فشل الصلاحية مش متعرّف عليه")
 	}
-	if needAdminFromFails([]string{"x.txt ، الملف مستخدم من برنامج تاني"}) {
+	if needAdminFromFails([]string{"x.txt، الملف مستخدم من برنامج تاني"}) {
 		t.Fatal("فشل مش بصلاحية اتحسب محتاج مدير")
 	}
 	src, err := os.ReadFile("clean.go")
@@ -121,7 +121,7 @@ func TestCleanPendingRunsOnceAndExpires(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, ok := takeCleanPending(15 * time.Minute); ok {
-		t.Fatal("بند معلّق قديم اتنفّذ ، لازم يتلغي")
+		t.Fatal("بند معلّق قديم اتنفّذ، لازم يتلغي")
 	}
 }
 

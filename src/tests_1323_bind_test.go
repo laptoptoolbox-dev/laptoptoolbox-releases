@@ -93,7 +93,7 @@ func TestBindPanelAfterTakeoverFallsBackToAnotherPort(t *testing.T) {
 	}
 }
 
-// TestBindPanelFallsBackToFreePort: 1.4.36 ، البورت ديناميكي. لو البورت
+// TestBindPanelFallsBackToFreePort: 1.4.36، البورت ديناميكي. لو البورت
 // المفضّل ماسكاه برنامج تاني (مش نسختنا)، البرنامج بيفتح على أول بورت فاضي
 // بدل ما يقف برسالة «البورت مشغول». ده السيناريو اللي حصل على جهاز سبكي:
 // 8099 كان واخده برنامج تاني، واللوحة ما فتحتش خالص.
@@ -121,7 +121,7 @@ func TestBindPanelFallsBackToFreePort(t *testing.T) {
 	}
 }
 
-// ومفيش أي رسالة «البورت مشغول من برنامج تاني» في البرنامج ، مفيش سيناريو
+// ومفيش أي رسالة «البورت مشغول من برنامج تاني» في البرنامج، مفيش سيناريو
 // تظهر فيه بعد ما البورت بقى ديناميكي.
 func TestNoPortBusyMessageAnywhere(t *testing.T) {
 	for _, f := range []string{"main.go", "instance.go", "startup.go", "elevate_attempt.go"} {

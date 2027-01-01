@@ -68,7 +68,7 @@ func TestChannelKeepsProcessAlive(t *testing.T) {
 		chunk = chunk[:j]
 	}
 	if !strings.Contains(chunk, "channelEnabled()") {
-		t.Fatal("مراقب الخمول مش بيسأل عن القناة ، العملية هتموت والقناة معاها")
+		t.Fatal("مراقب الخمول مش بيسأل عن القناة، العملية هتموت والقناة معاها")
 	}
 
 	c, err := os.ReadFile("channel.go")
@@ -82,6 +82,6 @@ func TestChannelKeepsProcessAlive(t *testing.T) {
 	}
 	tail := cs[k:]
 	if !strings.Contains(tail[:2000], "channel-closed") {
-		t.Fatal("إغلاق القناة مش بيقفل البرنامج ، «بيقفل لما تقفلها» ادعاء مش متحقق")
+		t.Fatal("إغلاق القناة مش بيقفل البرنامج، «بيقفل لما تقفلها» ادعاء مش متحقق")
 	}
 }

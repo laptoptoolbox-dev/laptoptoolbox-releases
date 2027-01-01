@@ -22,7 +22,7 @@ func TestSSURequirementIsThePackageNumber(t *testing.T) {
 func TestSSUVerdictOldStackStops(t *testing.T) {
 	ok, why := ssuVerdictForKB(lcuDefaultKB, "10.0.19044.6000")
 	if ok {
-		t.Fatal("SSU ‏19044.6000 أقدم من 19044.6088 ، لازم يوقف التثبيت")
+		t.Fatal("SSU ‏19044.6000 أقدم من 19044.6088، لازم يوقف التثبيت")
 	}
 	for _, want := range []string{"جهازك محتاج تحديث Windows أول", "19044.6088", "6000", "Windows Update", lcuDefaultKB} {
 		if !strings.Contains(why, want) {
@@ -57,7 +57,7 @@ func TestDismCode50ExplainsSSU(t *testing.T) {
 		t.Fatalf("كود 50 لازم يتشرح والخطوة التالية تتقال: %q", msg)
 	}
 	if msg == "كود 50" {
-		t.Fatal("لسه الرسالة الخام ، مفيش شرح")
+		t.Fatal("لسه الرسالة الخام، مفيش شرح")
 	}
 }
 

@@ -1,6 +1,6 @@
 package main
 
-// 1.4.68: حماية الباب اللي الـQA كسره ، التذكرة المكتوبة في السجل.
+// 1.4.68: حماية الباب اللي الـQA كسره، التذكرة المكتوبة في السجل.
 //
 // الاختبارين دول بيشتغلوا على البرنامج نفسه (مش على دوال بس):
 //   ١) الحالة الافتراضية: من غير أي متغير بيئة، مفيش تذكرة في السجل ولا ملف
@@ -96,14 +96,14 @@ func TestPanelTicketNoTicketInLogByDefault(t *testing.T) {
 		time.Sleep(250 * time.Millisecond)
 	}
 	if raw == nil {
-		t.Fatal("مفيش سجل خالص ، مش قادر أتأكد من الحالة الافتراضية")
+		t.Fatal("مفيش سجل خالص، مش قادر أتأكد من الحالة الافتراضية")
 	}
 	s := string(raw)
 	if strings.Contains(s, "panel-entry") || strings.Contains(s, "/t/") {
 		t.Fatalf("السجل فيه أثر تذكرة دخول والحالة الافتراضية مفروض مقفولة")
 	}
 	// توكن صناعي: بنزرعه في السجل ونشوف هل بيفتح اللوحة. الرقم ده لازم يكون
-	// ١ على الأقل ، قبل كده كان صفر ومفيش حاجة بتتقاس.
+	// ١ على الأقل، قبل كده كان صفر ومفيش حاجة بتتقاس.
 	synthetic := "0123456789abcdef0123456789abcdef"
 	if err := os.WriteFile(logPath, append(raw, []byte(`{"t":"x","ev":"probe","ticket":"`+synthetic+`"}`+"\n")...), 0o600); err != nil {
 		t.Fatalf("زرع التوكن الصناعي: %v", err)
@@ -124,12 +124,12 @@ func TestPanelTicketNoTicketInLogByDefault(t *testing.T) {
 		io.Copy(io.Discard, resp.Body)
 		resp.Body.Close()
 		if resp.StatusCode != http.StatusForbidden {
-			t.Fatalf("توكن من السجل فتح باب الدخول (حالة %d) ، ده اللي الـQA كسره", resp.StatusCode)
+			t.Fatalf("توكن من السجل فتح باب الدخول (حالة %d)، ده اللي الـQA كسره", resp.StatusCode)
 		}
 	}
 	t.Logf("PANEL-TICKET default-off ok tokens_checked=%d", checked)
 	if checked == 0 {
-		t.Fatal("مفيش أي توكن اتجرّب على باب الدخول ، الاختبار مش بيقيس حاجة")
+		t.Fatal("مفيش أي توكن اتجرّب على باب الدخول، الاختبار مش بيقيس حاجة")
 	}
 }
 
@@ -155,7 +155,7 @@ func TestPanelTicketFileSingleUse(t *testing.T) {
 	}
 	if st, err := os.Stat(tf); err == nil {
 		if mode := st.Mode().Perm(); mode&0o077 != 0 {
-			t.Fatalf("صلاحية ملف التذكرة %o ، لازم 0600", mode)
+			t.Fatalf("صلاحية ملف التذكرة %o، لازم 0600", mode)
 		}
 	}
 
@@ -192,12 +192,12 @@ func TestPanelTicketFileSingleUse(t *testing.T) {
 	io.Copy(io.Discard, r2.Body)
 	r2.Body.Close()
 	if r2.StatusCode != http.StatusForbidden {
-		t.Fatalf("التذكرة اشتغلت تاني (حالة %d) ، لازم لمرة واحدة", r2.StatusCode)
+		t.Fatalf("التذكرة اشتغلت تاني (حالة %d)، لازم لمرة واحدة", r2.StatusCode)
 	}
 	// ومفيش أي أثر ليها في السجل.
 	if b, err := os.ReadFile(filepath.Join(dataDirPath(), "app.log")); err == nil {
 		if strings.Contains(string(b), tk) || strings.Contains(string(b), "/t/") {
-			t.Fatal("التذكرة اتكتبت في السجل ، ممنوع")
+			t.Fatal("التذكرة اتكتبت في السجل، ممنوع")
 		}
 	}
 	t.Logf("PANEL-TICKET single-use ok file_removed=%v", gone)

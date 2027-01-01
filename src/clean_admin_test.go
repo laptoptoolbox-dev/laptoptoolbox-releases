@@ -37,7 +37,7 @@ func TestAdminItemNeedsManualElevation(t *testing.T) {
 	}
 	var res map[string]any
 	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
-		t.Fatalf("رد مش JSON: %v ، %s", err, w.Body.String())
+		t.Fatalf("رد مش JSON: %v، %s", err, w.Body.String())
 	}
 	if res["ok"] != false {
 		t.Fatalf("المفروض ميحاولش يمسح: %v", res)

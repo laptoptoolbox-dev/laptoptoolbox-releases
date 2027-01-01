@@ -178,7 +178,7 @@ func TestQA1340ApplyThenUndoRestoresExactPrior(t *testing.T) {
 		t.Fatalf("التراجع ماناداش fx بحالته القديمة: %v", f.restored)
 	}
 	if len(undoPending()) != 0 {
-		t.Fatal("البند لسه معلّق بعد التراجع ، يقدر يترجع مرتين")
+		t.Fatal("البند لسه معلّق بعد التراجع، يقدر يترجع مرتين")
 	}
 	if _, err := undoRun(pend[0].ID, true); err == nil {
 		t.Fatal("نفس البند اترجع مرتين")
@@ -337,13 +337,13 @@ func TestQA1340RepairSectionWiredInPanel(t *testing.T) {
 	if !strings.Contains(h, `id="reps"`) || !strings.Contains(h, `id="reppill"`) {
 		t.Fatal("قسم الإصلاح مش موجود في الصفحة")
 	}
-	iRep := strings.Index(h, "إصلاح ، اللي بيتغيّر فعلًا")
-	iDia := strings.Index(h, "تشخيص ، أرقام بس، مش تغيير")
+	iRep := strings.Index(h, "إصلاح، اللي بيتغيّر فعلًا")
+	iDia := strings.Index(h, "تشخيص، أرقام بس، مش تغيير")
 	if iRep < 0 || iDia < 0 {
 		t.Fatalf("عنوان القسمين مش موجود: إصلاح=%d تشخيص=%d", iRep, iDia)
 	}
 	if iRep > iDia {
-		t.Fatal("قسم التشخيص بيظهر قبل قسم الإصلاح ، الترتيب اللي اتعتمد العكس")
+		t.Fatal("قسم التشخيص بيظهر قبل قسم الإصلاح، الترتيب اللي اتعتمد العكس")
 	}
 	js, err := os.ReadFile("ui/app.js")
 	if err != nil {
@@ -360,7 +360,7 @@ func TestQA1340RepairSectionWiredInPanel(t *testing.T) {
 		t.Fatal("دالة الإصلاحات مش متوصّلة بفتح التاب")
 	}
 	if strings.Count(j, "if (row.childNodes.length) d.appendChild(row);") != 2 {
-		t.Fatal("فيه كارت بيطلع إطار فاضي لما مفيش إجراء ، الشرط لازم في الإصلاحات وفي بنود بدء التشغيل")
+		t.Fatal("فيه كارت بيطلع إطار فاضي لما مفيش إجراء، الشرط لازم في الإصلاحات وفي بنود بدء التشغيل")
 	}
 	if strings.Contains(j, "    d.appendChild(row);\n    d.appendChild(out);") {
 		t.Fatal("الصف بيتضاف من غير شرط، فبيطلع صندوق فاضي")
@@ -370,7 +370,7 @@ func TestQA1340RepairSectionWiredInPanel(t *testing.T) {
 	}
 }
 
-// ١٠) «جرّب وارجّع»: بيكتب فعلًا، بيقرا، بيرجّع، بيقرا تاني ، والقيم كلها
+// ١٠) «جرّب وارجّع»: بيكتب فعلًا، بيقرا، بيرجّع، بيقرا تاني، والقيم كلها
 // متسجّلة في النتيجة اللي بتتعرض. لو أي خطوة ما تمّتش، النتيجة مش ناجحة.
 func TestQA1340TrialWritesReadsAndRestores(t *testing.T) {
 	f := newRepairFake()
@@ -437,7 +437,7 @@ func TestQA1340FailedTrialBlocksRepair(t *testing.T) {
 	}
 }
 
-// ١٢) مفيش تنفيذ قبل تجربة ناجحة ، لا للبند الجديد ولا لبند بدء التشغيل الموجود.
+// ١٢) مفيش تنفيذ قبل تجربة ناجحة، لا للبند الجديد ولا لبند بدء التشغيل الموجود.
 func TestQA1340NothingAppliesBeforeTrial(t *testing.T) {
 	f := newRepairFake()
 	f.noTrials = true

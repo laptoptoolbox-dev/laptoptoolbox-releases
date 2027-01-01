@@ -10,17 +10,17 @@ type startAction int
 const (
 	// actServe: إحنا النسخة الوحيدة، نفتح اللوحة.
 	actServe startAction = iota
-	// actExitFocused: فيه نسخة شغالة وردّت وفتحت تابها ، نقفل إحنا.
+	// actExitFocused: فيه نسخة شغالة وردّت وفتحت تابها، نقفل إحنا.
 	actExitFocused
-	// actExitOtherRunning: فيه نسخة ماسكة القفل بس مش بترد ، نقفل ونقول السبب على الشاشة.
+	// actExitOtherRunning: فيه نسخة ماسكة القفل بس مش بترد، نقفل ونقول السبب على الشاشة.
 	actExitOtherRunning
-	// actTakeOver: إحنا مرفوعين وفيه نسخة تانية ماسكة القفل ، بنستلم منها اللوحة
+	// actTakeOver: إحنا مرفوعين وفيه نسخة تانية ماسكة القفل، بنستلم منها اللوحة
 	// (طلب خروج، ٥ ثواني، وإن لزم ننهيها) وبعدها بنخدم. مش بنقفل إحنا.
 	actTakeOver
 )
 
 // planStartup: القرار كله من غير أي أثر جانبي، عشان يتختبر لوحده.
-// planStartup: 1.4.32 ، نسخة واحدة بس، وبهدوء.
+// planStartup: 1.4.32، نسخة واحدة بس، وبهدوء.
 //
 // القاعدة الجديدة: لو فيه نسخة شغالة من البرنامج وبترد، النسخة الجديدة بتفتح
 // لوحتها وتقفل نفسها من غير أي رسالة خطأ. ده بيغطي كل الحالات القديمة اللي كانت
@@ -39,15 +39,15 @@ func planStartup(gotLock bool, reopen func() (bool, string, bool), weElevated fu
 	return actTakeOver
 }
 
-// planStartupForUpdate: 1.4.65 (رفض الجودة) ، بداية التحديث مابتسلّمش اللوحة.
+// planStartupForUpdate: 1.4.65 (رفض الجودة)، بداية التحديث مابتسلّمش اللوحة.
 //
 // القديم كان بيسلّم اللوحة لأي نسخة قديمة بترد، وده صح لتشغيل عادي (المستخدم
 // دقّ على الأيقونة والبرنامج شغال) لكنه غلط تمامًا لبداية تحديث: النسخة
 // الجديدة كانت بتفتح لوحة القديمة وتنسحب، فالعلامة ما بتتكتبش والمساعد يرجّع
-// القديمة بعد ٣٠ ثانية ، يعني التحديث مستحيل على أي جهاز فيه متصفح.
+// القديمة بعد ٣٠ ثانية، يعني التحديث مستحيل على أي جهاز فيه متصفح.
 // القاعدة: لو إحنا بداية تحديث (فيه خطة نسختها = نسختنا) بنستلم، مش بنسلّم.
 // otherAlive: فيه نسخة تانية حيّة دلوقتي؟ بداية التحديث اللي مفيش حد قدامها
-// بتخدم على طول ، مش بتحاول تستلم من عملية ميتة وتقف على رسالة.
+// بتخدم على طول، مش بتحاول تستلم من عملية ميتة وتقف على رسالة.
 func planStartupForUpdate(updateStart, gotLock, otherAlive bool, reopen func() (bool, string, bool), weElevated func() bool) startAction {
 	if updateStart && !gotLock {
 		if otherAlive {
@@ -58,7 +58,7 @@ func planStartupForUpdate(updateStart, gotLock, otherAlive bool, reopen func() (
 	return planStartup(gotLock, reopen, weElevated)
 }
 
-// openPanel: نقطة الاستبدال في الاختبار ، الفتح الحقيقي هو openWindow.
+// openPanel: نقطة الاستبدال في الاختبار، الفتح الحقيقي هو openWindow.
 var openPanel = openWindow
 
 // panelOpenFailureMsg: لما المتصفح نفسه مابيفتحش، الرابط هو الحل الوحيد،
@@ -66,7 +66,7 @@ var openPanel = openWindow
 func panelOpenFailureMsg(port int) string {
 	return "البرنامج شغال، بس مش قادر يفتح نافذة المتصفح تلقائيًا.\n\n" +
 		"افتح المتصفح والصق العنوان ده:\nhttp://127.0.0.1:" + strconv.Itoa(port) + "/\n\n" +
-		"ولو حصل تاني، شغّل البرنامج من جديد ، هو بيولّد رابط دخول جديد كل مرة."
+		"ولو حصل تاني، شغّل البرنامج من جديد، هو بيولّد رابط دخول جديد كل مرة."
 }
 
 // elevState: نقطة الاستبدال الوحيدة لحالة الصلاحية في أي رد بيطلع للمستخدم
@@ -88,7 +88,7 @@ func reportNotReadyMsg() string {
 		"افتح اللوحة، اضغط «افحص الجهاز»، ولما الفحص يخلص اضغط «احفظ التقرير» تاني.\n"
 }
 
-// otherCopySilentMsg: نسخة تانية ماسكة القفل ومش بترد. مفيش بورت في الرسالة ،
+// otherCopySilentMsg: نسخة تانية ماسكة القفل ومش بترد. مفيش بورت في الرسالة،
 // البورت بقى ديناميكي، والمشكلة هنا القفل مش البورت.
 func otherCopySilentMsg(pid int) string {
 	who := "نسخة تانية من LaptopToolbox"

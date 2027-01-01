@@ -1,7 +1,7 @@
 package main
 
 // 1.4.77: سلة المحذوفات بتتفحص وتتفضّى على قرص النظام (C) بس، وبتعدّ فولدرات كل
-// مستخدم (SID) جوه $Recycle.Bin ، مش فولدر المستخدم الحالي بس. وأي ملف يرفض
+// مستخدم (SID) جوه $Recycle.Bin، مش فولدر المستخدم الحالي بس. وأي ملف يرفض
 // يتمسح بيتسجّل باسمه وسببه بالعربي بدل ما يعدّي في صمت.
 
 import (
@@ -27,7 +27,7 @@ type recycleSIDCount struct {
 	// 1.3.24: نتيجة توسيع الصلاحية على فولدر المستخدم قبل الحذف.
 	Takeown string `json:"takeown,omitempty"`
 	Acls    string `json:"acls,omitempty"`
-	// 1.3.25: سبب أول ملف مرفوض جوه الفولدر ، عشان الصف يقول السبب مش رقم.
+	// 1.3.25: سبب أول ملف مرفوض جوه الفولدر، عشان الصف يقول السبب مش رقم.
 	Reason string `json:"reason,omitempty"`
 }
 
@@ -60,7 +60,7 @@ type recycleDriveResult struct {
 	Err     string            `json:"err,omitempty"`
 	// 1.3.25: المستخدم لغى العملية وهي شغالة.
 	Cancelled bool `json:"cancelled,omitempty"`
-	// 1.3.24: فشل أمر ويندوز الرسمي مش فشل نهائي ، بيتسجل هنا وبنكمّل بالحذف
+	// 1.3.24: فشل أمر ويندوز الرسمي مش فشل نهائي، بيتسجل هنا وبنكمّل بالحذف
 	// المباشر، والعدّاد بيحسب بس الملفات اللي فضلت.
 	OfficialErr string `json:"official_err,omitempty"`
 	// 1.3.25: ملفات خدت أكتر من ٥ ثواني فاتخطّت عشان ما تعلّقش الصف كله.
@@ -70,7 +70,7 @@ type recycleDriveResult struct {
 func recycleBinDir(root string) string { return filepath.Join(root, "$Recycle.Bin") }
 
 // recyclePrepFolder: توسيع الصلاحية على فولدر SID مرة واحدة قبل حذف مئات
-// الملفات ، takeown ثم icacls. على ويندوز ومحتاج مدير؛ غير كده بيرجّع سبب
+// الملفات، takeown ثم icacls. على ويندوز ومحتاج مدير؛ غير كده بيرجّع سبب
 // «محتاج صلاحية مدير» من غير ما يلمس حاجة. بيرجّع (نتيجة takeown، نتيجة icacls).
 var recyclePrepFolder = func(dir string) (string, string) { return "", "" }
 
@@ -178,7 +178,7 @@ func recycleDriveEmpty(root string, official func(string) error, remove func(str
 	out := recycleDriveResult{Root: root, Files: before.Files, Bytes: before.Bytes, Err: before.Err}
 	if official != nil {
 		if err := official(root); err != nil {
-			// 1.3.24: الأمر الرسمي فشل (مثلًا 0x8000ffff) ، بنسجّل الكود وبنكمّل
+			// 1.3.24: الأمر الرسمي فشل (مثلًا 0x8000ffff)، بنسجّل الكود وبنكمّل
 			// بالحذف المباشر. الفشل بيتحسب بس للملفات اللي فضلت بعد المحاولة.
 			out.OfficialErr = recycleErrArabic(err)
 			logEv("recycle-official-failed", map[string]any{"root": root, "why": firstN(out.OfficialErr, 160)})
@@ -202,7 +202,7 @@ func recycleDriveEmpty(root string, official func(string) error, remove func(str
 		prep[e.Name()] = [2]string{tk, ic}
 		logEv("recycle-folder-prep", map[string]any{"sid": e.Name(), "takeown": firstN(tk, 160), "icacls": firstN(ic, 160)})
 		delN, failN := 0, 0
-		// 1.3.30: بنجمع الحجم مع المسار قبل الحذف ، بعده مفيش ملف يتقاس،
+		// 1.3.30: بنجمع الحجم مع المسار قبل الحذف، بعده مفيش ملف يتقاس،
 		// والقايمة لازم تقول حجم كل ملف مش تخمّنه.
 		paths := []fileToRemove{}
 		_ = filepath.WalkDir(sidPath, func(p string, d fs.DirEntry, werr error) error {
@@ -270,7 +270,7 @@ func recycleDriveEmpty(root string, official func(string) error, remove func(str
 	// تفصيل كل SID بعد التنفيذ.
 	for _, s := range before.SIDs {
 		// البداية صفر: لو فولدر الـSID اختفى خالص (الحالة اللي بنتمناها) يبقى
-		// اتمسح كله، مش «اتمسح صفر» ، ده اللي كان بيخلي الجدول يقول صفر.
+		// اتمسح كله، مش «اتمسح صفر»، ده اللي كان بيخلي الجدول يقول صفر.
 		left := recycleSIDCount{SID: s.SID}
 		if v, ok := prep[s.SID]; ok {
 			left.Takeown, left.Acls = v[0], v[1]
@@ -333,7 +333,7 @@ func recycleTableResult(drives []recycleDriveResult) []recycleTableRow {
 		if d.OfficialErr != "" {
 			switch {
 			case d.Failed == 0 && d.Deleted > 0:
-				reason = "الأمر الرسمي فشل: " + d.OfficialErr + " ، واتمسح بالحذف المباشر"
+				reason = "الأمر الرسمي فشل: " + d.OfficialErr + "، واتمسح بالحذف المباشر"
 			case reason == "":
 				reason = "الأمر الرسمي فشل: " + d.OfficialErr
 			}
@@ -358,7 +358,7 @@ var (
 	recycleLastDrives   []recycleDriveResult
 )
 
-// recycleEmptyDrives: بند «سلة المحذوفات» على مجموعة أقراص ، الأول بالـAPI
+// recycleEmptyDrives: بند «سلة المحذوفات» على مجموعة أقراص، الأول بالـAPI
 // الرسمية لكل قرص، وبعدها أي ملف فاضل في فولدرات أي SID، ولكل رفض سبب بالعربي.
 func recycleEmptyDrives(roots []string, official func(string) error, remove func(string) error) (freed int64, deleted, failed int, fails []string, rows []recycleTableRow, err error) {
 	if len(roots) == 0 {
@@ -376,7 +376,7 @@ func recycleEmptyDrives(roots []string, official func(string) error, remove func
 			fails = append(fails, d.Root+": "+d.Err)
 		}
 		for _, f := range d.Fails {
-			fails = append(fails, f.Path+" ، "+f.Reason)
+			fails = append(fails, f.Path+"، "+f.Reason)
 		}
 	}
 	recycleLastDrives = results
@@ -387,7 +387,7 @@ func recycleEmptyDrives(roots []string, official func(string) error, remove func
 	return freed, deleted, failed, fails, rows, err
 }
 
-// recycleItemRun: البند نفسه على قرص النظام (C) بس ، مفيش أي قرص تاني.
+// recycleItemRun: البند نفسه على قرص النظام (C) بس، مفيش أي قرص تاني.
 func recycleItemRun() (int64, int, []string, error) {
 	roots := recycleRootsC()
 	freed, deleted, failed, fails, rows, err := recycleEmptyDrives(roots, recycleBinEmptyRoot, recycleRemove)
@@ -450,7 +450,7 @@ func sidReason(s recycleSIDCount) string {
 var errSkipSlow = errors.New("skip-slow")
 
 // removeWithTimeout: بيمسح ملف بسقف زمني. لو عدّى السقف بيكمّل ويسجّله
-// «اتخطى». الحذف نفسه مش بيتلغي ، بس الصف ما بيستناهش.
+// «اتخطى». الحذف نفسه مش بيتلغي، بس الصف ما بيستناهش.
 func removeWithTimeout(remove func(string) error, p string, d time.Duration) error {
 	done := make(chan error, 1)
 	go func() { done <- remove(p) }()

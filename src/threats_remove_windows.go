@@ -16,7 +16,7 @@ func removeThreatFromDevice(id int64, now time.Time) map[string]any {
 		return map[string]any{"ok": false, "why": "أمر الإزالة رجع خطأ: " + err.Error(),
 			"note": "مفيش تأكيد إن التهديد اتشال. اقرا السجل تاني وشوف حالته."}
 	}
-	// النتيجة الحقيقية من السجل نفسه ، مش من نجاح الأمر. القرار في
+	// النتيجة الحقيقية من السجل نفسه، مش من نجاح الأمر. القرار في
 	// threatRemovalVerdict عشان يتختبر على أي نظام.
 	return threatRemovalVerdict(id, readThreatHistory(now))
 }

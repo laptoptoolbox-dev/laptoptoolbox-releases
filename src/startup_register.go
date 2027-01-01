@@ -54,7 +54,7 @@ func startupBlockedMsg(avs []string) string {
 		"ولو مش عايز تعمل استثناء: البرنامج شغال عادي، بس هتفتحه بإيدك كل مرة."
 }
 
-// registerStartupAndVerify: بيكتب القيمة، وبعدها بيقرأها تاني ، مفيش افتراض
+// registerStartupAndVerify: بيكتب القيمة، وبعدها بيقرأها تاني، مفيش افتراض
 // إن الكتابة نجحت لمجرد إن الأمر رجع صفر.
 func registerStartupAndVerify(exe string, write func(string) error, read func() (string, bool)) (bool, string) {
 	if err := write(exe); err != nil {
@@ -80,7 +80,7 @@ func runDeleteAndVerify() error {
 	hideWindow(c)
 	out, derr := c.CombinedOutput()
 	if _, still := regReadRun(); !still {
-		// اتشالت (أو ما كانتش موجودة أصلًا) ، ده المطلوب.
+		// اتشالت (أو ما كانتش موجودة أصلًا)، ده المطلوب.
 		logEv("run-key-gone", map[string]any{"out": firstN(strings.TrimSpace(string(out)), 120)})
 		return nil
 	}
@@ -115,7 +115,7 @@ func regReadRun() (string, bool) {
 const taskName = "LaptopToolbox"
 
 func taskWrite(exe string) error {
-	// لو فيه مفتاح Run قديم من نسخة أقدم، بنشيله ، مصدرين لتشغيل واحد بلبلة.
+	// لو فيه مفتاح Run قديم من نسخة أقدم، بنشيله، مصدرين لتشغيل واحد بلبلة.
 	// 1.4.32: بنتأكد إنه اتشال فعلًا، مش بنفترض. الحذف بيتقرا تاني، ونتيجته
 	// بتتسجل؛ ولو القيمة لسه موجودة بنرجّع خطأ بدل ما نسيب مصدرين.
 	if err := runDeleteAndVerify(); err != nil {
@@ -175,7 +175,7 @@ func registerStartupHandlers(mux *http.ServeMux) {
 	// 1.4.32: البرنامج بيفتح مسؤول من أول لحظة (requireAdministrator مدمج في
 	// الـexe). مفيش نسخة عادية ترفع نفسها، ومفيش فتح نسخة تانية: أي نسخة تانية
 	// بتلاقي القفل ماسك وبتقفل. النداء القديم هنا كان بيفتح نسخة مرفوعة تقفل
-	// بصمت ، عشان كده بقى يرد بسبب واضح ومش بيفتح أي حاجة.
+	// بصمت، عشان كده بقى يرد بسبب واضح ومش بيفتح أي حاجة.
 	mux.HandleFunc("/api/elevate", guard(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {
 			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")

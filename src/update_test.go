@@ -424,7 +424,7 @@ func TestCompareVersion(t *testing.T) {
 func skipStageIfElevated(t *testing.T) {
 	t.Helper()
 	if isElevated() {
-		t.Skip("شغال كمسؤول: التحديث الذاتي مرفوض في الوضع ده بالتصميم ، الاختبار محتاج تشغيل عادي")
+		t.Skip("شغال كمسؤول: التحديث الذاتي مرفوض في الوضع ده بالتصميم، الاختبار محتاج تشغيل عادي")
 	}
 }
 

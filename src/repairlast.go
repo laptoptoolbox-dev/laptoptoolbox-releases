@@ -1,10 +1,10 @@
 package main
 
-// 1.4.54: أمر «repair-last» ، نتيجة آخر إصلاح/تحديث مقروءة من السجل على القرص.
+// 1.4.54: أمر «repair-last»، نتيجة آخر إصلاح/تحديث مقروءة من السجل على القرص.
 //
 // المشكلة اللي حصلت فعلًا (18 ديسمبر): مسار الإصلاح اشتغل في جلسة، والبرنامج
 // قفل، فحالة المسار في الذاكرة اتمسحت ومبقى فيه أي أمر بيقول نتيجة sfc.
-// السطور موجودة في app.log ، هنا بنقراها ونعرضها بالعربي.
+// السطور موجودة في app.log، هنا بنقراها ونعرضها بالعربي.
 
 import (
 	"encoding/json"
@@ -21,7 +21,7 @@ type logEvent struct {
 	M  map[string]any
 }
 
-// readLogEvents: كل السجل ، app.log.1 (الأقدم) بعدين app.log.
+// readLogEvents: كل السجل، app.log.1 (الأقدم) بعدين app.log.
 // 1.4.54 (مراجعة QA): القراءة كانت آخر ٥١٢ كيلو بس، فملف كبير فيه إصلاح
 // مكتمل كان بيرجع «مفيش سجل». دلوقتي بنقرا الملفين، ولو فيه قطع بنقول.
 func readLogEvents(maxBytes int64) []logEvent {
@@ -30,7 +30,7 @@ func readLogEvents(maxBytes int64) []logEvent {
 	if err != nil {
 		b = nil
 	}
-	// 1.4.54 (مراجعة QA): التدوير بيسيب .1 و.2 و.3 ، بنقرا كلهم من الأقدم.
+	// 1.4.54 (مراجعة QA): التدوير بيسيب.1 و.2 و.3، بنقرا كلهم من الأقدم.
 	for _, suf := range []string{".3", ".2", ".1"} {
 		if bak, berr := os.ReadFile(p + suf); berr == nil {
 			b = append(bak, b...)
@@ -95,7 +95,7 @@ func repairLastLine(events []logEvent) (string, bool) {
 			case "repair-flow-sfc":
 				sfc = "sfc كود " + logNum(e.M["code"])
 				if v, ok := e.M["verdict"].(string); ok && v != "" {
-					sfc += " ، " + scrubOut(v)
+					sfc += "، " + scrubOut(v)
 				}
 			case "repair-flow-heal":
 				heal = "restorehealth كود " + logNum(e.M["code"])
@@ -136,7 +136,7 @@ func repairLastLine(events []logEvent) (string, bool) {
 		}
 	}
 
-	// 1.4.56: آخر إصلاح مكوّنات مستقل (dism-repair) ، sfc/restorehealth لوحدهم.
+	// 1.4.56: آخر إصلاح مكوّنات مستقل (dism-repair)، sfc/restorehealth لوحدهم.
 	// الوحدة المحفوظة (حكم + دليل + وقت) هي المرجع، والسجل بديل لو مفيش وحدة.
 	standalone := ""
 	if u, ok := loadResultUnit("dism-repair"); ok {
@@ -162,7 +162,7 @@ func repairLastLine(events []logEvent) (string, bool) {
 		} else if v, _ := e.M["verdict"].(string); v != "" {
 			standalone = "آخر " + name + " (" + at + "): " + scrubOut(v) + " (كود " + logNum(e.M["code"]) + ")"
 		} else {
-			standalone = "آخر " + name + " (" + at + ") خلص بكود " + logNum(e.M["code"]) + " ، الحكم مش متسجّل في السجل"
+			standalone = "آخر " + name + " (" + at + ") خلص بكود " + logNum(e.M["code"]) + "، الحكم مش متسجّل في السجل"
 		}
 		break
 	}
@@ -193,7 +193,7 @@ func repairLastLine(events []logEvent) (string, bool) {
 		break
 	}
 
-	// 1.4.55: آخر أمر اتعلّق ، بيسجل اسمه ومدته وآخر خطوة.
+	// 1.4.55: آخر أمر اتعلّق، بيسجل اسمه ومدته وآخر خطوة.
 	hang := ""
 	for i := len(events) - 1; i >= 0; i-- {
 		e := events[i]
@@ -207,10 +207,10 @@ func repairLastLine(events []logEvent) (string, bool) {
 		cmd, _ := e.M["cmd"].(string)
 		step, _ := e.M["step"].(string)
 		if e.Ev == "publish-timeout" {
-			hang = "آخر تعليق في نشر النتيجة (" + at + "): الأمر " + scrubOut(cmd) + " ، اتساب والنشر ماخلصش"
+			hang = "آخر تعليق في نشر النتيجة (" + at + "): الأمر " + scrubOut(cmd) + "، اتساب والنشر ماخلصش"
 		} else {
 			hang = "آخر أمر اتعلّق (" + at + "): " + scrubOut(cmd) + " بعد " + logNum(e.M["secs"]) +
-				" ثانية ، آخر خطوة: " + scrubOut(step) + " ، القناة اتحررت"
+				" ثانية، آخر خطوة: " + scrubOut(step) + "، القناة اتحررت"
 		}
 		break
 	}

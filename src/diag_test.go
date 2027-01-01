@@ -62,7 +62,7 @@ func TestDiagEveryStepHasReasonOrValue(t *testing.T) {
 		t.Fatalf("التقرير مش موجود: %v", err)
 	}
 	txt := string(b)
-	if !strings.Contains(txt, "، الفحوصات ،") || !strings.Contains(txt, "، الخلاصة ،") {
+	if !strings.Contains(txt, "، الفحوصات،") || !strings.Contains(txt, "، الخلاصة،") {
 		t.Fatalf("التقرير مش منظم: %s", txt[:200])
 	}
 	if h, _ := os.Hostname(); len(h) > 2 && strings.Contains(txt, h) {

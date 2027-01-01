@@ -1,19 +1,19 @@
 package main
 
-// 1.4.76: خطة التفضية ، بند واحد مرتّب بالأرقام المقاسة.
+// 1.4.76: خطة التفضية، بند واحد مرتّب بالأرقام المقاسة.
 //
 // سبكي طلب: «فضّي المساحة بالتطبيق». الشاشة دي بتجمع كل بند ممكن يفضّي مساحة
 // على C، وتقيسه فعلًا، وتقول: الفاضي دلوقتي كام، وكل بند بيفضّي كام، والفاضي
 // المتوقع بعده، والمجموع، وهل كفاية لتسطيب ويندوز (٢٥ جيجا) ولا لأ.
 //
 // قواعد ثابتة:
-//   - اللي مش مقاس مكتوب «مش مقاس» ومش بيتحسب في المجموع ، مفيش صفر كداب.
+//   - اللي مش مقاس مكتوب «مش مقاس» ومش بيتحسب في المجموع، مفيش صفر كداب.
 //   - البنود اللي مالهاش رجوع (سلة المحذوفات، Windows.old، MSOCache) بتتحط في
 //     الآخر، ومكتوب عليها إنها نهائية.
 //   - الخطة بتقرا بس. التنفيذ بيتم بضغطة المستخدم على البند نفسه، من مسار
 //     التنظيف الموجود (/api/clean/run) اللي بيطلب موافقة صريحة.
 //   - صفر كتابة على D وصفر نقل. لو C مش كفاية، الخطة بتقول الناقص وكام
-//     وبترجع القرار للمستخدم ، مفيش نقل تلقائي.
+//     وبترجع القرار للمستخدم، مفيش نقل تلقائي.
 
 import (
 	"net/http"
@@ -126,7 +126,7 @@ func measureRoot1476(root string) (int64, bool, bool, string) {
 // buildSpacePlan1476: بيقيس ويبني الخطة المرتّبة.
 func buildSpacePlan1476() spacePlan {
 	p := spacePlan{At: time.Now().Format(time.RFC3339)}
-	// حرف قرص النظام من نفس المصدر اللي بيسمّي البند ، الاسم والحكم والقياس
+	// حرف قرص النظام من نفس المصدر اللي بيسمّي البند، الاسم والحكم والقياس
 	// على نفس القرص دايمًا.
 	letter := sysDriveLetter()
 	if free, _, ok := planFreeFn(letter); ok && free > 0 {
@@ -189,7 +189,7 @@ func buildSpacePlan1476() spacePlan {
 		p.EnoughKnown = p.TotalOK
 	}
 
-	// الحكم: الرقم المبني على البنود المقاسة هو «على الأقل» ، فلو وصل الهدف،
+	// الحكم: الرقم المبني على البنود المقاسة هو «على الأقل»، فلو وصل الهدف،
 	// يبقى كفاية بلا جدال. لو أقل من الهدف وفيه بنود مش مقاسة، مفيش حكم.
 	switch {
 	case !p.FreeCOK:
@@ -203,7 +203,7 @@ func buildSpacePlan1476() spacePlan {
 		}
 	case !p.TotalOK:
 		p.Verdict = "مش مقاس بالكامل: المقاس المتوقع " + fmtB(float64(p.Projected)) +
-			" فاضي على " + letter + "، وفيه بنود لسه مش مقاسة ، الرقم على الأقل، ومش هحكم قبل ما تتقاس."
+			" فاضي على " + letter + "، وفيه بنود لسه مش مقاسة، الرقم على الأقل، ومش هحكم قبل ما تتقاس."
 	case p.Projected >= planMinBytes:
 		p.Short, p.ShortOK = planTargetBytes-p.Projected, true
 		p.Verdict = "كفاية بالحد الأدنى: المتوقع " + fmtB(float64(p.Projected)) +
@@ -218,7 +218,7 @@ func buildSpacePlan1476() spacePlan {
 	return p
 }
 
-// registerSpacePlan: GET /api/space/plan ، قراءة بس.
+// registerSpacePlan: GET /api/space/plan، قراءة بس.
 func registerSpacePlan(mux *http.ServeMux) {
 	mux.HandleFunc("/api/space/plan", guard(func(w http.ResponseWriter, r *http.Request) {
 		p := buildSpacePlan1476()

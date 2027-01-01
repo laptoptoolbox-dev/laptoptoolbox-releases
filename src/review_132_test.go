@@ -36,7 +36,7 @@ func TestCommandKeySeparateFromUpdateKey(t *testing.T) {
 	c := signedCmd(t, "ping", "", "", "", 0)
 	c.Sig = base64.StdEncoding.EncodeToString(ed25519.Sign(useTestKey(t), []byte(c.canonical())))
 	if err := verifyCommand(c, time.Now()); err == nil {
-		t.Fatal("أمر موقّع بمفتاح التحديث اتعمل ، المفاتيح مش منفصلة")
+		t.Fatal("أمر موقّع بمفتاح التحديث اتعمل، المفاتيح مش منفصلة")
 	}
 	ok := signedCmd(t, "ping", "", "", "", 0)
 	if err := verifyCommand(ok, time.Now()); err != nil {
@@ -44,7 +44,7 @@ func TestCommandKeySeparateFromUpdateKey(t *testing.T) {
 	}
 }
 
-// س١: والعكس ، مانيفست موقّع بمفتاح الأوامر بيترفض.
+// س١: والعكس، مانيفست موقّع بمفتاح الأوامر بيترفض.
 func TestManifestSignedWithCommandKeyRejected(t *testing.T) {
 	withDataDir(t)
 	m := testManifest(t, "1.3.9")
@@ -114,7 +114,7 @@ func TestAntiRollbackRefusesOlderManifest(t *testing.T) {
 	}
 	err := verifyManifest(testManifest(t, "1.3.2"), time.Now(), "1.3.0")
 	if err == nil {
-		t.Fatal("مانيفست أقدم من آخر إصدار اتقبل اشتغل ، anti-rollback مش شغال")
+		t.Fatal("مانيفست أقدم من آخر إصدار اتقبل اشتغل، anti-rollback مش شغال")
 	}
 	if !strings.Contains(err.Error(), "أقدم") {
 		t.Fatalf("الرسالة مش واضحة: %v", err)
@@ -143,7 +143,7 @@ func TestLogRotationKeepsOneBackup(t *testing.T) {
 	bak := p + ".1"
 	bi, err := os.Stat(bak)
 	if err != nil {
-		t.Fatal("مفيش نسخة احتياطية app.log.1 ، سجل الرفض بيتمسح")
+		t.Fatal("مفيش نسخة احتياطية app.log.1، سجل الرفض بيتمسح")
 	}
 	if bi.Size() < 1<<20 {
 		t.Errorf("النسخة الاحتياطية ناقصة: %d", bi.Size())

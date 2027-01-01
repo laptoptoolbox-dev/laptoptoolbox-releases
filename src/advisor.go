@@ -2,7 +2,7 @@ package main
 
 // المستشار: محرّك استنتاج محلي بيقرا أرقامًا حقيقية من الجهاز، ويطلّع منها
 // خلاصة عربية: ما وجدته، ولماذا يهم، والخطوة المقترحة.
-// قواعد ثابتة في الكود ، مفيش نموذج لغوي، ومفيش أي اتصال بالشبكة، ومفيش تنفيذ.
+// قواعد ثابتة في الكود، مفيش نموذج لغوي، ومفيش أي اتصال بالشبكة، ومفيش تنفيذ.
 // كل خطوة مقترحة بتنفّذ من التابات الموجودة بعد موافقة المستخدم، مش من هنا.
 
 import (
@@ -194,7 +194,7 @@ func psVersionOf(s string) (float64, bool) {
 
 func toGB(n int64) float64 { return float64(n) / (1 << 30) }
 
-// advisorFindings: الدالة الحكم ، بلا شبكة وبلا وقت حقيقي، عشان تتختبر.
+// advisorFindings: الدالة الحكم، بلا شبكة وبلا وقت حقيقي، عشان تتختبر.
 // now بيتحدد من برّه. learned = عدد المرات اللي المستخدم قبل فيها الاقتراح.
 func advisorFindings(m advisorMetrics, now time.Time, learned map[string]int) []advisorFinding {
 	var out []advisorFinding
@@ -315,7 +315,7 @@ func ftoa(v float64, dec int) string {
 	return strconv.FormatFloat(v, 'f', dec, 64)
 }
 
-// ،،، تعلّم محلي: عدّاد بسيط لاقتراحات قبلها المستخدم ،،،
+//،،، تعلّم محلي: عدّاد بسيط لاقتراحات قبلها المستخدم،،،
 
 var advisorMu sync.Mutex
 
@@ -348,7 +348,7 @@ func bumpAdvisorStat(id string) {
 	_ = os.WriteFile(advisorStatsPath(), b, 0o600)
 }
 
-// ،،، المسار ،،،
+//،،، المسار،،،
 
 func registerAdvisor(mux *http.ServeMux) {
 	mux.HandleFunc("/api/advisor/run", guard(func(w http.ResponseWriter, r *http.Request) {
@@ -369,7 +369,7 @@ func registerAdvisor(mux *http.ServeMux) {
 		})
 	}))
 
-	// المستخدم بيقول إنه عمل الخطوة، فالعدّاد بيزيد ، بيأثر على ترتيب الاقتراحات بس.
+	// المستخدم بيقول إنه عمل الخطوة، فالعدّاد بيزيد، بيأثر على ترتيب الاقتراحات بس.
 	mux.HandleFunc("/api/advisor/done", guard(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {
 			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")

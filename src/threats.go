@@ -125,7 +125,7 @@ func statusArabic(id int) string {
 	return "كود غير معروف"
 }
 
-// actionArabic: CleaningActionID ، الإجراء اللي Defender عملّه.
+// actionArabic: CleaningActionID، الإجراء اللي Defender عملّه.
 func actionArabic(id int) string {
 	switch id {
 	case 0:
@@ -149,7 +149,7 @@ func actionArabic(id int) string {
 }
 
 // parseThreatHistory: بيجمع الديتكشن مع بيانات التهديد (الاسم والخطورة).
-// أي حقل مش موجود في سجل Defender بيتكتب «غير مسجل» ، مفيش تخمين.
+// أي حقل مش موجود في سجل Defender بيتكتب «غير مسجل»، مفيش تخمين.
 func parseThreatHistory(detRaw, thrRaw []byte) ([]threatRow, error) {
 	detArr, err := asJSONArray(detRaw)
 	if err != nil {
@@ -243,7 +243,7 @@ func parseThreatHistory(detRaw, thrRaw []byte) ([]threatRow, error) {
 // threatReportFrom: بيبني التقرير من مخرجات الأمرين.
 //
 // 1.3.29-fix (رفضته الجودة): مخرَج فاضي مش دليل على إن السجل فاضي. لو الأمر
-// نفسه فشل، readErr بيبقى مش nil والقراءة تتحسب فاشلة ، مش نجاح ولا «مفيش
+// نفسه فشل، readErr بيبقى مش nil والقراءة تتحسب فاشلة، مش نجاح ولا «مفيش
 // تهديدات». المخرج الفاضي معناه «مفيش تهديدات» بس لما الأمر يرجع بنجاح.
 func threatReportFrom(detRaw, thrRaw []byte, readErr error, now time.Time) threatReport {
 	if readErr != nil {
@@ -272,7 +272,7 @@ func threatReportFrom(detRaw, thrRaw []byte, readErr error, now time.Time) threa
 // threatRemovalVerdict: قرار «اتشال ولا لأ» بعد أمر الإزالة، من سجل Defender
 // نفسه. الدالة دي نقية عشان تتختبر على أي نظام.
 //
-// قاعدة 1.3.29-fix: Defender بيسيب صف تاريخي بعد الإزالة ، الحالة بتبقى «اتشال»
+// قاعدة 1.3.29-fix: Defender بيسيب صف تاريخي بعد الإزالة، الحالة بتبقى «اتشال»
 // (كود 4) وIsActive=false. الصف التاريخي مش فشل. والفشل الحقيقي هو صف لسه نشط.
 // ولو القراءة نفسها فشلت، القرار «مش معروف» مش «اتشال».
 func threatRemovalVerdict(id int64, rep threatReport) map[string]any {

@@ -1,11 +1,11 @@
 package main
 
-// 1.4.3: اختبارات التنفيذ الحقيقي الجديد ، winget، الإصلاحات الموسّعة، ومسار
+// 1.4.3: اختبارات التنفيذ الحقيقي الجديد، winget، الإصلاحات الموسّعة، ومسار
 // نسخة ويندوز من غير فلاشة. كل اختبار هنا بيحرس قاعدة واحدة:
 //   • مفيش تنفيذ لمعرّف جايب من برّه القايمة اللي اتقرت على الجهاز،
 //   • الحكم على الترقية من إعادة القراءة مش من نجاح الأمر،
 //   • البصمة بتتقارن بصرامة، ومفيش «متحقق» من غير مقارنة،
-//   • وكل قسم لسه عرض بيتكتب عليه «مقترح ، مش بيتنفّذ».
+//   • وكل قسم لسه عرض بيتكتب عليه «مقترح، مش بيتنفّذ».
 
 import (
 	"os"
@@ -155,7 +155,7 @@ func TestMSSkuParsingFromRealResponse(t *testing.T) {
 		t.Fatalf("الرد الحقيقي ما اتقراش: %s", why)
 	}
 	if len(skus) < 20 {
-		t.Fatalf("عدد اللغات %d قليل ، يمكن القارئ باظ", len(skus))
+		t.Fatalf("عدد اللغات %d قليل، يمكن القارئ باظ", len(skus))
 	}
 	ar, ok := pickSkuForLanguage(skus, "Arabic")
 	if !ok || ar.ID == "" {
@@ -163,7 +163,7 @@ func TestMSSkuParsingFromRealResponse(t *testing.T) {
 	}
 }
 
-// ٧) الواجهة: كل قسم لسه عرض بس لازم يكون مكتوب عليه «مقترح ، مش بيتنفّذ»،
+// ٧) الواجهة: كل قسم لسه عرض بس لازم يكون مكتوب عليه «مقترح، مش بيتنفّذ»،
 // والأقسام اللي بتتنفّذ فعلًا لازم تكون موجودة بزرار تنفيذ.
 func TestPanelLabelsWhichSectionsOnlySuggest(t *testing.T) {
 	b, err := os.ReadFile("ui/index.html")
@@ -171,9 +171,9 @@ func TestPanelLabelsWhichSectionsOnlySuggest(t *testing.T) {
 		t.Fatal(err)
 	}
 	html := string(b)
-	n := strings.Count(html, "مقترح ، مش بيتنفّذ")
+	n := strings.Count(html, "مقترح، مش بيتنفّذ")
 	if n < 4 {
-		t.Fatalf("عدد الأقسام المعلّمة «مقترح» %d ، لازم ٤ على الأقل (التشخيص، الأمان، المساحة، ترشيح التسطيب)", n)
+		t.Fatalf("عدد الأقسام المعلّمة «مقترح» %d، لازم ٤ على الأقل (التشخيص، الأمان، المساحة، ترشيح التسطيب)", n)
 	}
 	for _, id := range []string{"bwglist", "bisolang", "bisodl", "bisoprep", "bisorun", "bisoopen"} {
 		if !strings.Contains(html, `id="`+id+`"`) {
@@ -212,7 +212,7 @@ func TestWingetUndoIsStatedHonestly(t *testing.T) {
 
 // ٩) مكان تنزيل النسخة: البرنامج بيقبل مكان يختاره المستخدم (بما فيه D:)،
 // وبيرفض المسار النسبي ومجلد مش موجود ومجلدات النظام. وكل كتابة على D:
-// لازم تكون بعد اختيار صريح منه ، الاختيار الفاضي بيرجع لـDownloads.
+// لازم تكون بعد اختيار صريح منه، الاختيار الفاضي بيرجع لـDownloads.
 func TestISODestinationChoice(t *testing.T) {
 	if _, why := isoDestOK(""); why == "" {
 		t.Fatal("مسار فاضي اتحسب صالح")
@@ -282,15 +282,15 @@ func TestWingetUpgradeNeedsOwnReadBack(t *testing.T) {
 	}
 }
 
-// ١١) كل تاب عرض لازم يبقى عليه تعليم «مقترح» ، بما فيها اللي الفحص رجّعه.
+// ١١) كل تاب عرض لازم يبقى عليه تعليم «مقترح»، بما فيها اللي الفحص رجّعه.
 func TestAllReadOnlyTabsAreLabelled(t *testing.T) {
 	b, err := os.ReadFile("ui/index.html")
 	if err != nil {
 		t.Fatal(err)
 	}
 	html := string(b)
-	if n := strings.Count(html, "مقترح ، مش بيتنفّذ"); n < 7 {
-		t.Fatalf("عدد الأقسام المعلّمة «مقترح» %d ، لازم ٧ على الأقل", n)
+	if n := strings.Count(html, "مقترح، مش بيتنفّذ"); n < 7 {
+		t.Fatalf("عدد الأقسام المعلّمة «مقترح» %d، لازم ٧ على الأقل", n)
 	}
 	for _, id := range []string{"log", "advisor", "health", "ai"} {
 		i := strings.Index(html, `<section id="`+id+`"`)
@@ -298,7 +298,7 @@ func TestAllReadOnlyTabsAreLabelled(t *testing.T) {
 			t.Fatalf("قسم %s مش موجود", id)
 		}
 		chunk := html[i:min(i+400, len(html))]
-		if !strings.Contains(chunk, "مقترح ، مش بيتنفّذ") {
+		if !strings.Contains(chunk, "مقترح، مش بيتنفّذ") {
 			t.Fatalf("قسم %s من غير تعليم «مقترح»", id)
 		}
 	}

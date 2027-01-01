@@ -112,7 +112,7 @@ func Test1457DifferentResourcesDoNotBlock(t *testing.T) {
 	}
 }
 
-// ٤) عدد الأقسام بقى ١٤ بطلب المستخدم ، التست القديم كان بيثبّت ١٣.
+// ٤) عدد الأقسام بقى ١٤ بطلب المستخدم، التست القديم كان بيثبّت ١٣.
 func Test1457TabsAreFourteen(t *testing.T) {
 	html := uiFileForTest(t, "index.html")
 	if n := strings.Count(html, `data-tab="`); n != 14 {
@@ -136,7 +136,7 @@ func Test1457CleanHasNoAgeRuleAndReportsSkips(t *testing.T) {
 		t.Fatal("minAge=0 لازم يسمح بأي ملف")
 	}
 	if ageAllows(48*time.Hour, time.Now(), time.Now()) {
-		t.Fatal("شرط ٤٨ ساعة لسه بيمنع الملف الجديد ، ده العيب الأصلي")
+		t.Fatal("شرط ٤٨ ساعة لسه بيمنع الملف الجديد، ده العيب الأصلي")
 	}
 	if n := countEligibleFiles(dir, 0, time.Now()); n < 1 {
 		t.Fatalf("الملف الجديد مش مرشح للتنظيف بعد إلغاء شرط العمر: %d", n)

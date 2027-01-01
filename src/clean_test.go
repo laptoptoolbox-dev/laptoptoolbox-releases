@@ -40,7 +40,7 @@ func TestCleanSafety(t *testing.T) {
 	// على ويندوز عمل symlink محتاج صلاحية؛ لو مش متاح بنسيب اختبار الرابط بس.
 	linkOK := os.Symlink(outside, filepath.Join(tmp, "link")) == nil
 	if !linkOK {
-		t.Log("مش قادر أعمل symlink في المكان ده ، اختبار الرابط هيتساب")
+		t.Log("مش قادر أعمل symlink في المكان ده، اختبار الرابط هيتساب")
 	}
 	it, _ := findItem("usertemp")
 	f, left, err := cleanDir(it.Root, it.MinAge, false)
@@ -51,9 +51,9 @@ func TestCleanSafety(t *testing.T) {
 	if exists(filepath.Join(tmp, "old.tmp")) || exists(filepath.Join(tmp, "sub")) || exists(filepath.Join(tmp, "keep", "old4.tmp")) {
 		t.Error("old files should be gone")
 	}
-	// 1.4.58 (طلب المستخدم): مفيش شرط عمر ، الجديد بيتمسح كمان.
+	// 1.4.58 (طلب المستخدم): مفيش شرط عمر، الجديد بيتمسح كمان.
 	if exists(filepath.Join(tmp, "new.tmp")) || exists(filepath.Join(tmp, "keep", "new3.tmp")) {
-		t.Error("الملفات الجديدة لازم تتمسح كمان ، شرط العمر اتشال")
+		t.Error("الملفات الجديدة لازم تتمسح كمان، شرط العمر اتشال")
 	}
 	if !exists(victim) || !exists(doc) {
 		t.Fatal("DATA OUTSIDE ROOT WAS TOUCHED")
@@ -122,7 +122,7 @@ func TestRunItemUserTemp(t *testing.T) {
 		t.Error("old file should be gone")
 	}
 	if _, e := os.Stat(filepath.Join(tmp, "fresh.bin")); e == nil {
-		t.Error("الملف الجديد المفروض يتمسح كمان ، مفيش شرط عمر")
+		t.Error("الملف الجديد المفروض يتمسح كمان، مفيش شرط عمر")
 	}
 	if _, e := os.Stat(outside); e != nil {
 		t.Fatal("file outside TEMP was deleted")

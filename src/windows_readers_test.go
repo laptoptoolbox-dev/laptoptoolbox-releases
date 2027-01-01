@@ -71,7 +71,7 @@ func TestWindowsInstallReaders(t *testing.T) {
 	t.Logf("CRYPT status=%q OEMkeyLen=%d", strOf(crypt, "Status"), len(strOf(key, "Key")))
 
 	// ٥) التحويل النهائي من المسار الحقيقي: probeInstall نفسها (بتدمج كل
-	// الأجزاء في خريطة واحدة) ، مش نسخة يدوية، عشان نثبت إن الدمج مش بيضيّع
+	// الأجزاء في خريطة واحدة)، مش نسخة يدوية، عشان نثبت إن الدمج مش بيضيّع
 	// مفاتيح زي عدد البرامج.
 	merged, mergeErr := probeInstall(nil)
 	t.Logf("MERGED err=%q keys=%d", mergeErr, len(merged))
@@ -102,10 +102,10 @@ func TestWindowsInstallReaders(t *testing.T) {
 		t.Fatalf("سطر القرص قال مش مقروء وجهاز حقيقي: %q", a.Lines[1])
 	}
 
-	// 1.4.58: إثبات المنضّف على ويندوز حقيقي ، شجرة بأحجام معروفة، بايتات
+	// 1.4.58: إثبات المنضّف على ويندوز حقيقي، شجرة بأحجام معروفة، بايتات
 	// مقيسة (مش صفر)، وتنظيف متزامن بيترفض. بيتنده هنا لأن الوركفلاو الحالية
 	// بتشغّل التست ده على windows-latest.
 	t.Run("cleaner", func(t *testing.T) { runCleanerRealWindows(t) })
-	// 1.4.59: والاتجاه التاني ، تحديث ويندوز مايدخلش والتنظيف شغال.
+	// 1.4.59: والاتجاه التاني، تحديث ويندوز مايدخلش والتنظيف شغال.
 	t.Run("download-waits-for-clean", Test1458DownloadWaitsForClean)
 }

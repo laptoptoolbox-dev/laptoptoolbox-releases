@@ -12,7 +12,7 @@ import (
 // إيه، والتسطيب محتاج إيه. الخطوة دي بتخلي القرار نفسه يطلع من البرنامج: ترتيب
 // واحد واضح للخطوة الجاية، بسببه وبالرقم المقاس اللي خلى الاختيار ده.
 //
-// حدود متعمّدة: البرنامج بيشخّص ويختار ويقترح ، مش بينفّذ. التنفيذ (تحديث
+// حدود متعمّدة: البرنامج بيشخّص ويختار ويقترح، مش بينفّذ. التنفيذ (تحديث
 // ويندوز، حذف/نقل ملفات، تثبيت الحزمة) بيفضل بضغطة المستخدم، وده قانون سبكي.
 
 // nextStep: الخطوة الجاية اللي البرنامج بيوصي بيها.
@@ -21,7 +21,7 @@ type nextStep struct {
 	Title   string `json:"title"`   // سطر واحد للمستخدم
 	Why     string `json:"why"`     // السبب بالعربي، بالأرقام المقاسة
 	Action  string `json:"action"`  // اسم الفعل اللي الواجهة تعرضه
-	Percent int    `json:"percent"` // 0..100 ، نسبة الجاهزية للتسطيب
+	Percent int    `json:"percent"` // 0..100، نسبة الجاهزية للتسطيب
 }
 
 // nextStepInput: كل اللي القرار محتاجه، مقاس.
@@ -36,7 +36,7 @@ type nextStepInput struct {
 }
 
 // decideNextStep: بيرتب الأولويات: تحديث ويندوز الأول (لو الـSSU ناقص)، وبعده
-// المساحة، وبعدهم التسطيب. لو مفيش قياس، بيقول كده ، مش بيخمّن.
+// المساحة، وبعدهم التسطيب. لو مفيش قياس، بيقول كده، مش بيخمّن.
 func decideNextStep(in nextStepInput) nextStep {
 	if !in.SpaceMeasure && !in.SSUMeasured {
 		return nextStep{ID: "none", Title: "محتاج قراءة من الجهاز الأول",
@@ -45,7 +45,7 @@ func decideNextStep(in nextStepInput) nextStep {
 	}
 
 	// بوابة الـSSU: الحكم على «كفاية» بيتطلب قراءة فعلية ورقم مطلوب معروف.
-	// من غيرهم مفيش حكم ، ومفيش «جاهز» ولا 100%.
+	// من غيرهم مفيش حكم، ومفيش «جاهز» ولا 100%.
 	ssuKnown := in.SSUMeasured && in.SSURequired != ""
 	if ssuKnown {
 		if ok, why := ssuVerdictForKB(lcuDefaultKB, in.SSUVersion); !ok {
@@ -72,7 +72,7 @@ func decideNextStep(in nextStepInput) nextStep {
 		if !ssuKnown {
 			return nextStep{ID: "ssu-read",
 				Title:   "محتاج قراءة نسخة التحديث",
-				Why:     "المساحة تمام، بس نسخة التحديث (SSU) مش مقروءة أو الرقم المطلوب للحزمة مش معروف ، فمش هقول إن الجهاز جاهز للتسطيب من غير قياس.",
+				Why:     "المساحة تمام، بس نسخة التحديث (SSU) مش مقروءة أو الرقم المطلوب للحزمة مش معروف، فمش هقول إن الجهاز جاهز للتسطيب من غير قياس.",
 				Action:  "اقرأ نسخة التحديث",
 				Percent: 0}
 		}
@@ -86,7 +86,7 @@ func decideNextStep(in nextStepInput) nextStep {
 	// المساحة مش مقاسة: مفيش قرار تسطيب من غير قراءة.
 	why := "نسخة التحديث كفاية، بس مفيش قراءة مساحة على C فمش هقرر التسطيب."
 	if !ssuKnown {
-		why = "مفيش قراءة مساحة على C، ونسخة التحديث مش مقروءة كفاية ، محتاج القراءتين قبل أي قرار."
+		why = "مفيش قراءة مساحة على C، ونسخة التحديث مش مقروءة كفاية، محتاج القراءتين قبل أي قرار."
 	}
 	return nextStep{ID: "none", Title: "محتاج قراءة المساحة",
 		Why:     why,
@@ -94,7 +94,7 @@ func decideNextStep(in nextStepInput) nextStep {
 		Percent: 0}
 }
 
-// nextStepFromReport: بيحوّل تقرير المساحة لقرار ، نفس الأرقام اللي المستخدم
+// nextStepFromReport: بيحوّل تقرير المساحة لقرار، نفس الأرقام اللي المستخدم
 // شايفها، مفيش مصدر تاني.
 func nextStepFromReport(r spaceReport1469) nextStep {
 	in := nextStepInput{
@@ -113,7 +113,7 @@ func nextStepFromReport(r spaceReport1469) nextStep {
 	return decideNextStep(in)
 }
 
-// nextStepNow: القرار من غير قراية مجلدات (سريع) ، بيستخدم تقرير المساحة
+// nextStepNow: القرار من غير قراية مجلدات (سريع)، بيستخدم تقرير المساحة
 // المحفوظ لو موجود، وإلا قراءة الفاضي على C بس.
 func nextStepNow() nextStep {
 	if b, err := os.ReadFile(spaceReportPath()); err == nil {
@@ -141,7 +141,7 @@ func nextStepNow() nextStep {
 	return decideNextStep(in)
 }
 
-// registerNextStep: GET /api/nextstep ، القرار اللي البرنامج وصّى بيه.
+// registerNextStep: GET /api/nextstep، القرار اللي البرنامج وصّى بيه.
 func registerNextStep(mux *http.ServeMux) {
 	mux.HandleFunc("/api/nextstep", guard(func(w http.ResponseWriter, r *http.Request) {
 		ns := nextStepNow()

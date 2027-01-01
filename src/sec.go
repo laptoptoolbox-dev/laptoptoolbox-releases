@@ -7,7 +7,7 @@ import (
 )
 
 // Security view (read-only). Standard-user checks run normally. The deeper checks are registry/CIM
-// reads for one fixed script ، the program never elevates itself; without admin rights they come back empty.
+// reads for one fixed script، the program never elevates itself; without admin rights they come back empty.
 const secUser = `$o=[ordered]@{}
 try{$m=Get-MpComputerStatus;$o.defender=[pscustomobject]@{Realtime=$m.RealTimeProtectionEnabled;AV=$m.AntivirusEnabled;SigDate=([string]$m.AntivirusSignatureLastUpdated);QuickScan=([string]$m.QuickScanEndTime)}}catch{$o.defender=$null}
 try{$t=@(Get-MpThreatDetection -ErrorAction Stop);$o.threats=$t.Count}catch{$o.threats=$null;$o.threatsErr=[string]$_.Exception.Message}
@@ -32,7 +32,7 @@ const secUpd = `$s=New-Object -ComObject Microsoft.Update.Session;$r=$s.CreateUp
 func registerSec(mux *http.ServeMux) {
 	mux.HandleFunc("/api/sec", guard(func(w http.ResponseWriter, r *http.Request) {
 		logEv("security-check", nil)
-		// 1.3.46: لو الرد فشل لازم سبب عربي ، قبل كده كان بيرجع ok=false من غير
+		// 1.3.46: لو الرد فشل لازم سبب عربي، قبل كده كان بيرجع ok=false من غير
 		// أي نص، فالتاب كان بيبان فاضي من غير ما يقول للمستخدم إيه اللي حصل.
 		if runtime.GOOS != "windows" {
 			js(w, map[string]any{"platform": runtime.GOOS, "ok": false, "data": nil,

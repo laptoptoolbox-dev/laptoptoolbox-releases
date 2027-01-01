@@ -16,7 +16,7 @@ func TestAutoRunOffByDefault(t *testing.T) {
 	appCfg = config{}
 	t.Cleanup(func() { appCfg = old })
 	if autoRunOn() {
-		t.Fatal("المفتاح مفتوح في تثبيت جديد ، لازم يكون مقفول")
+		t.Fatal("المفتاح مفتوح في تثبيت جديد، لازم يكون مقفول")
 	}
 	if st := autoRunStatus(time.Now()); st["on"] != false {
 		t.Fatalf("الحالة بتقول مفتوح: %v", st)
@@ -62,13 +62,13 @@ func TestAutoRunDoesNotOpenIrreversibleItems(t *testing.T) {
 	strong := issuePut("clean", "recycle", "سلة المحذوفات", now)
 	c2 := &command{Cmd: "clean-apply", Arg: strong}
 	if ok, _ := grantAllows(c2, now); ok {
-		t.Fatal("بند مالوش رجوع اتنفّذ تلقائيًا ، ده ممنوع")
+		t.Fatal("بند مالوش رجوع اتنفّذ تلقائيًا، ده ممنوع")
 	}
 
 	// تحديث البرنامج وإعادة التشغيل: بره المفتاح دايمًا.
 	for _, cmd := range []string{"update", "restart", "lcu-start"} {
 		if ok, _ := grantAllows(&command{Cmd: cmd}, now); ok {
-			t.Fatalf("أمر %q اتنفّذ تلقائيًا ، ده ممنوع", cmd)
+			t.Fatalf("أمر %q اتنفّذ تلقائيًا، ده ممنوع", cmd)
 		}
 	}
 }
@@ -195,7 +195,7 @@ func TestOwnUnmeasuredIsCountedNotZero(t *testing.T) {
 	}
 }
 
-// 1.4.61 (تصحيح لهجة): بنود التنظيف بتتعرض في القناة كحذف نهائي ، مش قابل
+// 1.4.61 (تصحيح لهجة): بنود التنظيف بتتعرض في القناة كحذف نهائي، مش قابل
 // للتراجع. الكلمة دي ممنوعة على التنظيف، والاختبار بيمسكها لو رجعت.
 func TestCleanItemsAreMarkedPermanent(t *testing.T) {
 	list := cleanListPayload(time.Now())

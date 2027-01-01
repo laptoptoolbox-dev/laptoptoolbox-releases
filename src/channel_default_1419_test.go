@@ -16,7 +16,7 @@ func TestChannelDefaultsOnWhenConfigHasNoKey(t *testing.T) {
 	os.WriteFile(cfgPath(), []byte(`{"port":8099}`), 0o600)
 	loadConfig()
 	if !channelEnabled() {
-		t.Fatal("إعدادات من غير مفتاح القناة لازم تفتحها ، الافتراضي بقى مفتوح")
+		t.Fatal("إعدادات من غير مفتاح القناة لازم تفتحها، الافتراضي بقى مفتوح")
 	}
 	_ = dir
 }
@@ -54,7 +54,7 @@ func TestChannelOffSurvivesSaveAndReload(t *testing.T) {
 	appCfg = config{}
 	loadConfig()
 	if channelEnabled() {
-		t.Fatal("بعد إعادة التحميل القناة رجعت مفتوحة ، القرار ضاع")
+		t.Fatal("بعد إعادة التحميل القناة رجعت مفتوحة، القرار ضاع")
 	}
 	setChannelOn(true)
 	appCfg = config{}

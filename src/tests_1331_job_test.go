@@ -100,7 +100,7 @@ func TestCancelAndProgressWired(t *testing.T) {
 		t.Fatal(err)
 	}
 	// 1.3.26: الإلغاء بقى من نتيجة البند نفسه (progCancelStopped) مش من العلم
-	// العام ، العلم العام كان بيخلي النتيجة تقول «اتلغى» والتنفيذ كمّل.
+	// العام، العلم العام كان بيخلي النتيجة تقول «اتلغى» والتنفيذ كمّل.
 	for _, want := range []string{`"/api/clean/cancel"`, "out.Cancelled = progCancelStopped()", "lastRecycleSkipped()"} {
 		if !strings.Contains(string(srcGo), want) {
 			t.Fatalf("السيرفر ناقص «%s»", want)

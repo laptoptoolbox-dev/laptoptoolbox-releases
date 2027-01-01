@@ -24,10 +24,10 @@ import (
 	"time"
 )
 
-// freeBytesFn نقطة قياس المساحة ، بتتبدل في الاختبارات.
+// freeBytesFn نقطة قياس المساحة، بتتبدل في الاختبارات.
 var freeBytesFn = freeBytes
 
-// samePhysicalDiskFn: كشف «نفس القرص الفيزيائي» ، بتتبدل في الاختبارات.
+// samePhysicalDiskFn: كشف «نفس القرص الفيزيائي»، بتتبدل في الاختبارات.
 var samePhysicalDiskFn = samePhysicalDisk
 
 // نسخة احتياطية لازم تسيب هامش مساحة فوق حجم البيانات.
@@ -125,7 +125,7 @@ func planBackup(srcs []string, dst string, now time.Time) *BackupPlan {
 		return p
 	}
 	// 1.3.49: أي خطة بتمسك المكان، حتى لو جاية من إعدادات محفوظة أو من مسار
-	// اتكتب بالإيد ، القرص المستثنى مابيتكتبش عليه أبدًا.
+	// اتكتب بالإيد، القرص المستثنى مابيتكتبش عليه أبدًا.
 	if why := backupVolumeForbidden(dst); why != "" {
 		p.Blocked = why
 		return p
@@ -191,7 +191,7 @@ func planBackup(srcs []string, dst string, now time.Time) *BackupPlan {
 	if v1, v2 := volumeOf(srcs[0]), volumeOf(dst); v1 != "" && v2 != "" && v1 == v2 {
 		p.SameVolume = true
 	}
-	// 1.4.26: نفس القرص الفيزيائي مش نفس حرف القرص ، D: و C: ممكن يكونوا
+	// 1.4.26: نفس القرص الفيزيائي مش نفس حرف القرص، D: و C: ممكن يكونوا
 	// بارتشنين على نفس الهارد، وده اللي بيتقال للمستخدم صريح.
 	if same, known := sameDiskState(systemLetter(), volumeOf(dst)); known {
 		p.SameDisk, p.SameDiskKnown = same, true
@@ -261,7 +261,7 @@ func runBackup(p *BackupPlan, now time.Time) *BackupReport {
 		base := filepath.Base(s)
 		err := filepath.WalkDir(s, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
-				rep.Skipped = append(rep.Skipped, path+" ، مش قادر أقرا: "+err.Error())
+				rep.Skipped = append(rep.Skipped, path+"، مش قادر أقرا: "+err.Error())
 				return nil
 			}
 			if path == s {
@@ -274,7 +274,7 @@ func runBackup(p *BackupPlan, now time.Time) *BackupReport {
 				return nil
 			}
 			if d.Type()&fs.ModeSymlink != 0 {
-				rep.Skipped = append(rep.Skipped, path+" ، اختصار (junction/symlink) مش بنتبعه")
+				rep.Skipped = append(rep.Skipped, path+"، اختصار (junction/symlink) مش بنتبعه")
 				return nil
 			}
 			if d.IsDir() {
@@ -282,27 +282,27 @@ func runBackup(p *BackupPlan, now time.Time) *BackupReport {
 			}
 			rel, e := filepath.Rel(s, path)
 			if e != nil {
-				rep.Skipped = append(rep.Skipped, path+" ، مسار غريب")
+				rep.Skipped = append(rep.Skipped, path+"، مسار غريب")
 				return nil
 			}
 			target := filepath.Join(dstDir, base, rel)
 			if e := os.MkdirAll(filepath.Dir(target), 0o755); e != nil {
-				rep.Failed = append(rep.Failed, path+" ، مش قادر أعمل المجلد: "+e.Error())
+				rep.Failed = append(rep.Failed, path+"، مش قادر أعمل المجلد: "+e.Error())
 				return nil
 			}
 			srcSum, n, e := copyWithHash(path, target)
 			if e != nil {
-				rep.Failed = append(rep.Failed, path+" ، "+e.Error())
+				rep.Failed = append(rep.Failed, path+"، "+e.Error())
 				return nil
 			}
 			// التحقق: نقرا الملف المنسوخ من القرص تاني ونقارن.
 			dstSum, dn, e := hashFile(target)
 			if e != nil {
-				rep.Failed = append(rep.Failed, path+" ، مش قادر أتحقق: "+e.Error())
+				rep.Failed = append(rep.Failed, path+"، مش قادر أتحقق: "+e.Error())
 				return nil
 			}
 			if dstSum != srcSum || dn != n {
-				rep.Failed = append(rep.Failed, path+" ، البصمة مختلفة بعد النسخ")
+				rep.Failed = append(rep.Failed, path+"، البصمة مختلفة بعد النسخ")
 				return nil
 			}
 			rep.Files++
@@ -311,7 +311,7 @@ func runBackup(p *BackupPlan, now time.Time) *BackupReport {
 			return nil
 		})
 		if err != nil {
-			rep.Failed = append(rep.Failed, s+" ، "+err.Error())
+			rep.Failed = append(rep.Failed, s+"، "+err.Error())
 		}
 	}
 	mf.Files, mf.Bytes, mf.Skipped = rep.Files, rep.Bytes, rep.Skipped
@@ -387,10 +387,10 @@ func newBackupDir(base string) (string, error) {
 	return "", errors.New("مفيش اسم مجلد فاضي للنسخة")
 }
 
-// newBackupDirFn: نقطة تبديل للاختبار ، عشان يتجرّب سيناريو «مجلد موجود فيه ملف بصمات».
+// newBackupDirFn: نقطة تبديل للاختبار، عشان يتجرّب سيناريو «مجلد موجود فيه ملف بصمات».
 var newBackupDirFn = newBackupDir
 
-// freeBackupDirName: نفس اختيار الاسم بس من غير إنشاء ، للمعاينة.
+// freeBackupDirName: نفس اختيار الاسم بس من غير إنشاء، للمعاينة.
 func freeBackupDirName(base string) string {
 	for i := 0; i < 100; i++ {
 		name := base
@@ -404,7 +404,7 @@ func freeBackupDirName(base string) string {
 	return base
 }
 
-// writeFileExcl: كتابة ملف جديد بس ، مابيكتبش فوق ملف موجود.
+// writeFileExcl: كتابة ملف جديد بس، مابيكتبش فوق ملف موجود.
 func writeFileExcl(path string, b []byte, mode os.FileMode) error {
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 	if err != nil {

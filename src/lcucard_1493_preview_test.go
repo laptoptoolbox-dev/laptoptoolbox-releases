@@ -1,6 +1,6 @@
 package main
 
-// 1.4.93: توليد معاينة HTML من نفس الكود اللي بيبني سطور الكارت ، الصور اللي
+// 1.4.93: توليد معاينة HTML من نفس الكود اللي بيبني سطور الكارت، الصور اللي
 // بتتبعت للمراجعة بتتولد من الكود نفسه، مش مكتوبة بإيد.
 
 import (
@@ -36,7 +36,7 @@ func TestLCUCardPreviewHTML(t *testing.T) {
 	for _, cs := range cases {
 		var b strings.Builder
 		b.WriteString("<!doctype html><html dir=\"rtl\" lang=\"ar\"><head><meta charset=\"utf-8\">")
-		b.WriteString("<title>LaptopToolbox ، " + cs.name + "</title><style>")
+		b.WriteString("<title>LaptopToolbox، " + cs.name + "</title><style>")
 		b.Write(css)
 		b.WriteString("\nbody{padding:18px;background:var(--bg,#0f1115)}</style></head><body>")
 		b.WriteString("<h2>التحديث التجميعي</h2>")
@@ -52,7 +52,7 @@ func TestLCUCardPreviewHTML(t *testing.T) {
 			b.WriteString("<div>" + htmlEscape(ln) + "</div>")
 		}
 		b.WriteString("</div>")
-		btn := "زرار «أصلح تلقائيًا»: مش ظاهر ، مفيش فعل حقيقي البرنامج يقدر ينفّذه في الحالة دي."
+		btn := "زرار «أصلح تلقائيًا»: مش ظاهر، مفيش فعل حقيقي البرنامج يقدر ينفّذه في الحالة دي."
 		if cs.c.HasAction {
 			btn = "زرار «أصلح تلقائيًا»: ظاهر."
 		}

@@ -238,7 +238,7 @@ func TestBackupDestArg(t *testing.T) {
 	}
 }
 
-// الواجهة لازم تعرض تحذير «نفس الهارد» اللي جاي من الخطة ، في الشات وفي لوحة النسخ.
+// الواجهة لازم تعرض تحذير «نفس الهارد» اللي جاي من الخطة، في الشات وفي لوحة النسخ.
 func TestBackupWarningShownInUI(t *testing.T) {
 	for _, f := range []string{"ui/app.js", "ui/extra.js"} {
 		b, err := uiFS.ReadFile(f)

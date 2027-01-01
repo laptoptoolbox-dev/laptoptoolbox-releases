@@ -33,7 +33,7 @@ func TestBackupPlanRefusalCarriesWhy(t *testing.T) {
 	mux := newMux(8099)
 	m := callAPI(t, mux, "GET", "/api/backup/plan")
 	if ok, _ := m["ok"].(bool); ok {
-		t.Skip("القرص التاني متاح في البيئة دي ، مفيش رفض نختبره")
+		t.Skip("القرص التاني متاح في البيئة دي، مفيش رفض نختبره")
 	}
 	if why, _ := m["why"].(string); strings.TrimSpace(why) == "" {
 		t.Fatalf("رفض الخطة من غير why: %v", m)

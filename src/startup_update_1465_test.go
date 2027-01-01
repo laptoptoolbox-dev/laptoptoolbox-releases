@@ -20,7 +20,7 @@ func TestUpdateStartupTakesPanelInsteadOfHandingOff(t *testing.T) {
 	}
 	// بداية تحديث والنسخة القديمة بترد: بنستلم.
 	if act := planStartupForUpdate(true, false, true, answers, notElevated); act != actTakeOver {
-		t.Fatalf("بداية التحديث %v ، سلّمت اللوحة للنسخة القديمة، وده اللي بيرجّع التحديث كل مرة", act)
+		t.Fatalf("بداية التحديث %v، سلّمت اللوحة للنسخة القديمة، وده اللي بيرجّع التحديث كل مرة", act)
 	}
 	// بداية تحديث والقفل معانا أصلًا: بنخدم عادي.
 	if act := planStartupForUpdate(true, true, true, answers, notElevated); act != actServe {

@@ -1,6 +1,6 @@
 package main
 
-// 1.4.90 ، القناة ماتسكتش أبدًا: لو رمز الموضوع أو مفتاح التحقق ناقص، الحالة
+// 1.4.90، القناة ماتسكتش أبدًا: لو رمز الموضوع أو مفتاح التحقق ناقص، الحالة
 // على الشاشة تقول الناقص بالنص، والحارس يصلّحه بدل ما يستنى.
 // (السبب: سكوت طويل على جهاز سبكي بعد التحديث، من غير أي إشارة.)
 
@@ -131,7 +131,7 @@ func TestAfterUpdateMarkerClearedOnPulse(t *testing.T) {
 	}
 }
 
-// 1.4.90: رمز الموضوع مشتق من معرّف الجهاز ، أقدر أحسبه من برّه.
+// 1.4.90: رمز الموضوع مشتق من معرّف الجهاز، أقدر أحسبه من برّه.
 func TestChanTopicDerivedFromDeviceID(t *testing.T) {
 	resetChannelState(t)
 	d := deviceID()
@@ -149,7 +149,7 @@ func TestChanTopicDerivedFromDeviceID(t *testing.T) {
 }
 
 // ولو ملف هوية القناة ضاع (اللي بيحصل بعد تحديث/إعادة تشغيل)، الرمز بيفضل
-// معروف ، مش سكوت.
+// معروف، مش سكوت.
 func TestChanTopicSurvivesLostChannelID(t *testing.T) {
 	resetChannelState(t)
 	before := chanTopic()

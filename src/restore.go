@@ -3,7 +3,7 @@ package main
 // 1.4.41: نقطة استعادة نظام قبل أي تغيير على الجهاز.
 //
 // القاعدة: لو النقطة ماعملتش أو مش متأكد إنها اتعملت، مفيش أي خطوة بعدها.
-// مفيش أي إعداد في ويندوز بيتغيّر عشان نكسر حد الـ٢٤ ساعة ، لو ويندوز رفض
+// مفيش أي إعداد في ويندوز بيتغيّر عشان نكسر حد الـ٢٤ ساعة، لو ويندوز رفض
 // إنه يعمل نقطة، بنقول السبب بالعربي وبنقف.
 //
 // الإنشاء والتحقق في restore_windows.go. هنا الحالة والأوامر والنص العربي.
@@ -56,17 +56,17 @@ func restoreRunning() bool { return restoreSnapshot().Phase == "creating" }
 // restoreDesc: اسم النقطة. فيه النسخة والوقت عشان تتميّز في System Restore
 // وتتلاقى بالاسم بعد الإنشاء.
 func restoreDesc(now time.Time) string {
-	return "LaptopToolbox " + version + " ، " + now.Format("2006-01-02 15:04")
+	return "LaptopToolbox " + version + "، " + now.Format("2006-01-02 15:04")
 }
 
 // restorePointCmd: بدء نقطة استعادة. بترد على طول، والشغل بيكمل في الخلفية
 // (ممكن تاخد دقيقة على قرص بطيء)، والنتيجة بتتنشر لوحدها.
 func restorePointCmd(c *command, now time.Time) (map[string]any, error) {
 	if restoreRunning() {
-		return map[string]any{"ok": false, "why": "فيه نقطة استعادة بتتعمل بالفعل ، استنى تخلص"}, nil
+		return map[string]any{"ok": false, "why": "فيه نقطة استعادة بتتعمل بالفعل، استنى تخلص"}, nil
 	}
 	if lcuRunning() {
-		return map[string]any{"ok": false, "why": "فيه تحديث ويندوز شغال ، نقطة الاستعادة بتتعمل قبله مش في نصه"}, nil
+		return map[string]any{"ok": false, "why": "فيه تحديث ويندوز شغال، نقطة الاستعادة بتتعمل قبله مش في نصه"}, nil
 	}
 	desc := restoreDesc(now)
 	restoreSet(func(s *restoreState) { *s = restoreState{Phase: "creating", Name: desc, Started: now} })
@@ -125,14 +125,14 @@ func restoreLine() string {
 	case "creating":
 		return "نقطة الاستعادة بتتعمل…"
 	case "done":
-		return "نقطة الاستعادة اتعملت: " + s.Name + " ، " + s.When
+		return "نقطة الاستعادة اتعملت: " + s.Name + "، " + s.When
 	case "failed":
 		return "نقطة الاستعادة فشلت: " + scrubOut(s.Why)
 	}
 	return "مفيش نقطة استعادة اتعملت من البرنامج في الجلسة دي"
 }
 
-// restoreProgressPayload: الحالة للقناة والواجهة ، من غير أي مسار.
+// restoreProgressPayload: الحالة للقناة والواجهة، من غير أي مسار.
 func restoreProgressPayload() map[string]any {
 	s := restoreSnapshot()
 	out := map[string]any{
@@ -157,7 +157,7 @@ func restoreProgressPayload() map[string]any {
 }
 
 // restoreWmiTime: وقت WMI/CIM الخام («20261216153000.000000+120») إلى
-// «2026-12-16 15:30». أي شكل تاني بيرجع زي ما هو ، مش بنخترع وقت.
+// «2026-12-16 15:30». أي شكل تاني بيرجع زي ما هو، مش بنخترع وقت.
 func restoreWmiTime(raw string) string {
 	s := strings.TrimSpace(raw)
 	if len(s) < 14 {
@@ -172,7 +172,7 @@ func restoreWmiTime(raw string) string {
 }
 
 // wmiTimeLocal: وقت WMI/CIM الخام («20261216213200.000000+120») إلى وقت
-// بالتوقيت المحلي للجهاز. أي شكل تاني بيرجع false ، مش بنخترع وقت.
+// بالتوقيت المحلي للجهاز. أي شكل تاني بيرجع false، مش بنخترع وقت.
 func wmiTimeLocal(raw string) (time.Time, bool) {
 	s := strings.TrimSpace(raw)
 	if len(s) < 14 {

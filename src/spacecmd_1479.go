@@ -1,6 +1,6 @@
 package main
 
-// 1.4.79: أمر قناة واحد للقياس الكامل (space) ، قراءة بس، بيرجّع JSON بالقيم.
+// 1.4.79: أمر قناة واحد للقياس الكامل (space)، قراءة بس، بيرجّع JSON بالقيم.
 //
 // ليه: القناة كانت بترجّع حالات وأعداد، والمستخدم عايز أرقام يتصرف بيها من
 // بره. الأمر ده بيجمع كل حاجة مقاسة في رد واحد: الفاضي على قرص النظام، خطة
@@ -63,7 +63,7 @@ type spaceCmdRec struct {
 	Bytes    int64  `json:"bytes"`
 	Measured bool   `json:"measured"`
 	Drive    string `json:"drive"`
-	// 1.4.91: شيلنا عدّاد الملفات ، كان بيطلع دايمًا صفر جنب حجم ٩١ ميجا
+	// 1.4.91: شيلنا عدّاد الملفات، كان بيطلع دايمًا صفر جنب حجم ٩١ ميجا
 	// (رقمين متناقضين في نفس البند). العدّ المقاس موجود في أمر recycle-probe.
 	Why string `json:"why,omitempty"`
 }
@@ -79,7 +79,7 @@ func scanBusyNow() bool {
 	}
 }
 
-// buildSpaceCmdReply: بيجمع كل الأرقام في رد واحد ، قراءة بس.
+// buildSpaceCmdReply: بيجمع كل الأرقام في رد واحد، قراءة بس.
 func buildSpaceCmdReply() spaceCmdReply {
 	p := buildSpacePlan1476()
 	r := spaceCmdReply{
@@ -98,9 +98,9 @@ func buildSpaceCmdReply() spaceCmdReply {
 			Reversible: it.Reversible, Why: it.Why,
 		})
 	}
-	// أكبر المجلدات ، نفس القياس المستخدم في space-top.
+	// أكبر المجلدات، نفس القياس المستخدم في space-top.
 	r.Top, r.TopWhy = topFromPayload(topFoldersPayload())
-	// السلة: نفس رقم بند الخطة بالحرف ، مفيش سكان تاني يطلع رقم مختلف لنفس البند.
+	// السلة: نفس رقم بند الخطة بالحرف، مفيش سكان تاني يطلع رقم مختلف لنفس البند.
 	r.Recycle.Drive = sysDriveLetter()
 	for _, it := range p.Items {
 		if it.ID == "recycle" {
@@ -111,7 +111,7 @@ func buildSpaceCmdReply() spaceCmdReply {
 	return r
 }
 
-// spaceCmdJSON: الرد كنص JSON مضغوط ، ده اللي بيتبعت في summary.
+// spaceCmdJSON: الرد كنص JSON مضغوط، ده اللي بيتبعت في summary.
 func spaceCmdJSON(r spaceCmdReply) string {
 	b, err := json.Marshal(r)
 	if err != nil {
@@ -124,7 +124,7 @@ func spaceCmdJSON(r spaceCmdReply) string {
 func spaceCmdText(r spaceCmdReply) string {
 	var s string
 	if !r.FreeCMeasured {
-		// ممنوع نطبع رقم مش مقاس ، ولا صفر.
+		// ممنوع نطبع رقم مش مقاس، ولا صفر.
 		s = "قياس المساحة: الفاضي على " + r.Drive + " مش مقاس"
 	} else {
 		s = "قياس المساحة: الفاضي على " + r.Drive + " " + fmtB(float64(r.FreeC)) +

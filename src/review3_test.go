@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// S1: لو الرجوع فشل، الرسالة لازم تقول «فشل الرجوع» ، ممنوع أي ادعاء نجاح.
+// S1: لو الرجوع فشل، الرسالة لازم تقول «فشل الرجوع»، ممنوع أي ادعاء نجاح.
 func TestRollbackNeverClaimsSuccessWhenSwapFails(t *testing.T) {
 	skipStageIfElevated(t)
 	oldWait := stageMarkerWait
@@ -21,7 +21,7 @@ func TestRollbackNeverClaimsSuccessWhenSwapFails(t *testing.T) {
 	t.Cleanup(func() { stageMarkerWait = oldWait })
 	oldSwap := swapBack
 	swapBack = func(string, string) error {
-		return errors.New("الملف مقفول ، العملية لسه شغالة")
+		return errors.New("الملف مقفول، العملية لسه شغالة")
 	}
 	t.Cleanup(func() { swapBack = oldSwap })
 
@@ -61,7 +61,7 @@ func TestUpdateResultShownOnceAndCleared(t *testing.T) {
 		}
 		var res map[string]any
 		if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
-			t.Fatalf("رد مش JSON: %v ، %s", err, w.Body.String())
+			t.Fatalf("رد مش JSON: %v، %s", err, w.Body.String())
 		}
 		return res
 	}

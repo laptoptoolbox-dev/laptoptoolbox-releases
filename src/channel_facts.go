@@ -1,6 +1,6 @@
 package main
 
-// أمر «أرقام الجهاز» (1.4.6): أرقام مطلقة مقيسة من الجهاز نفسه ، الرام كلها
+// أمر «أرقام الجهاز» (1.4.6): أرقام مطلقة مقيسة من الجهاز نفسه، الرام كلها
 // وفاضيها، كل قرص بحجمه وفاضيه، وعدد بنود بدء التشغيل.
 //
 // القواعد:
@@ -48,7 +48,7 @@ func factsGBText(b int64) string {
 }
 
 // factNum: الرقم لو المفتاح موجود وله قيمة فعلية. المفتاح الغايب أو الـnull
-// مش صفر ، ده «مش مقروء»، ولازم يتقال كده بدل ما يتحوّل لصفر كدبة.
+// مش صفر، ده «مش مقروء»، ولازم يتقال كده بدل ما يتحوّل لصفر كدبة.
 func factNum(row map[string]any, k string) (int64, bool) {
 	v, ok := row[k]
 	if !ok || v == nil {
@@ -64,7 +64,7 @@ func factsPayload(now time.Time) (map[string]any, error) {
 	line := []string{}
 	got := 0
 
-	// ،، الرام ،،
+	//،، الرام،،
 	pm := factsMemProbe()
 	if pm.OK && len(pm.Data) > 0 {
 		row := pm.Data[0]
@@ -90,7 +90,7 @@ func factsPayload(now time.Time) (map[string]any, error) {
 		missing = append(missing, map[string]any{"what": "الرام", "why": factsWhy(pm)})
 	}
 
-	// ،، الأقراص ،،
+	//،، الأقراص،،
 	pd := factsDisksProbe()
 	disks := []map[string]any{}
 	if pd.OK {
@@ -138,7 +138,7 @@ func factsPayload(now time.Time) (map[string]any, error) {
 		missing = append(missing, map[string]any{"what": "الأقراص", "why": why})
 	}
 
-	// ،، بنود بدء التشغيل ،،
+	//،، بنود بدء التشغيل،،
 	if rows, err := factsStartupProbe(); err == nil {
 		on := 0
 		for _, r := range rows {
@@ -159,7 +159,7 @@ func factsPayload(now time.Time) (map[string]any, error) {
 		for _, m := range missing {
 			why = append(why, str(m, "what")+": "+str(m, "why"))
 		}
-		return nil, errors.New("مش قادر أقرا ولا رقم من الجهاز ، " + strings.Join(why, "؛ "))
+		return nil, errors.New("مش قادر أقرا ولا رقم من الجهاز، " + strings.Join(why, "؛ "))
 	}
 	if len(missing) > 0 {
 		out["missing"] = missing

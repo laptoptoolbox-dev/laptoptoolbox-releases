@@ -1,6 +1,6 @@
 package main
 
-// 1.4.80: إصلاحات رفض الـQA على أمر space ، رقم واحد للسلة، ومفيش صفر كداب،
+// 1.4.80: إصلاحات رفض الـQA على أمر space، رقم واحد للسلة، ومفيش صفر كداب،
 // وtop10 بعلامة صح وسبب، واختبار بيفشل لو البنود المش مقاسة اتقال عليها مقاس.
 
 import (
@@ -49,7 +49,7 @@ func TestSpaceCmdRecycleMatchesPlanItem(t *testing.T) {
 	}
 }
 
-// ٢) لما الفاضي على C مش مقاس، مفيش رقم في النص ، ولا صفر.
+// ٢) لما الفاضي على C مش مقاس، مفيش رقم في النص، ولا صفر.
 func TestSpaceCmdTextHidesUnmeasuredNumber(t *testing.T) {
 	oldF, oldM := planFreeFn, planMeasure
 	t.Cleanup(func() { planFreeFn, planMeasure = oldF, oldM })
@@ -116,7 +116,7 @@ func TestSpaceCmdUnmeasuredNotZeroed(t *testing.T) {
 		}
 	}
 	if notMeasured == 0 {
-		t.Fatal("الرد بيقول كل البنود مقاسة ، ده بالظبط الغلط اللي الـQA لقاه")
+		t.Fatal("الرد بيقول كل البنود مقاسة، ده بالظبط الغلط اللي الـQA لقاه")
 	}
 	if r.TotalMeasured {
 		t.Fatal("مجموع فيه بنود مش مقاسة مايتقالش عليه مقاس")

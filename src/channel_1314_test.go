@@ -47,7 +47,7 @@ func longStartupRows(n int) []startupRow {
 	return rows
 }
 
-// ،،، ١) تقسيم الصفحات: تغطية كاملة تحت السقف ،،،
+//،،، ١) تقسيم الصفحات: تغطية كاملة تحت السقف،،،
 
 func TestResultPagesCoverEveryItemUnderBudget(t *testing.T) {
 	items := []map[string]any{}
@@ -108,7 +108,7 @@ func TestResultPagesSingleWhenNoItems(t *testing.T) {
 	}
 }
 
-// ،،، ٢) السقف الحقيقي على النقل: الجسم بعد التشفير ،،،
+//،،، ٢) السقف الحقيقي على النقل: الجسم بعد التشفير،،،
 
 func TestSealedPageFitsTransportLimit(t *testing.T) {
 	priv, err := ecdh.X25519().GenerateKey(rand.Reader)
@@ -141,7 +141,7 @@ func TestSealedPageFitsTransportLimit(t *testing.T) {
 	}
 }
 
-// ،،، ٣) المسار الحقيقي: speed-list على القناة بيوصل بنود ،،،
+//،،، ٣) المسار الحقيقي: speed-list على القناة بيوصل بنود،،،
 
 func TestSpeedListOverChannelCarriesItems(t *testing.T) {
 	rt, priv := withResChannel(t)
@@ -241,7 +241,7 @@ func TestSpeedApplyResultCarriesBeforeAfter(t *testing.T) {
 	}
 }
 
-// ،،، ٤) الفحص: جزئي بسرعة، ومفيش رفض ،،،
+//،،، ٤) الفحص: جزئي بسرعة، ومفيش رفض،،،
 
 func TestScanBudgetIsNinetySeconds(t *testing.T) {
 	if scanBudget != 90*time.Second {

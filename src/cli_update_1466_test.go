@@ -31,7 +31,7 @@ func TestUpdateCLIRejectedManifestKeepsReason(t *testing.T) {
 		t.Fatalf("كود الخروج لازم 4، طلع %d", code)
 	}
 	if line == "" {
-		t.Fatal("سطر الفشل فاضي ، ممنوع الفشل الصامت")
+		t.Fatal("سطر الفشل فاضي، ممنوع الفشل الصامت")
 	}
 }
 
@@ -54,7 +54,7 @@ func TestAwaitHelperAcceptsMeasuredSuccess(t *testing.T) {
 		t.Fatalf("لازم helperDone، طلع %v %+v", out, res)
 	}
 	if el := time.Since(start); el > time.Second {
-		t.Fatalf("الحكم اتأخر %v ، المفروض فورًا", el)
+		t.Fatalf("الحكم اتأخر %v، المفروض فورًا", el)
 	}
 }
 
@@ -72,7 +72,7 @@ func TestAwaitHelperReportsHelperFailure(t *testing.T) {
 		t.Fatalf("السبب لازم يوصل زي ما هو، طلع %q", res.Why)
 	}
 	if el := time.Since(start); el > time.Second {
-		t.Fatalf("الحكم اتأخر %v ، المفروض فورًا بعد ما النتيجة اتكتبت", el)
+		t.Fatalf("الحكم اتأخر %v، المفروض فورًا بعد ما النتيجة اتكتبت", el)
 	}
 }
 

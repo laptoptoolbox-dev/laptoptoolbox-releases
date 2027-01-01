@@ -22,7 +22,7 @@ func TestNoCloseAndUpdateRoute(t *testing.T) {
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, r)
 	if w.Code != http.StatusNotFound {
-		t.Fatalf("المسار لسه موجود ورد %d ، المفروض 404", w.Code)
+		t.Fatalf("المسار لسه موجود ورد %d، المفروض 404", w.Code)
 	}
 	for _, f := range []string{"startup_register.go", "main.go", "ui/app.js", "ui/index.html"} {
 		b, err := os.ReadFile(f)
@@ -80,7 +80,7 @@ func TestElevatedWaitsForInstanceFile(t *testing.T) {
 	}()
 	in := waitForInstanceFile(3 * time.Second)
 	if in == nil {
-		t.Fatal("استسلمت من غير ما تستنى ملف النسخة ، ده اللي خلّى المرفوعة تخرج")
+		t.Fatal("استسلمت من غير ما تستنى ملف النسخة، ده اللي خلّى المرفوعة تخرج")
 	}
 	if in.Pid != 1 {
 		t.Fatalf("قرأت pid غلط: %d", in.Pid)

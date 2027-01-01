@@ -51,7 +51,7 @@ type spaceReport1469 struct {
 	NeededMeasured bool  `json:"install_needed_measured"`
 	Short          int64 `json:"install_short"`
 	ShortMeasured  bool  `json:"install_short_measured"`
-	// 1.4.73: القرار نفسه ، الخطوة الجاية اللي البرنامج بيوصي بيها.
+	// 1.4.73: القرار نفسه، الخطوة الجاية اللي البرنامج بيوصي بيها.
 	NextStep nextStep `json:"next_step"`
 	Note     string   `json:"note"`
 }
@@ -72,7 +72,7 @@ func driveOf(letter string) spaceDrive {
 	return d
 }
 
-// measureDirItem: بند مجلد ، لو مش موجود أو مقدرناش نقراه، «مش مقاس».
+// measureDirItem: بند مجلد، لو مش موجود أو مقدرناش نقراه، «مش مقاس».
 func measureDirItem(id, name, path string, limit time.Duration, moveable bool, note string) spaceItem1469 {
 	it := spaceItem1469{ID: id, Name: name, Path: path, Moveable: moveable, Note: note}
 	if runtime.GOOS != "windows" {
@@ -81,7 +81,7 @@ func measureDirItem(id, name, path string, limit time.Duration, moveable bool, n
 	if _, err := os.Stat(path); err != nil {
 		return it
 	}
-	// dirSize بيرجّع (الحجم، جزئي، موجود) ، الموجود هو التالت مش التاني.
+	// dirSize بيرجّع (الحجم، جزئي، موجود)، الموجود هو التالت مش التاني.
 	n, _, found := dirSize(path, limit)
 	if found {
 		it.Bytes, it.Measured = n, true
@@ -106,7 +106,7 @@ func buildSpaceReport1469() spaceReport1469 {
 		At:      time.Now().Format(time.RFC3339),
 		Version: version,
 		OS:      runtime.GOOS,
-		Note:    "أي بند مش مقاس مكتوب عليه «مش مقاس» ، مفيش صفر كداب. النقل لـD بيتم بموافقة المستخدم بس.",
+		Note:    "أي بند مش مقاس مكتوب عليه «مش مقاس»، مفيش صفر كداب. النقل لـD بيتم بموافقة المستخدم بس.",
 	}
 	r.Drives = []spaceDrive{driveOf("C"), driveOf("D")}
 
@@ -118,7 +118,7 @@ func buildSpaceReport1469() spaceReport1469 {
 		measureDirItem("msocache", "كاش مثبّت أوفيس (MSOCache)", `C:\MSOCache`, 25*time.Second, true,
 			"إصلاح أوفيس بعد كده ممكن يطلب مصدر التثبيت."),
 		measureFileItem("hiberfil", "ملف الإسبات (hiberfil.sys)", `C:\hiberfil.sys`, false,
-			"مش بيتنقل ، بيتقفل من إعدادات الإسبات."),
+			"مش بيتنقل، بيتقفل من إعدادات الإسبات."),
 		measureDirItem("games", "مجلد الألعاب", `C:\Games`, 15*time.Second, true, ""),
 		measureDirItem("temp", "مؤقتات النظام", temp, 15*time.Second, false,
 			"بيتنضّف مش بيتنقل، وجزء منه ملفات مقفولة."),
@@ -188,7 +188,7 @@ func writeSpaceReport1469() (spaceReport1469, error) {
 	return r, nil
 }
 
-// maybeSpaceReportFirstRun: أول تشغيل بس ، بيقرا ويكتب من غير ما يستنى حد.
+// maybeSpaceReportFirstRun: أول تشغيل بس، بيقرا ويكتب من غير ما يستنى حد.
 func maybeSpaceReportFirstRun() {
 	if _, err := os.Stat(spaceReportMark()); err == nil {
 		return

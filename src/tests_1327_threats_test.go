@@ -76,7 +76,7 @@ func TestUnknownCodesAreNotGuessed(t *testing.T) {
 	}
 }
 
-// سجل فاضي: مفيش تهديدات ، وبنقولها كده مش «آمن».
+// سجل فاضي: مفيش تهديدات، وبنقولها كده مش «آمن».
 func TestEmptyHistorySaysNoRecordNotSafe(t *testing.T) {
 	rep := threatReportFrom([]byte(""), []byte(""), nil, time.Now())
 	if !rep.OK {

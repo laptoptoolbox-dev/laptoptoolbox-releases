@@ -33,7 +33,7 @@ func TestReclaimNoDriveDExceptPagefile(t *testing.T) {
 				t.Fatal("ملف الترحيل لازم يكون هو اللي على D")
 			}
 		}
-		// ومفيش مسار ثابت C ، لازم حرف قرص النظام.
+		// ومفيش مسار ثابت C، لازم حرف قرص النظام.
 		for _, piece := range all {
 			if strings.Contains(piece, `C:\`) && !strings.Contains(piece, sysDriveLetter()+`:\`) {
 				t.Fatalf("%s فيه مسار C ثابت: %q", a.ID, piece)
@@ -88,7 +88,7 @@ func TestPagefileFilterUsesSystemDrive(t *testing.T) {
 	}
 }
 
-// البند المقاس بصفر = منفّذ، مش «هيتنفّذ» ، والاختبار بيتأكد من بند الترحيل نفسه،
+// البند المقاس بصفر = منفّذ، مش «هيتنفّذ»، والاختبار بيتأكد من بند الترحيل نفسه،
 // مش من أي "done":true في الرد.
 func TestReclaimDoneWhenNothingLeft(t *testing.T) {
 	old, oldWin := pagefileSize, reclaimOnWindows

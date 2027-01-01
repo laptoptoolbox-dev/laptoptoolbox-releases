@@ -2,7 +2,7 @@ package main
 
 // 1.4.17: مايكروسوفت بترفض نداء الـconnector من غير كوكيز جلسة من صفحة التنزيل.
 // الاختبار ده بيثبت إن الطلب بيمشي على نفس الكليينت اللي حمّل الصفحة، فالكوكي
-// بيتبعت معاه ، من غير أي شبكة حقيقية.
+// بيتبعت معاه، من غير أي شبكة حقيقية.
 
 import (
 	"net/http"
@@ -39,7 +39,7 @@ func TestMSGETSendsSessionCookieFromPage(t *testing.T) {
 		t.Fatalf("نداء مايكروسوفت فشل: %v", err)
 	}
 	if code != 200 {
-		t.Fatalf("الكود %d ، الكوكي مش وصل، والطلب هيترفض عند مايكروسوفت", code)
+		t.Fatalf("الكود %d، الكوكي مش وصل، والطلب هيترفض عند مايكروسوفت", code)
 	}
 	if !strings.Contains(string(body), "Arabic") {
 		t.Fatalf("الرد مش فيه لغات: %q", string(body))
@@ -55,7 +55,7 @@ func TestMSReasonNamesTheRealCause(t *testing.T) {
 	if !strings.Contains(why, "مايكروسوفت") {
 		t.Fatalf("السبب مش واضح: %q", why)
 	}
-	// 1.4.17: ممنوع نقول «جرّب التنزيل من جهازك» ، إحنا أصلًا على جهازه.
+	// 1.4.17: ممنوع نقول «جرّب التنزيل من جهازك»، إحنا أصلًا على جهازه.
 	if strings.Contains(why, "من جهازك") {
 		t.Fatalf("رسالة مضلّلة: %q", why)
 	}

@@ -29,7 +29,7 @@ func TestSelfUpdateLocksBeforeDownload(t *testing.T) {
 	}
 }
 
-// لما المحاولة تفشل، القفل لازم يرجع يتفك ، وإلا البرنامج يفضل مقفول للأبد.
+// لما المحاولة تفشل، القفل لازم يرجع يتفك، وإلا البرنامج يفضل مقفول للأبد.
 func TestSelfUpdateReleasesLockOnFailure(t *testing.T) {
 	oldDef := defaultUpdateManifest
 	oldCfg := appCfg
@@ -43,6 +43,6 @@ func TestSelfUpdateReleasesLockOnFailure(t *testing.T) {
 		t.Fatal("تحديث من غير عنوان نجح")
 	}
 	if updating.Load() {
-		t.Fatal("القفل فضل مرفوع بعد فشل التحديث ، مفيش تحديث تاني هينفع")
+		t.Fatal("القفل فضل مرفوع بعد فشل التحديث، مفيش تحديث تاني هينفع")
 	}
 }

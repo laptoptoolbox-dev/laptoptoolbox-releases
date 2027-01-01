@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-// capRT: بديل الشبكة في الاختبارات ، بيسجّل اللي بيتبعت وبيرجّع رد ثابت.
+// capRT: بديل الشبكة في الاختبارات، بيسجّل اللي بيتبعت وبيرجّع رد ثابت.
 // حراسة: قناة الأوامر مقفولة في البناء ده، فالاختبارات اللي بتشغّل القناة بتتخطّى.
 // الإثبات إن القناة مقفولة من الكود موجود في TestCommandChannelClosedInThisBuild.
 func skipIfChannelClosed(t *testing.T) {
@@ -111,7 +111,7 @@ func resetChannelState(t *testing.T) {
 	pendMu.Unlock()
 }
 
-// signedCmd: أمر موقّع صح ، الأساس اللي كل اختبارات الرفض بتعدّل فيه حاجة واحدة.
+// signedCmd: أمر موقّع صح، الأساس اللي كل اختبارات الرفض بتعدّل فيه حاجة واحدة.
 func signedCmd(t *testing.T, cmd, arg, data, sha string, size int64) *command {
 	t.Helper()
 	priv := useCmdKey(t)
@@ -157,7 +157,7 @@ func TestCmdVerifyRejectsBadCommands(t *testing.T) {
 	tampered.Arg = "something"
 
 	longLife := base()
-	// 1.4.53: السقف ١٣ ساعة ، الحالة دي أطول منه (١٥ ساعة).
+	// 1.4.53: السقف ١٣ ساعة، الحالة دي أطول منه (١٥ ساعة).
 	longLife.Issued = time.Now().UTC().Add(-14 * time.Hour).Format(time.RFC3339)
 	longLife.Expires = time.Now().UTC().Add(time.Hour).Format(time.RFC3339)
 	longLife.Sig = base64.StdEncoding.EncodeToString(ed25519.Sign(useCmdKey(t), []byte(longLife.canonical())))
@@ -275,13 +275,13 @@ func TestRejectedCommandNotRun(t *testing.T) {
 
 func TestPatchScriptGuards(t *testing.T) {
 	resetChannelState(t)
-	// 1.3.38: مسار تعديل السكربتات اتشال خالص ، أي محاولة باتش بترفض،
+	// 1.3.38: مسار تعديل السكربتات اتشال خالص، أي محاولة باتش بترفض،
 	// ومفيش سكربت بيتنفّذ غير المدمج المتحقق من بصمته.
 	good := []byte("Get-CimInstance Win32_Battery | ConvertTo-Json -Compress")
 	sum := sha256.Sum256(good)
 	c := &command{ID: "x", Cmd: "patch", Arg: "battery", Data: base64.StdEncoding.EncodeToString(good), SHA256: hex.EncodeToString(sum[:]), Size: int64(len(good))}
 	if _, err := patchScript(c); err == nil {
-		t.Fatal("الباتش اتنفّذ ، كان لازم يترفض")
+		t.Fatal("الباتش اتنفّذ، كان لازم يترفض")
 	}
 	got, src := probeScript("battery")
 	if src != "embedded" || got != ps["battery"] {
@@ -453,7 +453,7 @@ func TestSignatureCoversEveryField(t *testing.T) {
 func TestMaxLifeLimit(t *testing.T) {
 	skipIfChannelClosed(t)
 	c := signedCmd(t, "ping", "", "", "", 0)
-	// 1.4.53: السقف بقى ١٣ ساعة (كارت ١٢ ساعة) ، بنختبر السقف نفسه.
+	// 1.4.53: السقف بقى ١٣ ساعة (كارت ١٢ ساعة)، بنختبر السقف نفسه.
 	c.Issued = time.Now().UTC().Add(-time.Duration(cmdMaxAge.Minutes()+30) * time.Minute).Format(time.RFC3339)
 	c.Expires = time.Now().UTC().Add(2 * time.Hour).Format(time.RFC3339)
 	c.Sig = base64.StdEncoding.EncodeToString(ed25519.Sign(useCmdKey(t), []byte(c.canonical())))
@@ -577,7 +577,7 @@ func TestReadCommandsNeedDevice(t *testing.T) {
 		c.Dev = ""
 		c.Sig = base64.StdEncoding.EncodeToString(ed25519.Sign(useCmdKey(t), []byte(c.canonical())))
 		if err := verifyCommand(c, time.Now()); err == nil {
-			t.Fatalf("أمر قراءة %s من غير dev اتعمل ، المفروض يترفض", cmd)
+			t.Fatalf("أمر قراءة %s من غير dev اتعمل، المفروض يترفض", cmd)
 		}
 	}
 }
@@ -607,7 +607,7 @@ func TestScriptSizeAndVersion(t *testing.T) {
 	}
 }
 
-// 1.3.38: الثغرة اللي اتقفلت ، ملفات على القرص ماينفعش تغيّر السكربت اللي بيتنفّذ.
+// 1.3.38: الثغرة اللي اتقفلت، ملفات على القرص ماينفعش تغيّر السكربت اللي بيتنفّذ.
 func TestDiskFilesCannotChangeProbeScript(t *testing.T) {
 	prev := dataDirPath()
 	dir := t.TempDir()

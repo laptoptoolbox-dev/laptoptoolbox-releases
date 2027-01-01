@@ -93,7 +93,7 @@ func measurementsFrom(s adviceSources) instMeasurements {
 	}
 
 	// Secure Boot: 1 مفعّل، 0 مقفول بس لما تكون القيمة رقم حقيقي. أي حاجة
-	// تانية (نص غير رقمي، null، قيمة غريبة) = مش مقروء بسببها ، ممنوع تتحول
+	// تانية (نص غير رقمي، null، قيمة غريبة) = مش مقروء بسببها، ممنوع تتحول
 	// «مقفول» من غير قراءة.
 	m.SecureBoot, m.SecureBootWhy = sbFrom(s.Probe["SecureBoot"])
 

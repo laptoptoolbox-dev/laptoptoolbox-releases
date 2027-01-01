@@ -164,7 +164,7 @@ func TestQA1341UnreadableCarriesItsReason(t *testing.T) {
 	}
 }
 
-// ٧) TPM موجود بس متعطّل: مش «جاهز»، ويتقال صريح ، في الحالتين: متعطّل
+// ٧) TPM موجود بس متعطّل: مش «جاهز»، ويتقال صريح، في الحالتين: متعطّل
 // أو مش مُفعَّل.
 func TestQA1341TpmPresentButDisabled(t *testing.T) {
 	for _, raw := range []string{
