@@ -44,8 +44,8 @@ func TestLCUCardPreviewHTML(t *testing.T) {
 		b.WriteString("<div id=\"lcucard\" class=\"note\">")
 		b.WriteString("<div style=\"font-weight:700;font-size:15px;margin-bottom:6px\">" + htmlEscape(cs.c.Verdict) + "</div>")
 		for _, st := range cs.c.Steps {
-			b.WriteString("<div>" + htmlEscape(st.Title+": "+st.What+" ") +
-				"<a href=\"" + st.URL + "\" target=\"_blank\" rel=\"noopener\">KB" + st.KB + "</a></div>")
+			b.WriteString("<div><a href=\"" + st.URL + "\" target=\"_blank\" rel=\"noopener\">KB" + st.KB + "</a>" +
+				htmlEscape(" — "+st.Title+": "+st.What) + "</div>")
 		}
 		rest := cs.c.Lines[1+len(cs.c.Steps):]
 		for _, ln := range rest {

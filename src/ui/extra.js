@@ -607,8 +607,9 @@ function twice(el, question) {
         const a = document.createElement('a');
         a.href = st.url; a.target = '_blank'; a.rel = 'noopener';
         a.textContent = 'KB' + st.kb;
-        d.appendChild(document.createTextNode(st.title + ': ' + st.what + ' '));
+        // 1.4.94: رقم الحزمة بيظهر مرة واحدة بس — كعنوان للينك في أول السطر.
         d.appendChild(a);
+        d.appendChild(document.createTextNode(' — ' + st.title + ': ' + st.what));
         lcucard.appendChild(d);
       });
       lines.slice(steps.length ? 1 + steps.length : 1).forEach((t) => {
