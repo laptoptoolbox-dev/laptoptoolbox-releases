@@ -234,7 +234,7 @@ func tgStatus() (on bool, chat string, ready bool, why string) {
 	return st.TelegramOn, st.TelegramChat, hasTGToken(), ""
 }
 
-// tgGetMe: بيختبر التوكن نفسه بس — مفيش أي رسالة بتتبعت.
+// tgGetMe: بيختبر التوكن نفسه بس ، مفيش أي رسالة بتتبعت.
 // بيرجّع اسم البوت (مش سر) عشان المستخدم يشوف إن التوكن بتاع البوت الصح.
 func tgGetMe(tok string) (string, error) {
 	tok = strings.TrimSpace(tok)

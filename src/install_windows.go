@@ -19,7 +19,7 @@ const installPartTimeout = 90 * time.Second
 
 // psUTF8: PowerShell بيرجّع الرد بترميز الكونسول، فأي نص عربي أو نص جاي من
 // ويندوز كان بيوصل مشفّر (1.4.24). بنخليه UTF-8 الأول. لو فشل (مفيش كونسول
-// في التشغيل المخفي) بنكمل عادي — والنص بيتنضّف في السطر بعد كده.
+// في التشغيل المخفي) بنكمل عادي ، والنص بيتنضّف في السطر بعد كده.
 const psUTF8 = `try{[Console]::OutputEncoding=[System.Text.Encoding]::UTF8}catch{};`
 
 // جزء ١: النظام والذاكرة والمعالج والقرص C
@@ -30,7 +30,7 @@ $cpu=Get-CimInstance Win32_Processor | Select-Object -First 1
 $sys=Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
 [pscustomobject]@{Caption=[string]$o.Caption;Build=[string]$o.BuildNumber;Arch=[string]$o.OSArchitecture;RAM=[int64]$cs.TotalPhysicalMemory;Cpu=[string]$cpu.Name;CpuCores=[int]$cpu.NumberOfCores;Free=[int64]$sys.FreeSpace;Total=[int64]$sys.Size;DisplayVersion=[string](Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -Name DisplayVersion).DisplayVersion}|ConvertTo-Json -Depth 3 -Compress`
 
-// جزء ٢: الإقلاع وSecure Boot وTPM — من الريجستري (سريع) بدل Get-ComputerInfo (بطيء)
+// جزء ٢: الإقلاع وSecure Boot وTPM ، من الريجستري (سريع) بدل Get-ComputerInfo (بطيء)
 const psInstallFW = `$ErrorActionPreference='SilentlyContinue'
 $fw=''
 try{$t=[int](Get-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control' -Name PEFirmwareType -ErrorAction Stop).PEFirmwareType; if($t -eq 2){$fw='UEFI'}elseif($t -eq 1){$fw='BIOS'}}catch{$fw=''}
@@ -40,13 +40,13 @@ $tpm='';$tpmErr='';$tpmOn=$null;$tpmAct=$null
 try{$t=Get-CimInstance -Namespace root\cimv2\security\microsofttpm -ClassName Win32_Tpm -ErrorAction Stop; $tpm=[string]$t.SpecVersion; $tpmOn=[bool]$t.IsEnabled_InitialValue; $tpmAct=[bool]$t.IsActivated_InitialValue}catch{$tpmErr=[string]$_.Exception.Message}
 [pscustomobject]@{Firmware=$fw;SecureBoot=$sb;Tpm=$tpm;TpmErr=$tpmErr;TpmEnabled=$tpmOn;TpmActivated=$tpmAct}|ConvertTo-Json -Compress`
 
-// جزء ٤: البرامج المثبتة — عدد، ومنهم كام كاتب حجمه. للقراءة بس.
+// جزء ٤: البرامج المثبتة ، عدد، ومنهم كام كاتب حجمه. للقراءة بس.
 const psInstallApps = `$ErrorActionPreference='SilentlyContinue'
 $keys=@('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*','HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*')
 $apps=@(Get-ItemProperty $keys | Where-Object {$_.DisplayName -and -not $_.SystemComponent} | Select-Object DisplayName,@{n='KB';e={[int64]$_.EstimatedSize}})
 [pscustomobject]@{Apps=$apps.Count;Sized=@($apps|Where-Object{$_.KB -gt 0}).Count}|ConvertTo-Json -Compress`
 
-// جزء ٣: الأقراص والفلاشات — النوع (SSD/HDD) ونظام التقسيم بس، من غير اسم القرص
+// جزء ٣: الأقراص والفلاشات ، النوع (SSD/HDD) ونظام التقسيم بس، من غير اسم القرص
 const psInstallDisks = `$ErrorActionPreference='SilentlyContinue'
 $disks=@();$usb=@();$vols=@();$phys=@();$raw=@()
 try{$phys=@(Get-PhysicalDisk | Select-Object DeviceId,MediaType)}catch{}
@@ -103,10 +103,10 @@ func runInstallPart(p psPart) (map[string]any, string, bool) {
 }
 
 func probeInstall(onPartial func(map[string]any)) (map[string]any, string) {
-	// 1.4.56: الأقراص بتتقرا بالـWin32 مباشرة (مفيش WMI) — أرقام C وD من
+	// 1.4.56: الأقراص بتتقرا بالـWin32 مباشرة (مفيش WMI) ، أرقام C وD من
 	// ويندوز نفسه، ولو قراءة قرص علّقت بتتسجل «مؤشر قرص متعب».
 	out := map[string]any{}
-	// 1.4.56 (مراجعة QA الثانية): النشر الجزئي كان بيحصل مع كل حرف — ٢٤ رسالة
+	// 1.4.56 (مراجعة QA الثانية): النشر الجزئي كان بيحصل مع كل حرف ، ٢٤ رسالة
 	// لنفس الأمر وأسوأ حالة ٣٦٠ ث. دلوقتي: رسالة واحدة أول ما أول قرص يجهز،
 	// وبعدها كل ثانية أو كل ٥ أقراص (الأسبق)، وبحد أقصى ٤ رسائل جزئية.
 	// النتيجة النهائية للأمر نفسه هي آخر رسالة، فمفيش تكرار في الآخر.
@@ -211,7 +211,7 @@ func probeInstall(onPartial func(map[string]any)) (map[string]any, string) {
 	return out, ""
 }
 
-// netCategory: تصنيف الشبكة الحالية (خاصة/عامة) — للقراءة بس، من غير صلاحيات مدير
+// netCategory: تصنيف الشبكة الحالية (خاصة/عامة) ، للقراءة بس، من غير صلاحيات مدير
 func netCategory() ([]string, error) {
 	cmd := exec.Command("powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
 		`$p=Get-NetConnectionProfile -ErrorAction SilentlyContinue; if($p){($p | ForEach-Object { $_.NetworkCategory }) -join ','}`)

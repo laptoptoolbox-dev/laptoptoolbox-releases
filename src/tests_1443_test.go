@@ -38,7 +38,7 @@ func Test1443TakeOverGracefulFirst(t *testing.T) {
 		t.Fatalf("المفروض ينجح بالخروج المهذّب: %s", why)
 	}
 	if terminated {
-		t.Fatal("إنهى العملية من غير داعي — الخروج المهذّب كفى")
+		t.Fatal("إنهى العملية من غير داعي ، الخروج المهذّب كفى")
 	}
 }
 
@@ -104,7 +104,7 @@ func Test1443ExitFullClosesEverything(t *testing.T) {
 		t.Fatal("ملف النسخة لسه موجود بعد الخروج")
 	}
 	if !acquireSingle() {
-		t.Fatal("القفل مش اتحرر — النسخة الجديدة مش هتقدر تشتغل")
+		t.Fatal("القفل مش اتحرر ، النسخة الجديدة مش هتقدر تشتغل")
 	}
 	releaseSingle()
 }
@@ -141,7 +141,7 @@ func Test1443PanelQuitEndpoint(t *testing.T) {
 	}
 }
 
-// الخروج مبيتعقّدش وقت «مشغول» — بس وقت تحديث جاري.
+// الخروج مبيتعقّدش وقت «مشغول» ، بس وقت تحديث جاري.
 func Test1443ExitNotBlockedByBusy(t *testing.T) {
 	withDataDir(t)
 	calls := 0
@@ -165,7 +165,7 @@ func Test1443ExitNotBlockedByBusy(t *testing.T) {
 		return rr.Code
 	}
 	if code := post(); code != 200 {
-		t.Fatalf("الخروج اترفض بالكود %d — ده اللي كان بيسيب نسخة معلقة", code)
+		t.Fatalf("الخروج اترفض بالكود %d ، ده اللي كان بيسيب نسخة معلقة", code)
 	}
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) && calls == 0 {

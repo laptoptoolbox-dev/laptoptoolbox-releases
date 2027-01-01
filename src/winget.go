@@ -1,6 +1,6 @@
 package main
 
-// 1.4.3: تحديثات البرامج (winget) — تنفيذ حقيقي، مش عرض.
+// 1.4.3: تحديثات البرامج (winget) ، تنفيذ حقيقي، مش عرض.
 //
 // قبل كده البرنامج كان بيقرا قايمة winget ويعرضها بس. هنا بقى فيه تنفيذ:
 // المستخدم بيشوف اللي محتاج تحديث، بيضغط «حدّث»، البرنامج بينفّذ الترقية بند
@@ -93,11 +93,11 @@ func parseWingetTable(out string) []wgUpgrade {
 	return items
 }
 
-// wgIDToken: المعرّف زي Vendor.App أو microsoft.edge — حروف وأرقام ونقطة،
+// wgIDToken: المعرّف زي Vendor.App أو microsoft.edge ، حروف وأرقام ونقطة،
 // ومحاط بمسافة أو بداية/نهاية السطر.
 var wgIDToken = regexp.MustCompile(`(^|\s)([A-Za-z0-9][A-Za-z0-9._+-]*\.[A-Za-z0-9][A-Za-z0-9._+-]*)(\s|$)`)
 
-// wgLooksVersion: قيمة شكلها رقم نسخة — فيها رقم واحد على الأقل، ومفيهاش
+// wgLooksVersion: قيمة شكلها رقم نسخة ، فيها رقم واحد على الأقل، ومفيهاش
 // مسافات (النسخ في winget زي 1.2.3 أو 24.08 أو 1.0.0-beta).
 func wgLooksVersion(s string) bool {
 	if s == "" {
@@ -157,7 +157,7 @@ func wgValidID(id string) bool {
 	return hasLetter
 }
 
-// wgRemember: آخر قايمة اتقرت على الجهاز — التنفيذ بيقبل بس معرّفات منها.
+// wgRemember: آخر قايمة اتقرت على الجهاز ، التنفيذ بيقبل بس معرّفات منها.
 func wgRemember(items []wgUpgrade) {
 	wgMu.Lock()
 	defer wgMu.Unlock()
@@ -179,14 +179,14 @@ func wgKnown(id string) (wgUpgrade, bool) {
 	return it, true
 }
 
-// — التنفيذ الحقيقي —
+// ، التنفيذ الحقيقي ،
 
 func wingetListUpgrades() ([]wgUpgrade, string) {
 	r := runCmdTimeout("winget.exe",
 		[]string{"upgrade", "--include-unknown", "--accept-source-agreements", "--disable-interactivity"},
 		nil, 120*time.Second)
 	if r.TimedOut {
-		return nil, "winget ما خلصش في دقيقتين — جرّب تاني"
+		return nil, "winget ما خلصش في دقيقتين ، جرّب تاني"
 	}
 	items := parseWingetTable(r.Out)
 	if len(items) == 0 {
@@ -214,7 +214,7 @@ func wingetListUpgrades() ([]wgUpgrade, string) {
 func wingetUpgradeOne(id string) (before string, after string, okUp bool, why string) {
 	it, known := wgKnown(id)
 	if !known {
-		return "", "", false, "البند مش في آخر قايمة اتقرت على الجهاز — اعرض القايمة تاني الأول"
+		return "", "", false, "البند مش في آخر قايمة اتقرت على الجهاز ، اعرض القايمة تاني الأول"
 	}
 	if !wgValidID(it.ID) {
 		return "", "", false, "معرّف غير صالح"
@@ -242,7 +242,7 @@ func wingetUpgradeOne(id string) (before string, after string, okUp bool, why st
 	if !strings.EqualFold(after, it.Available) {
 		msg := "لسه على النسخة " + after + " والمتاح " + it.Available
 		if r.Code != 0 {
-			msg += " — winget رجع برمز " + itoa(r.Code)
+			msg += " ، winget رجع برمز " + itoa(r.Code)
 		}
 		return before, after, false, msg
 	}
@@ -311,7 +311,7 @@ var errWingetBusy = errors.New("في ترقية شغالة دلوقتي")
 
 var wgRunMu sync.Mutex
 
-// registerWinget: مسارين — قراءة القايمة، وتنفيذ بند واحد.
+// registerWinget: مسارين ، قراءة القايمة، وتنفيذ بند واحد.
 func registerWinget(mux *http.ServeMux) {
 	mux.HandleFunc("/api/winget/list", guard(func(w http.ResponseWriter, r *http.Request) {
 		logEv("winget-list", nil)

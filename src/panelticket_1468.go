@@ -1,6 +1,6 @@
 package main
 
-// 1.4.68: باب دخول برمجي للوحة — من غير أي تذكرة في السجل.
+// 1.4.68: باب دخول برمجي للوحة ، من غير أي تذكرة في السجل.
 //
 // 1.4.67 كان بيكتب تذكرة دخول شغالة في app.log لما متغير بيئة يتظبط، والـQA
 // قاس إن التذكرة دي بتفتح اللوحة كلها (كوكي جلسة + 200). اتشالت خالص.
@@ -19,7 +19,7 @@ func panelTicketFilePath() string {
 	return strings.TrimSpace(os.Getenv("LTB_PANEL_TICKET_FILE"))
 }
 
-// panelTicketTTL: نفس عمر تذكرة الدخول — الملف مايعيشش أطول منها.
+// panelTicketTTL: نفس عمر تذكرة الدخول ، الملف مايعيشش أطول منها.
 const panelTicketTTL = 20 * time.Second
 
 // writePanelTicketFile: بيكتب التذكرة بصلاحية المالك بس، وبيشيل الملف بعد

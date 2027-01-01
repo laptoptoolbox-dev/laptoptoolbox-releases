@@ -1,6 +1,6 @@
 package main
 
-// 1.3.39 — تقرير تليجرام.
+// 1.3.39 ، تقرير تليجرام.
 //
 // الاختبارات دي بتمشي على نفس المسار اللي المستخدم بيمشي عليه:
 //   - نفس دالة الإرسال اللي الزرار بيناديها (sendAutoReportOnce).
@@ -30,7 +30,7 @@ func tgSetup(t *testing.T) (*[]url.Values, func()) {
 	dir := t.TempDir()
 	oldDir := dataDirPath()
 	setDataDir(dir)
-	// 1.4.39: التقرير مقفول افتراضيًا — الاختبارات دي بتفعّله صريح.
+	// 1.4.39: التقرير مقفول افتراضيًا ، الاختبارات دي بتفعّله صريح.
 	_, _, _ = autoState()
 	if err := setAutoReportEnabled(true); err != nil {
 		t.Fatal(err)

@@ -5,7 +5,7 @@ package main
 // 1.4.28: التحقق من توقيع ملف تحديث ويندوز وتثبيته.
 //   - التوقيع: Get-AuthenticodeSignature، ولازم Status=Valid والجهة تكون مايكروسوفت.
 //   - التثبيت: dism /online /add-package. لو البرنامج مش مرفوع، بينفتح طلب UAC
-//     والمستخدم بيضغط «نعم» — من غير كده ويندوز مش هيقبل التثبيت.
+//     والمستخدم بيضغط «نعم» ، من غير كده ويندوز مش هيقبل التثبيت.
 //   - مفيش ريستارت تلقائي: /norestart، والريستارت قراره هو.
 
 import (
@@ -51,20 +51,20 @@ func verifyMSUSignature(path string) (bool, error) {
 	return strings.Contains(strings.ToLower(m["subject"]), "microsoft"), nil
 }
 
-// installMSU: تثبيت الملف بـdism — بصلاحية البرنامج نفسها.
+// installMSU: تثبيت الملف بـdism ، بصلاحية البرنامج نفسها.
 // 1.4.31: الملف بيتنقل لمسار من غير مسافات (ProgramData)، وdism بيتنادى من Go
 // ببارامترات منفصلة من غير PowerShell ومن غير تنصيص يدوي، وفيه فحص قراءة قبل
 // أي تثبيت. اللي بيروح لـdism لازم يبقى هو الملف اللي اتفحص بالبصمة، والتوقيع
 // بيتفحص تاني على النسخة اللي هتتثبّت. النسخة الوسيطة بتتمسح بعد النجاح وبعد الفشل.
 func installMSU(path, wantSHA string) (msuInstallResult, error) {
 	if !isElevated() {
-		return msuInstallResult{Why: "التثبيت محتاج البرنامج يشتغل بصلاحية مدير — دوس «شغّلني كمسؤول» في البرنامج وبعدين أبعت الأمر تاني، والملف اللي اتنزّل هيتستخدم من غير تنزيل جديد"}, nil
+		return msuInstallResult{Why: "التثبيت محتاج البرنامج يشتغل بصلاحية مدير ، دوس «شغّلني كمسؤول» في البرنامج وبعدين أبعت الأمر تاني، والملف اللي اتنزّل هيتستخدم من غير تنزيل جديد"}, nil
 	}
 	safe, err := msuSafeCopy(path, wantSHA)
 	if err != nil {
 		return msuInstallResult{}, err
 	}
-	// التوقيع على النسخة اللي هتتثبّت نفسها — مش على الأصل بس.
+	// التوقيع على النسخة اللي هتتثبّت نفسها ، مش على الأصل بس.
 	if ok, verr := verifyMSUSignature(safe); verr != nil || !ok {
 		os.Remove(safe)
 		return msuInstallResult{}, errors.New("توقيع نسخة التثبيت مش توقيع مايكروسوفت صالح، فوقفت")
@@ -82,7 +82,7 @@ func msuSafeCopy(src, wantSHA string) (string, error) {
 	return msuCopyTo(src, dst, wantSHA, msuSHA256)
 }
 
-// runDism: نداء dism مباشرة — بارامترات منفصلة، مفيش PowerShell ومفيش تنصيص.
+// runDism: نداء dism مباشرة ، بارامترات منفصلة، مفيش PowerShell ومفيش تنصيص.
 func runDism(args ...string) (int, string) {
 	dism := filepath.Join(os.Getenv("SystemRoot"), "System32", "dism.exe")
 	cmd := exec.Command(dism, args...)

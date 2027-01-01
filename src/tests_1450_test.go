@@ -23,7 +23,7 @@ func Test1450ActivityIsUserActionOnly(t *testing.T) {
 		}
 	}
 	if activityRequest("POST", "/api/ping") {
-		t.Fatal("POST /api/ping مش نشاط — هي نبضة دورية")
+		t.Fatal("POST /api/ping مش نشاط ، هي نبضة دورية")
 	}
 }
 
@@ -46,7 +46,7 @@ func Test1450PeriodicPanelCallsAreNotActivity(t *testing.T) {
 	}
 }
 
-// ٣) أي مسار /api/ جديد في الواجهة: قراءته مش نشاط — يعني لو ظهر نداء دوري
+// ٣) أي مسار /api/ جديد في الواجهة: قراءته مش نشاط ، يعني لو ظهر نداء دوري
 // جديد (قراءة) بيبقى مغطّى من غير ما حد يفتكر.
 func Test1450EveryUIPathReadIsNotActivity(t *testing.T) {
 	re := regexp.MustCompile(`/api/[a-zA-Z0-9/_-]+`)
@@ -67,7 +67,7 @@ func Test1450EveryUIPathReadIsNotActivity(t *testing.T) {
 	sort.Strings(paths)
 	for _, p := range paths {
 		if activityRequest("GET", p) {
-			t.Fatalf("قراءة %s بتعتبر نشاط — نداء دوري جديد هيمنع الخروج", p)
+			t.Fatalf("قراءة %s بتعتبر نشاط ، نداء دوري جديد هيمنع الخروج", p)
 		}
 	}
 }

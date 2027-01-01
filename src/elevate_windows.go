@@ -16,7 +16,7 @@ var (
 	procGetExitCode     = modkernel32.NewProc("GetExitCodeProcess")
 )
 
-// shellExecInfo: SHELLEXECUTEINFOW — الحقول بترتيب ويندوز بالحرف.
+// shellExecInfo: SHELLEXECUTEINFOW ، الحقول بترتيب ويندوز بالحرف.
 type shellExecInfo struct {
 	cbSize       uint32
 	fMask        uint32

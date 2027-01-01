@@ -2,7 +2,7 @@ package main
 
 // الصلاحية المؤقتة للتنفيذ (1.4.7): المستخدم بيفتح صلاحية بمدة، وفي خلالها
 // أوامر التنظيف والتسريع بتتنفّذ لوحدها من غير ما يسأل كل مرة. التنظيف
-// حذفه نهائي — مفيش رجوع — والوصف في الواجهة بيقول ده صريح.
+// حذفه نهائي ، مفيش رجوع ، والوصف في الواجهة بيقول ده صريح.
 //
 // القواعد الثابتة:
 //   - مقفولة افتراضيًا في أي تثبيت جديد، والفتح بضغطته هو.
@@ -72,7 +72,7 @@ func grantClose() {
 	logEv("grant-close", nil)
 }
 
-// grantResetIfExpired: عند الإقلاع — صلاحية فات وقتها بتتقفل وتتكتب على القرص
+// grantResetIfExpired: عند الإقلاع ، صلاحية فات وقتها بتتقفل وتتكتب على القرص
 // قبل ما القناة تبدأ تسمع. بترجع true لو قفلت حاجة.
 func grantResetIfExpired(now time.Time) bool {
 	if !appCfg.ExecGrantOn {
@@ -135,7 +135,7 @@ func grantAllows(c *command, now time.Time) (bool, string) {
 	return grantItemChecks(c, now)
 }
 
-// grantItemChecks: نفس فحص البنود لأي تنفيذ تلقائي — مفتاح أو صلاحية.
+// grantItemChecks: نفس فحص البنود لأي تنفيذ تلقائي ، مفتاح أو صلاحية.
 func grantItemChecks(c *command, now time.Time) (bool, string) {
 	ids, err := parseApplyIDs(c.Arg, reApplyID)
 	if err != nil || len(ids) == 0 {

@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// parseIsoArg: "win=10 lang=Arabic dest=D:\" — كل حاجة اختيارية ما عدا المكان
+// parseIsoArg: "win=10 lang=Arabic dest=D:\" ، كل حاجة اختيارية ما عدا المكان
 // لما المستخدم يحدده. أي مفتاح غير معروف = رفض، مفيش تخمين.
 func parseIsoArg(arg string) (edition, lang, dest string, err error) {
 	edition = "11"
@@ -44,11 +44,11 @@ func isoStartCmd(arg string, now time.Time) (map[string]any, error) {
 		return nil, err
 	}
 	if st := isoSnapshot(); st.Active && !st.Done {
-		return map[string]any{"ok": false, "why": "في تنزيل شغال دلوقتي — استنى يخلص"}, nil
+		return map[string]any{"ok": false, "why": "في تنزيل شغال دلوقتي ، استنى يخلص"}, nil
 	}
 	// 1.4.58 (مراجعة QA): التنزيل بيكتب على القرص، والتنظيف بيمسح ملفات عليه.
 	if cleanRunningNow() {
-		return map[string]any{"ok": false, "why": "فيه تنظيف شغال على القرص — التنزيل بيستنى يخلص"}, nil
+		return map[string]any{"ok": false, "why": "فيه تنظيف شغال على القرص ، التنزيل بيستنى يخلص"}, nil
 	}
 	page := msWin11Page
 	ed := msWin11Edition

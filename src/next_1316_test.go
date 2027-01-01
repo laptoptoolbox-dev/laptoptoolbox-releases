@@ -33,7 +33,7 @@ func TestUnknownSizeAlwaysHasAReason(t *testing.T) {
 		}
 	}
 	if unknown == 0 {
-		t.Fatal("مفيش ولا بند مش معروف في بيئة الاختبار — الاختبار مش بيقيس حاجة")
+		t.Fatal("مفيش ولا بند مش معروف في بيئة الاختبار ، الاختبار مش بيقيس حاجة")
 	}
 	for _, it := range items {
 		if part, _ := it["partial"].(bool); part {
@@ -120,7 +120,7 @@ func TestStartupFolderItemsAreListedReadOnly(t *testing.T) {
 	}
 	items, _ := p["items"].([]map[string]any)
 	if len(items) != 2 {
-		t.Fatalf("عدد البنود %d مش 2 — بند المجلد مش ظاهر", len(items))
+		t.Fatalf("عدد البنود %d مش 2 ، بند المجلد مش ظاهر", len(items))
 	}
 	var folder map[string]any
 	for _, it := range items {
@@ -193,7 +193,7 @@ func TestUndoRecordsAndReverts(t *testing.T) {
 		t.Fatalf("الحالة المرجّعة %q مش on", e.BackTo)
 	}
 	if len(undoPending()) != 0 {
-		t.Fatal("البند لسه معلّق بعد التراجع — يقدر يترجع مرتين")
+		t.Fatal("البند لسه معلّق بعد التراجع ، يقدر يترجع مرتين")
 	}
 	if _, err := undoRun(id, true); err == nil {
 		t.Fatal("نفس البند اترجع مرتين")
@@ -308,7 +308,7 @@ func TestUnsupportedIsNotAFailure(t *testing.T) {
 	if !found {
 		t.Fatalf("المكوّن غير المدعوم مش في قائمة unsupported: %v", a.Unsupported)
 	}
-	// ودرجته info مش mid — يعني مابيطلعش كتحذير.
+	// ودرجته info مش mid ، يعني مابيطلعش كتحذير.
 	for _, it := range a.Items {
 		if it.Cat == "unsupported" && it.Sev != "info" {
 			t.Fatalf("درجة البند %q مش info", it.Sev)

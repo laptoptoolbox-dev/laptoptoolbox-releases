@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// (أ-١) 1.4.57 (طلب المستخدم): مفيش شرط عمر خلاص — النص والكود متطابقين
+// (أ-١) 1.4.57 (طلب المستخدم): مفيش شرط عمر خلاص ، النص والكود متطابقين
 // على «كل الملفات اللي مش مستخدمة»، والملف المستخدم بيتخطى وبيتسجل.
 func TestSwdistMinAgeMatchesItsPromise(t *testing.T) {
 	for _, id := range []string{"swdist", "usertemp", "wintemp"} {
@@ -21,7 +21,7 @@ func TestSwdistMinAgeMatchesItsPromise(t *testing.T) {
 			t.Fatalf("بند %s مش موجود", id)
 		}
 		if it.MinAge != 0 {
-			t.Fatalf("%s لسه بشرط عمر %v — طلب المستخدم إلغاؤه", id, it.MinAge)
+			t.Fatalf("%s لسه بشرط عمر %v ، طلب المستخدم إلغاؤه", id, it.MinAge)
 		}
 		if strings.Contains(it.Note, "٤٨") || strings.Contains(it.Note, "يومين") {
 			t.Fatalf("%s النص لسه بيوعد بشرط عمر: %q", id, it.Note)
@@ -39,7 +39,7 @@ func TestAgeAllowsHonoursMinAge(t *testing.T) {
 		t.Fatal("ملف عمره ٧٢ ساعة لازم يعدّي مع شرط ٤٨")
 	}
 	if ageAllows(48*time.Hour, now, now.Add(-2*time.Hour)) != false {
-		t.Fatal("ملف عمره ساعتين عدّى مع شرط ٤٨ — ده وعد مش صح")
+		t.Fatal("ملف عمره ساعتين عدّى مع شرط ٤٨ ، ده وعد مش صح")
 	}
 	if ageAllows(48*time.Hour, now, now.Add(-47*time.Hour)) != false {
 		t.Fatal("ملف عمره ٤٧ ساعة عدّى مع شرط ٤٨")
@@ -80,7 +80,7 @@ func TestRecycleCountsZeroByteFilesAsDeleted(t *testing.T) {
 		t.Fatalf("المتوقع ملفين و٠ بايت، طلع %d و%d", deleted, freed)
 	}
 	if ok, why, _ := finishCleanVerdict(true, freed, deleted); !ok {
-		t.Fatalf("بند مسح ملفين صفر بايت اتحسب «%s» — لازم يبقى نجاح", why)
+		t.Fatalf("بند مسح ملفين صفر بايت اتحسب «%s» ، لازم يبقى نجاح", why)
 	}
 }
 
@@ -119,7 +119,7 @@ func TestCleanRunShowsPersistentStatusAndTicker(t *testing.T) {
 		t.Fatal("مفيش مؤشر انتظار يبدأ قبل الطلب")
 	}
 	if !strings.Contains(s, "setInterval(") || !strings.Contains(s, "ثانية") {
-		t.Fatal("العداد مش بيعرض الثواني — المستخدم مش هيشوف إن فيه شغل جاري")
+		t.Fatal("العداد مش بيعرض الثواني ، المستخدم مش هيشوف إن فيه شغل جاري")
 	}
 	// الناتج لازم يتكتب في الصندوق الثابت، مش في سطر البند اللي بيتشال.
 	if !strings.Contains(s, "clStatus(line, 'ok')") {

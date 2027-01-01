@@ -28,11 +28,11 @@ func htmlIDs(t *testing.T) (map[string]int, string) {
 func TestNoDuplicateIDs(t *testing.T) {
 	counts, _ := htmlIDs(t)
 	if len(counts) < 100 {
-		t.Fatalf("عدد الـids قليل جدًا (%d) — يمكن القارئ باظ", len(counts))
+		t.Fatalf("عدد الـids قليل جدًا (%d) ، يمكن القارئ باظ", len(counts))
 	}
 	for id, n := range counts {
 		if n > 1 {
-			t.Fatalf("الـid «%s» مكرر %d مرات — أي قراءة بالـid هتاخد الأول وتضيّع التاني", id, n)
+			t.Fatalf("الـid «%s» مكرر %d مرات ، أي قراءة بالـid هتاخد الأول وتضيّع التاني", id, n)
 		}
 	}
 }

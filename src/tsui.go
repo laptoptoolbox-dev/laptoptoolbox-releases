@@ -240,7 +240,7 @@ func alertList() []devAlert {
 
 func tsWhen(t time.Time) string {
 	if t.IsZero() {
-		return "—"
+		return "،"
 	}
 	if time.Since(t) < 24*time.Hour {
 		return t.Local().Format("15:04")

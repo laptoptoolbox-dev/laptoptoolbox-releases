@@ -103,7 +103,7 @@ const cleanArchiveKeep = 10
 
 // saveCleanRows: بيحفظ القايمة الحالية كآخر نتيجة، ونسخة بتاريخ كمان.
 //
-// 1.3.30-fix: تنفيذ مامسحش حاجة وماسجّلش أي صف مايستبدلش القايمة الأخيرة —
+// 1.3.30-fix: تنفيذ مامسحش حاجة وماسجّلش أي صف مايستبدلش القايمة الأخيرة ،
 // كانت قايمة فيها صفوف ناجحة تتمسح لما بند فاضي يتنفّذ بعده.
 func saveCleanRows(item, itemName string) (path string, total, logged int, truncated bool) {
 	rs, tot, counts := cleanRowsSnapshot()
@@ -177,7 +177,7 @@ func rowStatusArabic(s string) string {
 	return "غير معروف"
 }
 
-// cleanRowsSummary: سطر الملخص اللي فوق الجدول — أرقام حقيقية من التنفيذ.
+// cleanRowsSummary: سطر الملخص اللي فوق الجدول ، أرقام حقيقية من التنفيذ.
 func cleanRowsSummary(f cleanRowsFile) string {
 	d, fl, sk := f.Counts[rowDeleted], f.Counts[rowFailed], f.Counts[rowSkipped]
 	s := "اتمسح " + strconv.Itoa(d) + " · فشل " + strconv.Itoa(fl) + " · اتخطى " + strconv.Itoa(sk)
@@ -255,7 +255,7 @@ func csvDirs() []string {
 	return append(dirs, dataDirPath())
 }
 
-// sizeCell: الحجم كما يظهر في القايمة. الملف الصغير بيتعرض بالكيلو — «0.00 ميجا»
+// sizeCell: الحجم كما يظهر في القايمة. الملف الصغير بيتعرض بالكيلو ، «0.00 ميجا»
 // لملف ٤ كيلو رقم صحيح بس مش مفهوم (رفضته الجودة في 1.3.30).
 func sizeCell(n int64) string {
 	if n < 1024 {

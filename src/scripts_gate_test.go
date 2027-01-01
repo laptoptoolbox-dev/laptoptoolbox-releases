@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// كل سكربت مدمج في البرنامج لازم يعدّي البوابة — وإلا يبقى البوابة نفسها غلط.
+// كل سكربت مدمج في البرنامج لازم يعدّي البوابة ، وإلا يبقى البوابة نفسها غلط.
 func TestEmbeddedScriptsPassGate(t *testing.T) {
 	if len(ps) == 0 {
 		t.Fatal("مفيش سكربتات مدمجة")
@@ -66,7 +66,7 @@ func TestPatchScriptRejectsDangerousPatch(t *testing.T) {
 		SHA256: hex.EncodeToString(sum[:]),
 	}
 	if _, err := patchScript(c); err == nil {
-		t.Fatal("باتش خطر اتعمل — البوابة مش مربوطة بالتنفيذ")
+		t.Fatal("باتش خطر اتعمل ، البوابة مش مربوطة بالتنفيذ")
 	}
 	if _, err := os.Stat(filepath.Join(dir, "scripts", "procs.ps1")); err == nil {
 		t.Fatal("الملف الخطر اتكتب على القرص رغم الرفض")

@@ -18,7 +18,7 @@ func TestNoBrowserConfirmInCleanFlow(t *testing.T) {
 	}
 	src := string(js)
 	if strings.Contains(src, "!confirm('سيُحذف") {
-		t.Fatal("لسه فيه دايالوج متصفح في مسار الحذف — الدوسة ممكن تطلع ساكتة")
+		t.Fatal("لسه فيه دايالوج متصفح في مسار الحذف ، الدوسة ممكن تطلع ساكتة")
 	}
 	for _, want := range []string{"نعم، امسح نهائيًا", "تأكيد الحذف النهائي", "اتلغى الحذف"} {
 		if !strings.Contains(src, want) {
@@ -34,7 +34,7 @@ func TestStartedImmediatelyAndProgress(t *testing.T) {
 	}
 	src := string(js)
 	if !strings.Contains(src, "بدأت العملية: ") {
-		t.Fatal("مفيش «بدأت العملية» — الدوسة ممكن تطلع ساكتة")
+		t.Fatal("مفيش «بدأت العملية» ، الدوسة ممكن تطلع ساكتة")
 	}
 	if !strings.Contains(src, "/api/clean/progress") {
 		t.Fatal("الواجهة مش بتقرا مؤشر التقدّم")
@@ -72,7 +72,7 @@ func TestElevateButtonAlwaysVisibleInClean(t *testing.T) {
 	if iOld >= 0 && (iStart < 0 || iOld < iStart) {
 		t.Fatal("الطريقة القديمة للرفع لسه المسار الأساسي")
 	}
-	// 1.4.32: الزرار القديم اتشال خلاص — البرنامج بيفتح مسؤول من أول لحظة.
+	// 1.4.32: الزرار القديم اتشال خلاص ، البرنامج بيفتح مسؤول من أول لحظة.
 	if strings.Contains(string(html), `id="belevold"`) || strings.Contains(string(js), "post('/api/elevate')") {
 		t.Fatal("لسه فيه مسار بيرفع نسخة تانية من الواجهة")
 	}
@@ -108,7 +108,7 @@ func TestProgressCounts(t *testing.T) {
 }
 
 func TestSIDRowCarriesReason(t *testing.T) {
-	s := recycleSIDCount{SID: "S-1", Failed: 2, Reason: "مرفوض: مفيش صلاحية على الملف (كود ويندوز 0x5 — ...)", Takeown: "تم", Acls: "تم"}
+	s := recycleSIDCount{SID: "S-1", Failed: 2, Reason: "مرفوض: مفيش صلاحية على الملف (كود ويندوز 0x5 ، ...)", Takeown: "تم", Acls: "تم"}
 	got := sidReason(s)
 	if !strings.Contains(got, "takeown: تم") || !strings.Contains(got, "أول سبب") {
 		t.Fatalf("سبب صف المستخدم ناقص: %q", got)
@@ -126,7 +126,7 @@ func TestPendingMustBeSigned(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, ok := takeCleanPending(15 * time.Minute); ok {
-		t.Fatal("بند مش موقّع اتنفّذ — ده اللي بيسمح لأي عملية تحط أمر")
+		t.Fatal("بند مش موقّع اتنفّذ ، ده اللي بيسمح لأي عملية تحط أمر")
 	}
 
 	// توقيع مغشوش: يترفض.

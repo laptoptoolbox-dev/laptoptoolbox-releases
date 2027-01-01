@@ -131,7 +131,7 @@ func autoReadyToSend() ([]byte, bool, string) {
 }
 
 // readAutoSettingsOrStart: قراءة الإعدادات مع افتراضي أول تشغيل. الملف اللي
-// لسه ما اتكتبش (طلب POST قبل أي GET) مش خطأ: بنرجّع الافتراضي — التقرير مقفول.
+// لسه ما اتكتبش (طلب POST قبل أي GET) مش خطأ: بنرجّع الافتراضي ، التقرير مقفول.
 // الملف التالف يفضل خطأ زي ما هو.
 func readAutoSettingsOrStart() (autoSettings, error) {
 	st, err := readAutoSettings()
@@ -265,7 +265,7 @@ func smb1Text(raw string) string {
 
 // autoWhyFixed: سبب الفشل اللي بيتبعت في التقرير كلمة عربية من قايمة مقفولة،
 // مش نص ويندوز الخام. نص PowerShell ممكن يشيل اسم أداة أو مسار، وشاشة الموافقة
-// بتوعد إن مفيش أسماء برامج بتتبعت — فالذيل هنا ثابت ومحدود.
+// بتوعد إن مفيش أسماء برامج بتتبعت ، فالذيل هنا ثابت ومحدود.
 func autoWhyFixed(why string) string {
 	switch {
 	case strings.Contains(why, "استغرق أكثر من"):
@@ -284,7 +284,7 @@ func autoWhyFixed(why string) string {
 // buildAutoReport: نص التقرير. دالة نقية عشان تتختبر من غير أي اتصال.
 func buildAutoReport(f autoFacts) string {
 	L := []string{
-		"أدوات اللابتوب " + version + " — تقرير تلقائي",
+		"أدوات اللابتوب " + version + " ، تقرير تلقائي",
 		"الوقت: " + f.At.Format("2006-01-02 15:04"),
 		"الأقراص:",
 	}
@@ -300,13 +300,13 @@ func buildAutoReport(f autoFacts) string {
 			okN++
 		}
 	}
-	L = append(L, fmt.Sprintf("الفحوصات: %d — نجح %d، فشل %d", len(f.Probes), okN, len(f.Probes)-okN))
+	L = append(L, fmt.Sprintf("الفحوصات: %d ، نجح %d، فشل %d", len(f.Probes), okN, len(f.Probes)-okN))
 	for _, p := range f.Probes {
 		if p.OK {
 			L = append(L, "- "+scrubOut(p.Name)+": تمام")
 			continue
 		}
-		L = append(L, "- "+scrubOut(p.Name)+": فشل — "+autoWhyFixed(p.Why))
+		L = append(L, "- "+scrubOut(p.Name)+": فشل ، "+autoWhyFixed(p.Why))
 	}
 	L = append(L, "", "مفيش مسارات ولا أسماء ملفات ولا أسماء برامج ولا بيانات شخصية في التقرير.")
 	return strings.Join(L, "\n")
@@ -383,7 +383,7 @@ func registerAutoReport(mux *http.ServeMux) {
 				return
 			}
 			// 1.4.40: POST قبل أي GET (ملف الإعدادات لسه ما اتكتبش) بيقرا
-			// الافتراضي — التقرير مقفول — بدل ما يرمي خطأ.
+			// الافتراضي ، التقرير مقفول ، بدل ما يرمي خطأ.
 			st, err := readAutoSettingsOrStart()
 			if err != nil {
 				jerr(w, http.StatusInternalServerError, "مش قادر أقرا إعدادات التقرير")
@@ -681,7 +681,7 @@ func autoSchedRunning() bool {
 }
 
 // startAutoReport: تقرير واحد في اليوم الساعة ٩. آمن يتنادى أكتر من مرة:
-// لو الجدولة شغالة مبيعملش حاجة. catchUp=false معناه مفيش إرسال تعويضي —
+// لو الجدولة شغالة مبيعملش حاجة. catchUp=false معناه مفيش إرسال تعويضي ،
 // بعد الموافقة مباشرة بنستنى الموعد الجاي، والإرسال الفوري ليه زراره.
 func startAutoReport(catchUp bool) {
 	if _, ok, _ := autoReadyToSend(); !ok {

@@ -233,7 +233,7 @@ func TestSSUFixNotApplicableIsNotFailure(t *testing.T) {
 }
 
 func TestSSUFixRebootInstallNeverRollsBack(t *testing.T) {
-	// 3010: تم ويحتاج ريستارت. لا إعادة محاولة ولا إزالة — الحزمة تبقى.
+	// 3010: تم ويحتاج ريستارت. لا إعادة محاولة ولا إزالة ، الحزمة تبقى.
 	f := &fakeSSU{codes: []int{50, 50}, installed: []string{"10.0.19045.6000", "10.0.19045.6200"},
 		verify: goodVerify(), installC: 3010, removeC: 0,
 		pkg: "Package_for_ServicingStack_6200~amd64~~19041.6200.1.1"}

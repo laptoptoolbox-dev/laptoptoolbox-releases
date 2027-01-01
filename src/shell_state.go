@@ -7,7 +7,7 @@ import (
 )
 
 // shellState: البيانات اللي الهيكل العام (الشريط + صف العنوان) بيحتاجها.
-// قاعدة الصدق: أي رقم مش مقيس بيتشال من الرد، ومكانه بيقول السبب — مفيش صفر كدّاب.
+// قاعدة الصدق: أي رقم مش مقيس بيتشال من الرد، ومكانه بيقول السبب ، مفيش صفر كدّاب.
 func shellState(now time.Time) map[string]any {
 	out := map[string]any{"ok": true, "version": version}
 	if h, err := os.Hostname(); err == nil && h != "" {

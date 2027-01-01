@@ -73,7 +73,7 @@ func loadVerifiedBackup() (*BackupReport, time.Time, bool) {
 	return readStateFile(backupVerifiedPath())
 }
 
-// loadBackupState: آخر محاولة (نجحت أو فشلت) — للعرض بس.
+// loadBackupState: آخر محاولة (نجحت أو فشلت) ، للعرض بس.
 func loadBackupState() (*BackupReport, time.Time, bool) {
 	return readStateFile(backupStatePath())
 }
@@ -115,5 +115,5 @@ func backupAgeNotice(verified bool, at time.Time) string {
 	if time.Since(at) <= backupStaleAfter {
 		return ""
 	}
-	return "آخر نسخة متحققة كانت في " + at.Format("2006-01-02") + " — أعد التحقق لو ملفاتك اتغيرت من ساعتها."
+	return "آخر نسخة متحققة كانت في " + at.Format("2006-01-02") + " ، أعد التحقق لو ملفاتك اتغيرت من ساعتها."
 }

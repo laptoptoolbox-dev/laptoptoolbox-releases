@@ -1,6 +1,6 @@
 package main
 
-// التحديث الذاتي — النسخة المبسّطة بعد مراجعة 1.3.0 التانية.
+// التحديث الذاتي ، النسخة المبسّطة بعد مراجعة 1.3.0 التانية.
 //
 // مفتاح التانيفست/التحديث (updatePubKey) مثبّت في الكود. مفتاح القناة العام مش
 // في الكود: بييجي من المانيفست الموقّع بـupdatePubKey، والخاص عند أنيس في الخزنة.
@@ -44,17 +44,17 @@ const (
 var updatePubKey = "lffwgTz7in659a6WolW0/9UFwUrhddU1H7mGWti0T0s="
 
 // س١: مفتاحان منفصلان. updatePubKey للتانيفست والتحديث الذاتي، ومفتاح القناة
-// (ed25519 + X25519 للنتايج) بييجي من المانيفست الموقّع — يعني بيحمل نفس درجة
+// (ed25519 + X25519 للنتايج) بييجي من المانيفست الموقّع ، يعني بيحمل نفس درجة
 // الثقة من غير ما يبقى أي مفتاح خاص في الكود ولا على الجهاز.
 // 1.3.8: مفتاح الأوامر الثابت اتشال خالص؛ التحقق بيستخدم المفتاح اللي في المانيفست.
 
-// spawnFn: نقطة تشغيل البرنامج — بتتبدل في الاختبارات.
+// spawnFn: نقطة تشغيل البرنامج ، بتتبدل في الاختبارات.
 var spawnFn = spawnDetached
 
-// spawnHelper (1.4.64): تشغيل المساعد — نقطة قابلة للتبديل في الاختبارات.
+// spawnHelper (1.4.64): تشغيل المساعد ، نقطة قابلة للتبديل في الاختبارات.
 var spawnHelper = spawnDetached
 
-// مهل المساعد — متغيّرات عشان الاختبارات تقدر تقصّرها.
+// مهل المساعد ، متغيّرات عشان الاختبارات تقدر تقصّرها.
 var (
 	stageReleaseWait = 60 * time.Second
 	stageMarkerWait  = 30 * time.Second
@@ -62,7 +62,7 @@ var (
 	startupPingWait  = 20 * time.Second
 )
 
-// updating: تحديث شغال دلوقتي — ممنوع أي جلسة تحكم جديدة.
+// updating: تحديث شغال دلوقتي ، ممنوع أي جلسة تحكم جديدة.
 var updating atomic.Bool
 
 var reVersion = regexp.MustCompile(`^\d+(\.\d+){1,3}$`)
@@ -97,7 +97,7 @@ func (m *Manifest) canonical() string {
 		b.WriteString("\n")
 	}
 	// v3 للمانيفست القديم بلا حقول القناة (يفضل يتحقق زي ما هو)،
-	// وv4 لما يكون فيه مفتاح قناة — فالتوقيع بيغطي الحقلين الجديدين.
+	// وv4 لما يكون فيه مفتاح قناة ، فالتوقيع بيغطي الحقلين الجديدين.
 	if m.ChanPub != "" || m.ResPub != "" {
 		b.WriteString("ltb-update-v4\n")
 		w("version", m.Version)
@@ -434,7 +434,7 @@ func downloadUpdate(m *Manifest, dst string) error {
 	closeErr := f.Close()
 	if copyErr != nil {
 		os.Remove(tmp)
-		return fmt.Errorf("انقطع التنزيل — جرّب تاني، ولو اتكرر فالشبكة مش مستقرة")
+		return fmt.Errorf("انقطع التنزيل ، جرّب تاني، ولو اتكرر فالشبكة مش مستقرة")
 	}
 	if closeErr != nil {
 		os.Remove(tmp)
@@ -514,7 +514,7 @@ type updatePlan struct {
 
 func updateDir() string { return filepath.Join(dataDirPath(), "update") }
 
-// stageDir: 1.4.32 — مجلد المساعد بقى في ProgramData (مجلد الإداريين بس).
+// stageDir: 1.4.32 ، مجلد المساعد بقى في ProgramData (مجلد الإداريين بس).
 // ليه: المساعد نسخة من البرنامج بيتشغّل مرفوع. لو اتحضّر في مجلد المستخدم،
 // أي عملية غير مرفوعة تقدر تستبدله قبل التشغيل → رفع صلاحيات محلي. ProgramData
 // بيتكتب من الإداريين بس، فالباب ده اتقفل. ولو ProgramData مش موجود (غير ويندوز)
@@ -551,7 +551,7 @@ func writePlan(m *Manifest, newExe, curExe string) (string, error) {
 	return planPath(), nil
 }
 
-// updateResult: نتيجة المساعد — بتتقرا وتعرض للمستخدم، ممنوع الفشل الصامت.
+// updateResult: نتيجة المساعد ، بتتقرا وتعرض للمستخدم، ممنوع الفشل الصامت.
 type updateResult struct {
 	OK      bool   `json:"ok"`
 	Version string `json:"version,omitempty"`
@@ -597,9 +597,9 @@ func fileSHA256(path string) (string, error) {
 
 // checkCurExe: البرنامج مش جوه مجلد التحديث. الاسم مش شرط (1.4.10):
 // المتصفح بينزّل الملف باسم «LaptopToolbox (1).exe»، وكان الاسم بيرفض
-// التحديث الذاتي من غير سبب حقيقي — الاستبدال بيمشي على مسار الملف نفسه،
+// التحديث الذاتي من غير سبب حقيقي ، الاستبدال بيمشي على مسار الملف نفسه،
 // والأمان جاي من توقيع المانيفست والبصمة مش من الاسم.
-// exePathOf: نقطة قراءة مسار الملف الشغال — بتتبدل في الاختبارات.
+// exePathOf: نقطة قراءة مسار الملف الشغال ، بتتبدل في الاختبارات.
 var exePathOf = os.Executable
 
 // checkPlanExe (1.4.11): الفحص اللي بيمشي جوه المساعد. المساعد بيشتغل من
@@ -670,7 +670,7 @@ func stageVerdict(pl updatePlan, now time.Time, current string) (*Manifest, erro
 	dec := json.NewDecoder(strings.NewReader(string(pl.Manifest)))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&m); err != nil {
-		return nil, fmt.Errorf("مانيفست المساعد غير صالح — رُفض قبل أي تنفيذ")
+		return nil, fmt.Errorf("مانيفست المساعد غير صالح ، رُفض قبل أي تنفيذ")
 	}
 	if err := verifyManifest(&m, now, current); err != nil {
 		return nil, err
@@ -729,11 +729,11 @@ func helperBeatPath() string { return filepath.Join(updateDir(), "helper-started
 // يتحقق بنفسه (توقيع + هاش + مسارات)، يستبدل، يشغّل، ويستنى العلامة، وإلا يرجع.
 // كل مخرج هنا بيكتب نتيجة ويشغّل نسخة، ومفيش ادعاء نجاح من غير تحقق.
 func runUpdateStage(now time.Time, current string) error {
-	// R2: أول حاجة — إشارة «بدأت». البرنامج مستنيها قبل ما يقفل نفسه.
+	// R2: أول حاجة ، إشارة «بدأت». البرنامج مستنيها قبل ما يقفل نفسه.
 	_ = os.MkdirAll(updateDir(), 0o700)
 	_ = os.WriteFile(helperBeatPath(), []byte(time.Now().Format(time.RFC3339)), 0o600)
 
-	// Q3: ممنوع نشغّل مسار مش متحقق منه — نفس فحص مسار البرنامج الحالي.
+	// Q3: ممنوع نشغّل مسار مش متحقق منه ، نفس فحص مسار البرنامج الحالي.
 	spawnIfOK := func(p string) string {
 		if p != "" && checkPlanExe(p) == nil {
 			return p
@@ -753,7 +753,7 @@ func runUpdateStage(now time.Time, current string) error {
 	// 1.4.32: البرنامج بقى شغال مرفوع دايمًا، فالتحديث لازم يشتغل من نسخة مرفوعة.
 	// الحماية اللي كانت بتبرر الرفض (المساعد في مجلد المستخدم، ممكن يُستبدل بين
 	// الكتابة والتشغيل) اتحلّت من مكانها: المساعد بقى في ProgramData (كتابة
-	// الإداريين بس) وبيتأكد بالبصمة قبل التشغيل — شوف stageHelperPath/copySelfVerified.
+	// الإداريين بس) وبيتأكد بالبصمة قبل التشغيل ، شوف stageHelperPath/copySelfVerified.
 	b, err := os.ReadFile(planPath())
 	if err != nil {
 		return fail("لا توجد خطة تحديث صالحة: "+err.Error(), "old_running", spawnIfOK(stageFallbackExe))
@@ -793,7 +793,7 @@ func runUpdateStage(now time.Time, current string) error {
 	}
 	_ = os.Remove(old)
 	if err := waitRename(curExe, old, stageReleaseWait); err != nil {
-		// 1.4.43: البرنامج القديم لسه ماسك الملف — بنقولها بالعربي وبأمر الإغلاق،
+		// 1.4.43: البرنامج القديم لسه ماسك الملف ، بنقولها بالعربي وبأمر الإغلاق،
 		// مش «لم يُغلق في الوقت المتوقع» وخلاص.
 		return fail("البرنامج القديم لسه شغال وماسك ملف البرنامج، فمقدرتش أستبدله. "+manualKillHint(0), "old_running", spawnIfOK(curExe))
 	}
@@ -855,15 +855,15 @@ func runUpdateStage(now time.Time, current string) error {
 	setUpdateFloor(m.Version)
 	// 1.3.19: النجاح بيتكتب «installed» مش «new_running». «new_running» معناها
 	// «نسخة جديدة شغالة ومفيش رجوع»، واللوحة كانت بتقراها كفشل وتقول للمستخدم
-	// «أغلق البرنامج وافتحه» وهو أصلًا على أحدث نسخة — بانر متناقض.
+	// «أغلق البرنامج وافتحه» وهو أصلًا على أحدث نسخة ، بانر متناقض.
 	writeResult(updateResult{OK: true, Version: m.Version, State: "installed"})
-	// 1.4.90: علامة إن التحديث خلص — عشان النسخة الجديدة تقول على الشاشة
+	// 1.4.90: علامة إن التحديث خلص ، عشان النسخة الجديدة تقول على الشاشة
 	// إن القناة اشتغلت بعده، بدل سكوت المستخدم مايعرفش سببه.
 	writeAfterUpdateMarker(m.Version)
 	return nil
 }
 
-// registerUpdateResult: نتيجة آخر تحديث — بتتعرض مرة واحدة، وبعدها الملف بيتمسح.
+// registerUpdateResult: نتيجة آخر تحديث ، بتتعرض مرة واحدة، وبعدها الملف بيتمسح.
 func registerUpdateResult(mux *http.ServeMux) {
 	mux.HandleFunc("/api/update/result", guard(func(w http.ResponseWriter, r *http.Request) {
 		if res, ok := readResult(); ok {
@@ -896,7 +896,7 @@ func staleUpdateResult(cur string, r updateResult) bool {
 }
 
 // rollback: بيقفل النسخة الجديدة (لو هي فعلًا)، بعدين يرجّع القديمة بمحاولات
-// متكررة، والحكم النهائي هو الهاش على القرص — مش نتيجة kill.
+// متكررة، والحكم النهائي هو الهاش على القرص ، مش نتيجة kill.
 // بيرجّع (نجح، سبب الفشل).
 func rollback(oldExe, curExe, oldSHA string, pid int) (bool, string) {
 	// R8: نتأكد إن الـPID ده فعلًا النسخة الجديدة قبل أي kill.
@@ -928,7 +928,7 @@ func rollback(oldExe, curExe, oldSHA string, pid int) (bool, string) {
 	return true, ""
 }
 
-// procImageOf: نقطة قراءة مسار العملية — بتتبدل في الاختبارات.
+// procImageOf: نقطة قراءة مسار العملية ، بتتبدل في الاختبارات.
 var procImageOf = procImagePath
 
 func samePath(a, b string) bool {
@@ -952,7 +952,7 @@ func killAndWait(pid int) bool {
 	return true
 }
 
-// swapBack: نقطة الاستبدال وقت الرجوع — بتتبدل في الاختبارات.
+// swapBack: نقطة الاستبدال وقت الرجوع ، بتتبدل في الاختبارات.
 var swapBack = func(oldExe, curExe string) error {
 	if err := os.Remove(curExe); err != nil {
 		return err
@@ -960,7 +960,7 @@ var swapBack = func(oldExe, curExe string) error {
 	return os.Rename(oldExe, curExe)
 }
 
-// cleanupUpdateBinaries: بيتنادى في بداية كل تشغيل عادي — ملفات المساعد بس.
+// cleanupUpdateBinaries: بيتنادى في بداية كل تشغيل عادي ، ملفات المساعد بس.
 // ممنوع يلمس plan.json (النسخة الجديدة بتقراه عشان تكتب علامة النجاح) ولا helper-started.txt.
 func cleanupUpdateBinaries() {
 	_ = os.Remove(filepath.Join(updateDir(), "updater.exe"))
@@ -1013,7 +1013,7 @@ func copySelfVerified(cur, dst string) error {
 	return nil
 }
 
-// stagedHelperOK: التحقق الحقيقي قبل تشغيل المساعد — بصمة الملف المحضّر لازم
+// stagedHelperOK: التحقق الحقيقي قبل تشغيل المساعد ، بصمة الملف المحضّر لازم
 // تساوي بصمة النسخة الشغالة بالظبط. copySelfVerified بيتأكد من النسخ وقت
 // الكتابة؛ الدالة دي بتعيد الفحص لحظة التشغيل، فلو أي حاجة غيّرت الملف بعد
 // التحضير (أو حطت ملف تاني مكانه) مفيش تشغيل خالص.
@@ -1053,7 +1053,7 @@ func registerUpdate(mux *http.ServeMux) {
 			}
 			logEv("update-check-fail", map[string]any{"stage": stage, "why": err.Error()})
 			js(w, map[string]any{"ok": false, "stage": stage, "why": err.Error() +
-				" — البرنامج شغال، والمشكلة في خادم التحديث. جرّب تاني بعد شوية."})
+				" ، البرنامج شغال، والمشكلة في خادم التحديث. جرّب تاني بعد شوية."})
 			return
 		}
 		if err := verifyManifest(m, time.Now(), version); err != nil {
@@ -1088,7 +1088,7 @@ func registerUpdate(mux *http.ServeMux) {
 }
 
 // selfUpdate: مسار التحديث الذاتي مرة واحدة، بيستخدمه زر «تحديث» وأمر القناة.
-// بيرجّع رقم النسخة الجديدة. مفيش أي إغلاق للبرنامج جوه الدالة دي — كل مستدعي
+// بيرجّع رقم النسخة الجديدة. مفيش أي إغلاق للبرنامج جوه الدالة دي ، كل مستدعي
 // بيبلّغ نتيجته الأول، وبعدين يقفل.
 func selfUpdate(now time.Time) (string, error) {
 	// 1.3.47: القفل بيتظبط قبل أول بايت تنزيل، مش بعده. زمان ضغطة تانية (أو
@@ -1111,7 +1111,7 @@ var selfUpdateLockedFn = selfUpdateLocked
 func selfUpdateLocked(now time.Time) (string, error) {
 	// 1.4.32: التحديث الذاتي مسموح والبرنامج مرفوع. الأمان بقى في مكان
 	// المساعد (ProgramData محمي) وفي التحقق من بصمته قبل التنفيذ، مش في رفض
-	// التحديث — الرفض ده كان بيحبس المستخدم على نسخة قديمة.
+	// التحديث ، الرفض ده كان بيحبس المستخدم على نسخة قديمة.
 	if remoteBusy() {
 		return "", errors.New("هناك جلسة تحكم من الهاتف جارية. أغلقها أولًا ثم حدّث.")
 	}
@@ -1143,7 +1143,7 @@ func selfUpdateLocked(now time.Time) (string, error) {
 	}
 	_ = os.Remove(resultPath())
 	// من هنا ممنوع أي جلسة تحكم جديدة، والمستمع بيتقفل قبل الاستبدال.
-	// (القفل مرفوع من أول الدالة — السطر ده للتأكيد بس.)
+	// (القفل مرفوع من أول الدالة ، السطر ده للتأكيد بس.)
 	rStop("update")
 	if remoteBusy() {
 		updating.Store(false)
@@ -1162,7 +1162,7 @@ func selfUpdateLocked(now time.Time) (string, error) {
 		cleanupUpdateDir()
 		return "", errors.New("لا أستطيع تجهيز المساعد: " + err.Error())
 	}
-	// 1.4.32: إعادة تحقق قبل التشغيل — مش بس وقت النسخ.
+	// 1.4.32: إعادة تحقق قبل التشغيل ، مش بس وقت النسخ.
 	if err := stagedHelperOK(helper, cur); err != nil {
 		updating.Store(false)
 		cleanupUpdateDir()
@@ -1191,7 +1191,7 @@ func hostOf(u string) string {
 	return s
 }
 
-// writeStartupMarker: بعد التحديث، النسخة الجديدة بتكتب العلامة اللي المساعد مستنيها —
+// writeStartupMarker: بعد التحديث، النسخة الجديدة بتكتب العلامة اللي المساعد مستنيها ،
 // بس لو اللوحة ردت رد ناجح (2xx، و204 مقبولة). بتشتغل في الخلفية عشان ما توقفش البرنامج.
 func writeStartupMarker(port int) {
 	b, err := os.ReadFile(planPath())
@@ -1236,12 +1236,12 @@ func writeStartupMarker(port int) {
 		}
 		_ = os.MkdirAll(dir, 0o700)
 		_ = os.WriteFile(mk, []byte(time.Now().Format(time.RFC3339)), 0o600)
-		// الخطة خلصت شغلها بعد ما العلامة اتكتبت — بنمسحها هنا كمان.
+		// الخطة خلصت شغلها بعد ما العلامة اتكتبت ، بنمسحها هنا كمان.
 		_ = os.Remove(plan)
 	}()
 }
 
-// ---- ت٢ (مراجعة أنيسة): فحص تحديث في الخلفية كل ٦ ساعات — إشعار بس ----
+// ---- ت٢ (مراجعة أنيسة): فحص تحديث في الخلفية كل ٦ ساعات ، إشعار بس ----
 //
 // مفيش تنزيل ومفيش تثبيت من الفحص ده. الطلب الوحيد اللي بيطلع هو GET للمانيفست
 // نفسه: مفيش معرّف جهاز، مفيش باراميترز، مفيش هيدرز زيادة.
@@ -1306,7 +1306,7 @@ func checkUpdateOnce(now time.Time) (updateNotice, error) {
 	return n, nil
 }
 
-// startUpdateChecker: الفحص الدوري. أي فشل بيتسجل وبس — مفيش أي أثر على المستخدم.
+// startUpdateChecker: الفحص الدوري. أي فشل بيتسجل وبس ، مفيش أي أثر على المستخدم.
 func startUpdateChecker() {
 	go func() {
 		t := time.NewTimer(updateCheckFirst)
@@ -1321,7 +1321,7 @@ func startUpdateChecker() {
 	}()
 }
 
-// registerUpdateNotice: الإشعار اللي الواجهة بتقراه — قراءة بس.
+// registerUpdateNotice: الإشعار اللي الواجهة بتقراه ، قراءة بس.
 func registerUpdateNotice(mux *http.ServeMux) {
 	mux.HandleFunc("/api/update/notice", guard(func(w http.ResponseWriter, r *http.Request) {
 		pw := pathWarning()

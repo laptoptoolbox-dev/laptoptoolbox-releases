@@ -46,10 +46,10 @@ func TestPlanBackupRefusesForbiddenVolume(t *testing.T) {
 	src := base
 	p := planBackup([]string{src}, `D:\Backups`, time.Now())
 	if p.Blocked == "" || !strings.Contains(p.Blocked, "مستثنى") {
-		t.Fatalf("planBackup ما رفضش القرص المستثنى — %q", p.Blocked)
+		t.Fatalf("planBackup ما رفضش القرص المستثنى ، %q", p.Blocked)
 	}
 	if p.DstDir != "" {
-		t.Fatalf("planBackup بنى مسار نسخة على قرص ممنوع — %q", p.DstDir)
+		t.Fatalf("planBackup بنى مسار نسخة على قرص ممنوع ، %q", p.DstDir)
 	}
 }
 

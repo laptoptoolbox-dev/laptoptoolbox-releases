@@ -28,7 +28,7 @@ func Test1452GateAdoptsExistingPoint(t *testing.T) {
 	asked := time.Duration(0)
 	existingRestorePointFn = func(maxAge time.Duration) (restorePointInfo, bool) {
 		asked = maxAge
-		return restorePointInfo{Seq: 12, Name: "LaptopToolbox 1.4.45 — 2026-12-16 21:32", Created: "2026-12-16 21:32"}, true
+		return restorePointInfo{Seq: 12, Name: "LaptopToolbox 1.4.45 ، 2026-12-16 21:32", Created: "2026-12-16 21:32"}, true
 	}
 
 	ok, why := restoreGateForBoot()

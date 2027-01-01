@@ -154,7 +154,7 @@ func TestAdminItemRoutesToHelperFirst(t *testing.T) {
 		t.Fatal("مش لاقي مسار الرفض")
 	}
 	if iHelper > iRefuse {
-		t.Fatal("التحويل للجلسة بعد الرفض — مش هيتنفّذ")
+		t.Fatal("التحويل للجلسة بعد الرفض ، مش هيتنفّذ")
 	}
 	if !strings.Contains(src, "helperLive(info, time.Now())") {
 		t.Fatal("لازم يتأكد إن الجلسة لسه حيّة قبل ما يبعت")

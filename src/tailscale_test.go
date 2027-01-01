@@ -197,7 +197,7 @@ func TestLogIPHidesTailnet(t *testing.T) {
 func fakeTS(t *testing.T, statusBody, whoisBody string, statusExit int) string {
 	t.Helper()
 	if runtime.GOOS == "windows" {
-		t.Skip("السكربت الوهمي بيتكتب sh — على ويندوز مفيش sh، فالمسار ده مش بيتختبر هنا")
+		t.Skip("السكربت الوهمي بيتكتب sh ، على ويندوز مفيش sh، فالمسار ده مش بيتختبر هنا")
 	}
 	dir := t.TempDir()
 	sp := filepath.Join(dir, "status.json")

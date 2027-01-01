@@ -129,7 +129,7 @@ var (
 )
 
 // parseSSUCatalogRows: صفوف حزم الـSSU من صفحة بحث الكتالوج. العنوان من نفس
-// الصف، والمعرّف من زر التنزيل نفسه — لا تخمين.
+// الصف، والمعرّف من زر التنزيل نفسه ، لا تخمين.
 func parseSSUCatalogRows(page string) []catalogRow {
 	var out []catalogRow
 	for _, tr := range strings.Split(page, "<tr") {
@@ -193,7 +193,7 @@ func pickSSURow(rows []catalogRow, phrase string) (catalogRow, bool, string) {
 	return best, true, ""
 }
 
-// ssuNormTitle: توحيد شكل العنوان قبل المقارنة — الكتالوج يكتب
+// ssuNormTitle: توحيد شكل العنوان قبل المقارنة ، الكتالوج يكتب
 // «Windows 11, version 24H2» بفاصلة وبحروف صغيرة، ولا يصح أن تفشل المقارنة بسببها.
 func ssuNormTitle(s string) string {
 	s = strings.ToLower(s)
@@ -222,7 +222,7 @@ func parseSSUDialog(page string) (url, digest, name string) {
 	return
 }
 
-// sha1Base64: بصمة SHA-1 بترميز base64 — نفس ترميز الكتالوج.
+// sha1Base64: بصمة SHA-1 بترميز base64 ، نفس ترميز الكتالوج.
 func sha1Base64(path string) (string, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -280,7 +280,7 @@ func ssuInstallCodeOK(code int) (ok, reboot bool) {
 	return false, false
 }
 
-// ssuNotApplicable: كود «الحزمة غير منطبقة» — يعني عادة أن الـSSU المثبت
+// ssuNotApplicable: كود «الحزمة غير منطبقة» ، يعني عادة أن الـSSU المثبت
 // أحدث أو مساوٍ للمطلوب، فلا شيء يُثبَّت ولا شيء يُرجَع.
 func ssuNotApplicable(code int) bool {
 	const e = 2148468766 // 0x800F081E
@@ -388,7 +388,7 @@ func ssuSelfHeal(s ssuFixSeams, kb string) ssuFixReport {
 		return r
 	}
 	r.ArtifactKB, r.ArtifactTitle, r.ArtifactURL, r.ArtifactSize = art.KB, art.Title, art.URL, art.CatalogSize
-	r.step("الكتالوج: " + art.Title + " — الحجم " + strconv.FormatInt(art.CatalogSize, 10) + " بايت")
+	r.step("الكتالوج: " + art.Title + " ، الحجم " + strconv.FormatInt(art.CatalogSize, 10) + " بايت")
 
 	path, err := s.Download(art, lcuDir())
 	if err != nil {
@@ -425,7 +425,7 @@ func ssuSelfHeal(s ssuFixSeams, kb string) ssuFixReport {
 		return r
 	}
 
-	// اسم حزمة الـSSU قبل التثبيت — يُسجَّل للتقرير فقط، ولا يُستخدم في أي إزالة
+	// اسم حزمة الـSSU قبل التثبيت ، يُسجَّل للتقرير فقط، ولا يُستخدم في أي إزالة
 	// لأن البرنامج لا يمسح حزم SSU في أي حال.
 	pkgBefore := ""
 	if s.SSUPkg != nil {
@@ -438,7 +438,7 @@ func ssuSelfHeal(s ssuFixSeams, kb string) ssuFixReport {
 	instOK, reboot := ssuInstallCodeOK(code)
 	installedSomething := instOK
 	if !instOK && ssuNotApplicable(code) {
-		instOK = true // لا شيء جديد، والموجود أحدث أو مساوٍ — ليس فشلًا.
+		instOK = true // لا شيء جديد، والموجود أحدث أو مساوٍ ، ليس فشلًا.
 		installedSomething = false
 	}
 	if !instOK {
@@ -496,7 +496,7 @@ func firstOutNote(out string) string {
 	if len(out) > 160 {
 		out = out[:160] + "…"
 	}
-	return " — " + out
+	return " ، " + out
 }
 
 func yesNo(b bool) string {
@@ -516,7 +516,7 @@ func ssuFixText(r ssuFixReport) string {
 	case "needs-reboot":
 		return "الـSSU اتثبت، والخطوة اللي فاضلة إعادة تشغيل الجهاز. البرنامج مابيمسحش أي حزمة."
 	case "needs-manual":
-		return "الـSSU اتثبت، وإعادة المحاولة لسه بتفشل — محتاج تدخل يدوي. البرنامج مابيمسحش أي حزمة SSU."
+		return "الـSSU اتثبت، وإعادة المحاولة لسه بتفشل ، محتاج تدخل يدوي. البرنامج مابيمسحش أي حزمة SSU."
 	case "blocked":
 		return "لم يُثبَّت شيء: " + r.Why
 	}
@@ -530,8 +530,8 @@ var ssuFixDefault func() ssuFixSeams
 var ssuFixSeamsFor func(kb string) ssuFixSeams
 
 // registerSSUFix: مسارات الإصلاح الذاتي.
-// GET  /api/ssu/fix/plan — قراءة فقط: النسخة واللازم والسبب.
-// POST /api/ssu/fix       — الإصلاح الكامل، ويشترط confirm=1 وصلاحية مدير.
+// GET  /api/ssu/fix/plan ، قراءة فقط: النسخة واللازم والسبب.
+// POST /api/ssu/fix       ، الإصلاح الكامل، ويشترط confirm=1 وصلاحية مدير.
 func registerSSUFix(mux *http.ServeMux) {
 	mux.HandleFunc("/api/ssu/fix/plan", guard(func(w http.ResponseWriter, r *http.Request) {
 		kb := strings.TrimSpace(r.URL.Query().Get("kb"))

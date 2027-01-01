@@ -1,6 +1,6 @@
 package main
 
-// 1.3.41: قراءة Microsoft Release Health للمقارنة — قراءة بس.
+// 1.3.41: قراءة Microsoft Release Health للمقارنة ، قراءة بس.
 //
 // قاعدة: مفيش إصدار ويندوز مكتوب في الكود. بنقرا الجدول الرسمي وقت التشغيل،
 // وبنقارن نسخة الجهاز بالصف بتاعها. لو القراءة فشلت بنقول «مش مقروء» ومش
@@ -96,7 +96,7 @@ func atoiSafe(s string) int {
 	return n
 }
 
-// newestGA: أحدث إصدار منشور في قناة GA — بأحدث تاريخ إتاحة، مش بأكبر بناء.
+// newestGA: أحدث إصدار منشور في قناة GA ، بأحدث تاريخ إتاحة، مش بأكبر بناء.
 func newestGA(rows []rhRow) (rhRow, bool) {
 	var best rhRow
 	found := false

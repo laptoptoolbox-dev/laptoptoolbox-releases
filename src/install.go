@@ -61,7 +61,7 @@ func downloadsDir() string {
 var allowedOpenHosts = []string{"microsoft.com", "aka.ms", "support.microsoft.com"}
 
 // safeExternalURL: https بس، ونطاق من القائمة (أو نطاق فرعي منه). أي حاجة تانية
-// بترجع false — يعني مفيش file:// ولا http:// ولا مسار محلي يتفتح.
+// بترجع false ، يعني مفيش file:// ولا http:// ولا مسار محلي يتفتح.
 func safeExternalURL(u string) bool {
 	p, err := neturl.Parse(u)
 	if err != nil || p.Scheme != "https" || p.Host == "" {
@@ -208,7 +208,7 @@ func registerInstall(mux *http.ServeMux) {
 		js(w, map[string]any{"ok": true, "url": u})
 	}))
 
-	// تقرير التوافق وترشيح النسخة — قراءة بس، من غير أي تغيير في الجهاز.
+	// تقرير التوافق وترشيح النسخة ، قراءة بس، من غير أي تغيير في الجهاز.
 	mux.HandleFunc("/api/install/advice", guard(func(w http.ResponseWriter, r *http.Request) {
 		logEv("install-advice", nil)
 		js(w, collectInstallAdvice())

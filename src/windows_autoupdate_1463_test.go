@@ -3,12 +3,12 @@
 package main
 
 // 1.4.63 (طلب سبكي، عن طريق main): إثبات التحديث من غير أي ضغطة على ويندوز
-// حقيقي — بالبرنامج الحقيقي، مش محاكاة.
+// حقيقي ، بالبرنامج الحقيقي، مش محاكاة.
 //
 // الحالتان اللي مطلوبين:
 //  ١) البرنامج مقفول: المساعد بيستبدل الملف وبيشغّل النسخة الجديدة.
 //  ٢) البرنامج شغال وماسك ملفه: المساعد بيستنى لحد ما الملف يتحرر، وبعدها
-//     بيستبدل — من غير ما يفشل ومن غير ما يحتاج ضغطة.
+//     بيستبدل ، من غير ما يفشل ومن غير ما يحتاج ضغطة.
 //
 // الاسم مطابق لخطوة الـworkflow الموجودة (-run TestWindowsInstallReaders) عشان
 // يشتغل على windows-latest من غير أي تعديل في الـworkflow.
@@ -90,7 +90,7 @@ func TestWindowsInstallReadersAutoUpdate(t *testing.T) {
 
 	// runUpdateStage هي نفس الكود اللي بيشتغل في المساعد: تحقق، استبدال، بصمة،
 	// نتيجة. بنشغّلها هنا في العملية نفسها عشان المفتاح العام بتاع الاختبار
-	// يبقى هو المستخدم — المساعد في عملية منفصلة بيقرا المفتاح المدمج في الإنتاج.
+	// يبقى هو المستخدم ، المساعد في عملية منفصلة بيقرا المفتاح المدمج في الإنتاج.
 	run := func(t *testing.T, lockFile bool) {
 		t.Helper()
 		dir := filepath.Join(work, "data-"+strconv.FormatBool(lockFile))
@@ -129,7 +129,7 @@ func TestWindowsInstallReadersAutoUpdate(t *testing.T) {
 			time.Sleep(3 * time.Second)
 			select {
 			case <-done:
-				t.Fatal("الاستبدال خلص والملف لسه ممسوك — المفروض يستنى")
+				t.Fatal("الاستبدال خلص والملف لسه ممسوك ، المفروض يستنى")
 			default:
 			}
 			syscall.CloseHandle(held)
@@ -158,7 +158,7 @@ func TestWindowsInstallReadersAutoUpdate(t *testing.T) {
 	t.Run("running", func(t *testing.T) { run(t, true) })
 }
 
-// lockAsImage: بيفتح الملف زي ما ويندوز بيفتح صورة برنامج شغال — مشاركة قراءة
+// lockAsImage: بيفتح الملف زي ما ويندوز بيفتح صورة برنامج شغال ، مشاركة قراءة
 // بس، من غير مشاركة حذف. فالقراءة بتنجح، والتسمية بتفشل لحد ما المقبض يتقفل.
 func lockAsImage(t *testing.T, p string) syscall.Handle {
 	t.Helper()

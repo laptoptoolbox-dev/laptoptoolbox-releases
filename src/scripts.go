@@ -9,7 +9,7 @@ import (
 )
 
 // طبقة القياس (1.3.38، وكود الفهرس الميت اتشال في 1.3.39): كل قياس PowerShell نسخته مدمجة في الـexe، والبصمة
-// المتوقعة لكل واحد مضمّنة هنا في الكود — مش في ملف على القرص.
+// المتوقعة لكل واحد مضمّنة هنا في الكود ، مش في ملف على القرص.
 // قبل كده كانت البصمة بتتقري من dataDir/scripts/index.json، وأي حد يقدر يكتب
 // في مجلد بيانات البرنامج كان يقدر يوجّه البرنامج لسكربت تاني. اتشال خلاص.
 
@@ -45,14 +45,14 @@ func probeScript(key string) (string, string) {
 	return embedded, "embedded"
 }
 
-// patchScript: اتشال في 1.3.38 — تعديل سكربت القياس بقى بإصدار جديد بس،
+// patchScript: اتشال في 1.3.38 ، تعديل سكربت القياس بقى بإصدار جديد بس،
 // عشان البصمات تفضل جوه الـexe الموقّع مش في ملف على القرص.
 func patchScript(c *command) (map[string]any, error) {
 	return nil, errors.New("تعديل سكربتات القياس اتشال: البصمات بقت جوه البرنامج، والتعديل بييجي بإصدار جديد")
 }
 
 // س٤ (مراجعة أنيسة): الباتش بيتنفّذ PowerShell على جهاز المستخدم، فمينفعش
-// يبقى نص حر. القائمة هنا ثابتة في الكود — مفيش أمر يوسّعها (لا config ولا أمر موقّع).
+// يبقى نص حر. القائمة هنا ثابتة في الكود ، مفيش أمر يوسّعها (لا config ولا أمر موقّع).
 var allowedPSCommands = map[string]bool{
 	"get-ciminstance": true, "get-winevent": true, "get-physicaldisk": true,
 	"get-process": true, "get-counter": true, "get-date": true, "get-item": true,

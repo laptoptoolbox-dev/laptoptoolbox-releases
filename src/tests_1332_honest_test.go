@@ -91,7 +91,7 @@ func TestDelivoptIsUnitItem(t *testing.T) {
 }
 
 // TestRealTempPathIsUsed: مسار TEMP الفعلي على الجهاز بيتقاس ويتحذف،
-// طالما آمن — مش لازم يبقى %LOCALAPPDATA%\Temp بالحرف.
+// طالما آمن ، مش لازم يبقى %LOCALAPPDATA%\Temp بالحرف.
 func TestRealTempPathIsUsed(t *testing.T) {
 	base := t.TempDir()
 	real := filepath.Join(base, "MyOwnTemp")

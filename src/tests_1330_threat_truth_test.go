@@ -87,7 +87,7 @@ func TestThreatRemovalVerdict(t *testing.T) {
 }
 
 // TestThreatRemoveRouteUsesSingleItemSession: الجلسة بتتقفل بعد البند الواحد،
-// زي ما سبكي طلب — مش تفضل مفتوحة ١٠ دقايق.
+// زي ما سبكي طلب ، مش تفضل مفتوحة ١٠ دقايق.
 func TestThreatRemoveRouteUsesSingleItemSession(t *testing.T) {
 	src := readFileOrFail(t, "threat_remove_route.go")
 	if !strings.Contains(src, "helperStart(true, 60*time.Second)") {

@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-// lockExclusive: بيفتح الملف بمقبض مشاركة صفر — نفس اللي بيحصل لما برنامج
+// lockExclusive: بيفتح الملف بمقبض مشاركة صفر ، نفس اللي بيحصل لما برنامج
 // تاني يكون فاتح الملف ويقفله في وش الحذف.
 func lockExclusive(t *testing.T, p string) syscall.Handle {
 	t.Helper()
@@ -71,7 +71,7 @@ func TestWindowsInstallReadersCleanerSkips(t *testing.T) {
 	addCleanRow(free, 512*1024, true, rowDeleted, "")
 	rerr := os.Remove(locked)
 	if rerr == nil {
-		t.Fatal("الملف المقفول اتمسح — القفل مش شغال")
+		t.Fatal("الملف المقفول اتمسح ، القفل مش شغال")
 	}
 	why := cleanSkipWhy(rerr)
 	if why == "" || strings.Contains(why, "Access is denied") || strings.Contains(why, "The process") {
@@ -108,7 +108,7 @@ func TestWindowsInstallReadersCleanerSkips(t *testing.T) {
 	t.Logf("REAL-WINDOWS clean-skips n=%v name=%v mb=%v why=%q", out["n"], it["name"], it["mb"], it["why"])
 }
 
-// 1.4.61: أخذ الملكية ثم الحذف على ويندوز حقيقي — مجلد مقفول فعليًا، عمره
+// 1.4.61: أخذ الملكية ثم الحذف على ويندوز حقيقي ، مجلد مقفول فعليًا، عمره
 // أكتر من ساعة، جوه مجلد المؤقتات. لازم يتمسح ويتسجل كـ«اتمسح».
 func TestWindowsInstallReadersOwnLockedTemp(t *testing.T) {
 	if os.Getenv("LTB_WIN_READERS") != "1" {
@@ -131,8 +131,8 @@ func TestWindowsInstallReadersOwnLockedTemp(t *testing.T) {
 	if err := os.Chtimes(locked, old, old); err != nil {
 		t.Fatalf("مش قادر أعدّل الوقت: %v", err)
 	}
-	// بنقفل القراءة على المجلد للمستخدم العادي — نفس حالة مجلدات المثبّتات.
-	// deny للمستخدم الحالي بس — زي مجلد مثبّت اتقفل في وش المستخدم، مش deny
+	// بنقفل القراءة على المجلد للمستخدم العادي ، نفس حالة مجلدات المثبّتات.
+	// deny للمستخدم الحالي بس ، زي مجلد مثبّت اتقفل في وش المستخدم، مش deny
 	// على Everyone (ده بيمنع المدير كمان، وده مش اللي بيحصل في الحقيقة).
 	user := os.Getenv("USERNAME")
 	if user == "" {

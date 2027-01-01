@@ -1,6 +1,6 @@
 package main
 
-// 1.4.63: التحديث من غير ضغطة — اللي بنحميه هنا هو قرار التطبيق: مبيطبّقش
+// 1.4.63: التحديث من غير ضغطة ، اللي بنحميه هنا هو قرار التطبيق: مبيطبّقش
 // والتحديث شغال، وبيطبّق لما الدنيا ساكنة.
 
 import (
@@ -14,7 +14,7 @@ func TestAutoUpdateDeferredWhilePanelActive(t *testing.T) {
 	lastPing.Store(time.Now().UnixNano())
 	t.Cleanup(func() { lastPing.Store(old) })
 	if why := autoUpdateBusyWhy(time.Now()); why == "" {
-		t.Fatal("اللوحة مفتوحة والتحديث مش مستني — لازم يستنى")
+		t.Fatal("اللوحة مفتوحة والتحديث مش مستني ، لازم يستنى")
 	}
 	lastPing.Store(time.Now().Add(-2 * autoUpdateIdle).UnixNano())
 	if why := autoUpdateBusyWhy(time.Now()); why != "" {

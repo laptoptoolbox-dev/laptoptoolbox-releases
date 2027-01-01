@@ -1,6 +1,6 @@
 package main
 
-// 1.4.54: اختبارات أمر «repair-last» — نتيجة آخر إصلاح/تحديث من السجل.
+// 1.4.54: اختبارات أمر «repair-last» ، نتيجة آخر إصلاح/تحديث من السجل.
 // الحالة اللي دفعت للبند: مسار إصلاح اشتغل، البرنامج قفل، ونتيجة sfc ضاعت.
 
 import (
@@ -91,7 +91,7 @@ func Test1454RepairLastShowsLCUFailure(t *testing.T) {
 	}
 }
 
-// ٥) سجل فاضي: «مفيش سجل» — مفيش اختراع نتيجة.
+// ٥) سجل فاضي: «مفيش سجل» ، مفيش اختراع نتيجة.
 func Test1454RepairLastEmpty(t *testing.T) {
 	line, ok := repairLastLine(nil)
 	if ok {
@@ -219,7 +219,7 @@ func Test1454RepairLastReadsRotatedLog(t *testing.T) {
 }
 
 // ١١) (مراجعة QA، قاعدة عامة) أي سطر حالة فيه مسار بيتنقّى: flowLine وrestoreLine
-// وsummaryText — مش repair-last بس.
+// وsummaryText ، مش repair-last بس.
 func Test1454AllStatusLinesScrubPaths(t *testing.T) {
 	leak := `open C:\Users\Ahmed\AppData\Local\LaptopToolbox\restore-ok.json: Access is denied`
 
@@ -240,7 +240,7 @@ func Test1454AllStatusLinesScrubPaths(t *testing.T) {
 	}
 }
 
-// ١٢) (مراجعة QA) التدوير بيسيب .1 و.2 و.3 — الإصلاح في app.log.2 لازم يتلاقى.
+// ١٢) (مراجعة QA) التدوير بيسيب .1 و.2 و.3 ، الإصلاح في app.log.2 لازم يتلاقى.
 func Test1454RepairLastReadsAllRotations(t *testing.T) {
 	dir := t.TempDir()
 	old := dataDirPath()

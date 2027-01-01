@@ -1,12 +1,12 @@
 package main
 
 // 1.4.24: سطر واحد بكل اللي محتاجينه لاتخاذ قرار تسطيب/ترقية ويندوز،
-// مقروء من الجهاز نفسه. أي حقل مش مقروء بيقول «مش مقروء» وسببه — مش صفر.
+// مقروء من الجهاز نفسه. أي حقل مش مقروء بيقول «مش مقروء» وسببه ، مش صفر.
 //
 // 1.4.25:
 //  1. الأحجام بتتكتب جيجا/ميجا. كانت بتطلع بالصيغة العلمية (4.126466048e+09)
 //     لأن fmt.Sprint على float64 بيطبع الرقم كده.
-//  2. اسم القرص مابيتطبعش أصلًا (بصمة جهاز) — النوع SSD/HDD ونظام التقسيم بس.
+//  2. اسم القرص مابيتطبعش أصلًا (بصمة جهاز) ، النوع SSD/HDD ونظام التقسيم بس.
 //  3. نص خطأ ويندوز بيتنضّف (UTF-8 صالح بس) وبيتحوّل لعربي بكوده،
 //     فمفيش حروف مشفّرة ولا إنجليزي خام في السطر.
 
@@ -16,7 +16,7 @@ import (
 	"strings"
 )
 
-// advClean: نص جاي من ويندوز — UTF-8 صالح بس، من غير حروف تحكم ولا مسافات مكررة.
+// advClean: نص جاي من ويندوز ، UTF-8 صالح بس، من غير حروف تحكم ولا مسافات مكررة.
 // حرف الاستبدال (U+FFFD) بيتشال كمان: معناه إن بايتات القراءة كانت مش UTF-8،
 // ومفيش داعي المستخدم يشوف مكانها علامات استفهام.
 func advClean(s string) string {
@@ -48,7 +48,7 @@ func advStr(d map[string]any, k string) string {
 	return s
 }
 
-// advNum: رقم مقروء فعلًا. صفر أو سالب أو مش رقم = مش مقروء — مفيش قيمة بتتخترع.
+// advNum: رقم مقروء فعلًا. صفر أو سالب أو مش رقم = مش مقروء ، مفيش قيمة بتتخترع.
 func advNum(d map[string]any, k string) (int64, bool) {
 	if d == nil {
 		return 0, false
@@ -112,7 +112,7 @@ func advBool(d map[string]any, k string) string {
 	return ""
 }
 
-// advBytes: حجم بصيغة مقروءة. الجيجا هنا ١٠٢٤ ميجا — نفس اللي ويندوز بيعرضه.
+// advBytes: حجم بصيغة مقروءة. الجيجا هنا ١٠٢٤ ميجا ، نفس اللي ويندوز بيعرضه.
 func advBytes(n int64) string {
 	switch {
 	case n >= 1<<30:
@@ -135,7 +135,7 @@ func advDiskType(s string) string {
 	return ""
 }
 
-// advNumAny: زي advNum بس الصفر قياس حقيقي (قرص فاضي تمامًا) — بيستخدم
+// advNumAny: زي advNum بس الصفر قياس حقيقي (قرص فاضي تمامًا) ، بيستخدم
 // للحقول اللي جاية من قراءة ويندوز مباشرة ومعاها علم OK.
 func advNumAny(d map[string]any, k string) (int64, bool) {
 	if d == nil {
@@ -152,7 +152,7 @@ func advNumAny(d map[string]any, k string) (int64, bool) {
 	return 0, false
 }
 
-// advDrivesLine (1.4.56): كل الأقراص بأحرفها ونوعها ومساحتها — قراءة Win32 مباشرة.
+// advDrivesLine (1.4.56): كل الأقراص بأحرفها ونوعها ومساحتها ، قراءة Win32 مباشرة.
 func advDrivesLine(d map[string]any) string {
 	var raw []any
 	switch v := d["Drives"].(type) {
@@ -204,7 +204,7 @@ func advDrivesLine(d map[string]any) string {
 	return "الأقراص: " + strings.Join(parts, " · ")
 }
 
-// advUnread: الحاجة اللي ما اتقاستش. في نتيجة جزئية بنقول «لسه بيتقري» —
+// advUnread: الحاجة اللي ما اتقاستش. في نتيجة جزئية بنقول «لسه بيتقري» ،
 // «مش مقروء» معناها إن القياس فشل، وده مش صحيح وهي لسه بتتقري (مراجعة QA).
 func advUnread(d map[string]any) string {
 	if d != nil {
@@ -215,7 +215,7 @@ func advUnread(d map[string]any) string {
 	return "مش مقروء"
 }
 
-// advDiskStates: حالات الأقراص الخمس من الملف المحفوظ — وقتها هو وقت القراءة،
+// advDiskStates: حالات الأقراص الخمس من الملف المحفوظ ، وقتها هو وقت القراءة،
 // مش وقت العرض. أي قرص مالوش سطر = «لم يبدأ».
 func advDiskStates() map[string]string {
 	p := loadDiskProgress()
@@ -279,7 +279,7 @@ func installAdviceLine(d map[string]any, why string) string {
 		}
 		b = append(b, s)
 	} else if e := advStr(d, "TpmErr"); e != "" {
-		b = append(b, "TPM: مش مقروء — "+firstN(errWhy(errors.New(e)), 90))
+		b = append(b, "TPM: مش مقروء ، "+firstN(errWhy(errors.New(e)), 90))
 	} else {
 		b = append(b, "TPM: "+advUnread(d))
 	}
@@ -293,7 +293,7 @@ func installAdviceLine(d map[string]any, why string) string {
 			if !ok {
 				continue
 			}
-			// 1.4.25: اسم القرص مابيتطبعش — نوعه ونظام تقسيمه بس.
+			// 1.4.25: اسم القرص مابيتطبعش ، نوعه ونظام تقسيمه بس.
 			t := advDiskType(advStr(m, "MediaType"))
 			if t == "" {
 				t = "النوع مش مقروء"
@@ -310,8 +310,8 @@ func installAdviceLine(d map[string]any, why string) string {
 	if line := advDrivesLine(d); line != "" {
 		b = append(b, line)
 	}
-	// 1.4.56 (مراجعة أنيسة): حالة كل قرص بالاسم — اتقاس / فشل القياس /
-	// لم يكتمل / جاري — من الملف المحفوظ، عشان اللي اتقاس يفضل ظاهر.
+	// 1.4.56 (مراجعة أنيسة): حالة كل قرص بالاسم ، اتقاس / فشل القياس /
+	// لم يكتمل / جاري ، من الملف المحفوظ، عشان اللي اتقاس يفضل ظاهر.
 	if states := advDiskStates(); len(states) > 0 {
 		keys := make([]string, 0, len(states))
 		for k := range states {
@@ -331,7 +331,7 @@ func installAdviceLine(d map[string]any, why string) string {
 		}
 	}
 	if h, ok := d["DiskHang"].([]string); ok && len(h) > 0 {
-		b = append(b, "قرص بطيء/معلّق: "+strings.Join(h, "، ")+" — القراءة اتوقفت عند السقف (مؤشر قرص متعب)")
+		b = append(b, "قرص بطيء/معلّق: "+strings.Join(h, "، ")+" ، القراءة اتوقفت عند السقف (مؤشر قرص متعب)")
 	}
 	if len(b) == 0 {
 		return "قراءة جهاز التسطيب رجعت فاضية"

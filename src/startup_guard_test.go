@@ -23,7 +23,7 @@ func TestStartupPanicMessageIsArabicAndPointsToLog(t *testing.T) {
 	}
 }
 
-// main() بيمسك أي panic ويكتبه في السجل — مفيش موت في صمت.
+// main() بيمسك أي panic ويكتبه في السجل ، مفيش موت في صمت.
 func TestMainCatchesStartupPanic(t *testing.T) {
 	src := readFileT(t, "main.go")
 	if !strings.Contains(src, "defer func() {") || !strings.Contains(src, "recover()") {

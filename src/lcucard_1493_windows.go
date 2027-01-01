@@ -19,7 +19,7 @@ var esuActivationIDs = map[string]string{
 	"83d49986-add3-41d7-ba33-87c7bfb5c0fb": "ESU سنة ٣",
 }
 
-// readESU: قراءة حالة الترخيص من WMI — بلا صلاحية مدير وبلا أي كتابة.
+// readESU: قراءة حالة الترخيص من WMI ، بلا صلاحية مدير وبلا أي كتابة.
 func readESU() esuInfo {
 	ids := []string{}
 	for id := range esuActivationIDs {

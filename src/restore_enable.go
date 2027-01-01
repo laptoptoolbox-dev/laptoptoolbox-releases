@@ -1,10 +1,10 @@
 package main
 
-// 1.4.44: تفعيل حماية النظام (System Protection) على قرص النظام — خطوة واحدة.
+// 1.4.44: تفعيل حماية النظام (System Protection) على قرص النظام ، خطوة واحدة.
 //
 // الترتيب ثابت: قراءة سياسة المجموعة الأول (قراءة بس)، ولو الحماية مقفولة
 // بسياسة بنقف وبنرجّع القيم بالحرف كدليل. لو مفيش سياسة: Enable-ComputerRestore،
-// وبعدها تأكيد حقيقي بأرقام المساحة المخصّصة من ويندوز نفسه — مش «نجحت» وخلاص.
+// وبعدها تأكيد حقيقي بأرقام المساحة المخصّصة من ويندوز نفسه ، مش «نجحت» وخلاص.
 
 import (
 	"strconv"
@@ -60,7 +60,7 @@ if($cguid -ne ''){
 // الحماية اتفعّلت هو أقصى مساحة مخصّصة (MaxSpace) على قرص النظام، مش المستخدمة.
 const restoreMaxSizePct = 5
 
-// restoreMaxSizeEnv: النسبة اللي بتتبعت للسكربت — مصدر واحد للرقم.
+// restoreMaxSizeEnv: النسبة اللي بتتبعت للسكربت ، مصدر واحد للرقم.
 func restoreMaxSizeEnv() string { return strconv.Itoa(restoreMaxSizePct) }
 
 // restoreEnabledVerdict: قرار التفعيل من أرقام ويندوز نفسها، مش من كلمة «نجح».
@@ -116,10 +116,10 @@ func restoreEnableSet(f func(*restoreEnableState)) {
 // restoreEnableCmd: بدء التفعيل. بيرد على طول، والنتيجة بتتنشر لوحدها.
 func restoreEnableCmd(c *command, now time.Time) (map[string]any, error) {
 	if restoreEnableSnapshot().Phase == "running" {
-		return map[string]any{"ok": false, "why": "فيه تفعيل شغال بالفعل — استنى يخلص"}, nil
+		return map[string]any{"ok": false, "why": "فيه تفعيل شغال بالفعل ، استنى يخلص"}, nil
 	}
 	if lcuRunning() {
-		return map[string]any{"ok": false, "why": "فيه تحديث ويندوز شغال — التفعيل بيتعمل قبله"}, nil
+		return map[string]any{"ok": false, "why": "فيه تحديث ويندوز شغال ، التفعيل بيتعمل قبله"}, nil
 	}
 	restoreEnableSet(func(s *restoreEnableState) { *s = restoreEnableState{Phase: "running", Started: now} })
 	logEv("restore-enable-start", nil)

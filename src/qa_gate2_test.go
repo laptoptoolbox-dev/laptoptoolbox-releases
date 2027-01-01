@@ -1,6 +1,6 @@
 package main
 
-// QA gate, round 2 — tests for the four protections the builder admits are untested.
+// QA gate, round 2 ، tests for the four protections the builder admits are untested.
 
 import (
 	"os"
@@ -42,7 +42,7 @@ func TestQAHeartbeatKeepsLoopFresh(t *testing.T) {
 		chanMu.Unlock()
 	}()
 	if !channelStale(time.Now()) {
-		t.Fatal("الحالة الابتدائية المفروضة مش واقفة — الاختبار مش بيختبر حاجة")
+		t.Fatal("الحالة الابتدائية المفروضة مش واقفة ، الاختبار مش بيختبر حاجة")
 	}
 	chanHeartbeat()
 	if channelStale(time.Now()) {
@@ -70,7 +70,7 @@ func TestQAMarkSeenIsAtomic(t *testing.T) {
 }
 
 // A regression to two locks (check, then record) is invisible to any
-// concurrency test — it missed in 300 ids x 32 goroutines. So assert the
+// concurrency test ، it missed in 300 ids x 32 goroutines. So assert the
 // shape of the function in the source itself.
 func TestQAMarkSeenStaysSingleLocked(t *testing.T) {
 	b, err := os.ReadFile("channel.go")

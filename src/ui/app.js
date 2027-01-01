@@ -43,9 +43,9 @@ async function loadUndo() {
       row.appendChild(b);
       box.appendChild(row);
     });
-  } catch (e) { box.textContent = 'مش قادر أقرأ قائمة التراجع: ' + errText(e) + ' — حدّث الصفحة وجرّب تاني.'; }
+  } catch (e) { box.textContent = 'مش قادر أقرأ قائمة التراجع: ' + errText(e) + ' ، حدّث الصفحة وجرّب تاني.'; }
 }
-// 1.3.1: تقدّم ظاهر أثناء الفحص — اسم القياس اللي شغال دلوقتي
+// 1.3.1: تقدّم ظاهر أثناء الفحص ، اسم القياس اللي شغال دلوقتي
 let scanPoll = null;
 function startScanPoll() {
   const box = $('#summary');
@@ -53,7 +53,7 @@ function startScanPoll() {
     try {
       const p = await fetch('/api/scan/progress').then((r) => r.json());
       const run = (p.running || []).join('، ');
-      const secs = p.elapsed ? ' — ' + p.elapsed + ' ثانية' : '';
+      const secs = p.elapsed ? ' ، ' + p.elapsed + ' ثانية' : '';
       box.textContent = 'جارٍ القياس الآن: ' + (run || 'جارٍ البدء…') + ' (' + (p.done || 0) + ' من ' + (p.total || 0) + ' اكتملوا' + secs + ')';
     } catch (e) {}
   }, 900);
@@ -61,7 +61,7 @@ function startScanPoll() {
 function stopScanPoll() { if (scanPoll) { clearInterval(scanPoll); scanPoll = null; } }
 // ===== تاب البداية (1.4.8): ثلاثة أرقام + زرار واحد =====
 function mbOf(n) { return (n / (1024 * 1024)).toFixed(0); }
-// 1.4.9: صيغة العدد بالعربي الصح — «8 ملاحظات» مش «8 ملاحظة»
+// 1.4.9: صيغة العدد بالعربي الصح ، «8 ملاحظات» مش «8 ملاحظة»
 function noteWord(n) { return n === 1 ? 'ملاحظة واحدة' : (n === 2 ? 'ملاحظتان' : (n + (n >= 3 && n <= 10 ? ' ملاحظات' : ' ملاحظة'))); }
 function gbOf(n) { return (n / (1024 * 1024 * 1024)).toFixed(1); }
 async function loadHomeFacts() {
@@ -73,7 +73,7 @@ async function loadHomeFacts() {
       ram.textContent = gbOf(f.ram_total_bytes) + ' جيجا';
       rams.textContent = typeof f.ram_free_bytes === 'number' ? ('فاضي ' + gbOf(f.ram_free_bytes) + ' جيجا') : 'الفاضي مش مقروء';
     } else {
-      ram.textContent = '—';
+      ram.textContent = '،';
       rams.textContent = 'مش مقروء';
     }
     const disks = f.disks || [];
@@ -82,7 +82,7 @@ async function loadHomeFacts() {
       dk.textContent = sys.total_gb + ' جيجا';
       dks.textContent = sys.free_known ? ('فاضي ' + sys.free_gb + ' جيجا') : 'الفاضي مش مقروء';
     } else {
-      dk.textContent = '—';
+      dk.textContent = '،';
       dks.textContent = 'مش مقروء';
     }
     if (typeof f.startup_count === 'number') {
@@ -90,7 +90,7 @@ async function loadHomeFacts() {
       st.textContent = n === 1 ? 'بند واحد' : (n === 2 ? 'بندان' : (n + (n >= 3 && n <= 10 ? ' بنود' : ' بند')));
       sts.textContent = typeof f.startup_on === 'number' ? ('منها ' + f.startup_on + ' شغال') : '';
     } else {
-      st.textContent = '—';
+      st.textContent = '،';
       sts.textContent = 'مش مقروء';
     }
   } catch (e) {
@@ -109,7 +109,7 @@ function homeResult(s, a) {
 }
 // ===== 1.4.12: الشاشة الأولى بقت محادثة =====
 // الأرقام فوق، والبرنامج بيسأل «أقدر أعمل إيه؟»، والمستخدم بيختار أوبشن،
-// والنتيجة وكارت القرار بيظهروا في نفس الشاشة — مفيش تنقّل تابات.
+// والنتيجة وكارت القرار بيظهروا في نفس الشاشة ، مفيش تنقّل تابات.
 function chatBubble(text, who, kind) {
   const log = $('#chatlog');
   if (!log) return null;
@@ -126,7 +126,7 @@ function chatBubble(text, who, kind) {
   log.scrollTop = log.scrollHeight;
   return b;
 }
-// «بيشتغل…» بنقاط متحركة — بتتقفل أول ما النتيجة توصل.
+// «بيشتغل…» بنقاط متحركة ، بتتقفل أول ما النتيجة توصل.
 function chatTyping(text) {
   const b = chatBubble(text || 'بشتغل', 'bot', 'typing');
   if (!b) return { stop() {} };
@@ -171,7 +171,7 @@ function armedConfirm(key, question) {
   }
   armedState.key = key;
   armedState.until = now + 15000;
-  chatBubble('متأكد؟ ' + question + ' — دوس تاني على نفس الزرار في 15 ثانية.', 'bot');
+  chatBubble('متأكد؟ ' + question + ' ، دوس تاني على نفس الزرار في 15 ثانية.', 'bot');
   return false;
 }
 
@@ -180,7 +180,7 @@ function stripCardTitle(body, title) {
   let s = String(body || '');
   const t = String(title || '').trim();
   if (t && s.startsWith(t)) {
-    s = s.slice(t.length).replace(/^[\s:،.,\-–—]+/, '');
+    s = s.slice(t.length).replace(/^[\s:،.,\-،،]+/, '');
   }
   return s;
 }
@@ -281,7 +281,7 @@ async function chatAct(act, btn) {
       if (r.ok === false) { chatBubble('مش قادر أتحقق من التحديث: ' + (r.why || 'سبب غير معروف'), 'bot'); return; }
       const have = r.current || r.version || '';
       if (r.available && (r.newVersion || r.latest)) {
-        chatCard('فيه نسخة أحدث: ' + (r.newVersion || r.latest), 'عندك ' + have + '. التنزيل والتحقق بيتموا هنا، وبعدها البرنامج بيقفل لحظة ويفتح لوحده على النسخة الجديدة — من غير أي حاجة تعملها إنت.', [{
+        chatCard('فيه نسخة أحدث: ' + (r.newVersion || r.latest), 'عندك ' + have + '. التنزيل والتحقق بيتموا هنا، وبعدها البرنامج بيقفل لحظة ويفتح لوحده على النسخة الجديدة ، من غير أي حاجة تعملها إنت.', [{
           label: 'نزّل وجهّز التثبيت',
           run: async () => {
             const res = await post('/api/update/apply');
@@ -300,7 +300,7 @@ async function chatAct(act, btn) {
   }
 }
 
-// ===== 1.4.12: مسار تسطيب ويندوز — أربع خطوات، كل واحدة مقيسة من الجهاز =====
+// ===== 1.4.12: مسار تسطيب ويندوز ، أربع خطوات، كل واحدة مقيسة من الجهاز =====
 // ١) مساحة  ٢) نسخة ويندوز (تنزيل + تحقق بصمة)  ٣) نسخة احتياطية متحققة  ٤) تشغيل setup
 // مفيش «تم» من غير رقم مقيس، وأي خطوة مالهاش رجوع بتقف على ضغطة.
 const GB = 1073741824;
@@ -319,14 +319,14 @@ function chatBubbleLive(text) {
 }
 
 async function installSpaceStep() {
-  const say = chatBubbleLive('الخطوة ١ — بقيس المساحة…');
+  const say = chatBubbleLive('الخطوة ١ ، بقيس المساحة…');
   const r = await post('/api/clean/scan');
   const rows = (r && (r.items || r.rows)) || [];
   const freeRaw = r ? (r.freeBytes != null ? r.freeBytes : r.free) : null;
   const free = (typeof freeRaw === 'number' && freeRaw > 0) ? freeRaw : null;
   const can = rows.filter((x) => x && x.id && (x.bytes || 0) > 0 && !x.strong && !x.admin);
   const total = can.reduce((a, x) => a + (x.bytes || 0), 0);
-  say('الخطوة ١ — المساحة: ' + (free === null ? 'مش قادر أقيس الفاضي على قرص النظام' + (r && r.why ? ' (' + r.why + ')' : '') : ('الفاضي على قرص النظام ' + fmtB(free))) + '. ' +
+  say('الخطوة ١ ، المساحة: ' + (free === null ? 'مش قادر أقيس الفاضي على قرص النظام' + (r && r.why ? ' (' + r.why + ')' : '') : ('الفاضي على قرص النظام ' + fmtB(free))) + '. ' +
     (can.length ? ('أقدر أحرّر ' + fmtB(total) + ' من غير صلاحية مدير.') : 'مفيش بند أقدر أحرّره من هنا (الباقي محتاج مدير أو مالوش رجوع).'));
   if (can.length) {
     chatCard('حرّر مساحة قبل التسطيب', 'البنود دي قابلة للتنفيذ من هنا، والحذف نهائي داخل البند الواحد.',
@@ -346,7 +346,7 @@ async function installSpaceStep() {
 }
 
 async function installIsoStep() {
-  const prog = chatProgress('الخطوة ٢ — بنزّل نسخة ويندوز على D:');
+  const prog = chatProgress('الخطوة ٢ ، بنزّل نسخة ويندوز على D:');
   const d = await post('/api/iso/download', { Edition: '11', Dest: 'D:\\' });
   if (!d || d.ok === false) {
     prog.fail((d && d.why) || 'سبب غير معروف');
@@ -368,11 +368,11 @@ async function installIsoStep() {
       prog.update(pct, sub);
       if (st.done) {
         clearInterval(timer);
-        prog.done('الخطوة ٢ — النسخة نزلت كاملة.');
+        prog.done('الخطوة ٢ ، النسخة نزلت كاملة.');
         const v = await fetch('/api/iso/verify?path=' + encodeURIComponent(st.path || '')).then((x) => x.json());
-        // القرار على match نفسها — ok لوحدها مش دليل إن الملف مطابق.
-        if (v && v.match === true) chatBubble('الخطوة ٢ — البصمة مطابقة، النسخة جاهزة.', 'bot');
-        else chatError('النسخة مش مطابقة: ' + ((v && (v.match_note || v.why)) || 'سبب غير معروف') + ' — مش هنكمّل بتسطيب من ملف ناقص.');
+        // القرار على match نفسها ، ok لوحدها مش دليل إن الملف مطابق.
+        if (v && v.match === true) chatBubble('الخطوة ٢ ، البصمة مطابقة، النسخة جاهزة.', 'bot');
+        else chatError('النسخة مش مطابقة: ' + ((v && (v.match_note || v.why)) || 'سبب غير معروف') + ' ، مش هنكمّل بتسطيب من ملف ناقص.');
         chatCard('كمّل للخطوة ٣', 'النسخة جاهزة. الخطوة الجاية نسخة احتياطية متحققة قبل أي تسطيب.', [{
           label: 'اعمل نسخة احتياطية', run: () => installBackupStep(),
         }]);
@@ -383,39 +383,39 @@ async function installIsoStep() {
 }
 
 async function installBackupStep() {
-  const say = chatBubbleLive('الخطوة ٣ — بجهّز خطة النسخة الاحتياطية…');
+  const say = chatBubbleLive('الخطوة ٣ ، بجهّز خطة النسخة الاحتياطية…');
   const pl = await fetch('/api/backup/plan').then((x) => x.json());
-  if (!pl || pl.ok === false) { say('الخطوة ٣ — مش قادر أجهّز الخطة: ' + ((pl && pl.why) || 'سبب غير معروف')); return; }
+  if (!pl || pl.ok === false) { say('الخطوة ٣ ، مش قادر أجهّز الخطة: ' + ((pl && pl.why) || 'سبب غير معروف')); return; }
   const n = (pl.files || pl.count || 0);
   const size = pl.bytes || 0;
-  say('الخطوة ٣ — النسخة الاحتياطية: ' + n + ' ملف، ' + fmtB(size) + '. الوجهة: ' + (pl.dst || 'لسه مش محددة') + '.');
-  if (pl.warn) chatBubble('الخطوة ٣ — ' + pl.warn, 'bot');
+  say('الخطوة ٣ ، النسخة الاحتياطية: ' + n + ' ملف، ' + fmtB(size) + '. الوجهة: ' + (pl.dst || 'لسه مش محددة') + '.');
+  if (pl.warn) chatBubble('الخطوة ٣ ، ' + pl.warn, 'bot');
   chatCard('اعمل النسخة الاحتياطية على D:', 'مش هنتقدّم للتسطيب قبل ما النسخة تتحقق بالبصمة.', [{
     label: 'ابدأ النسخ',
     run: async () => {
       const r = await post('/api/backup/run', { Confirmed: true });
       const st = await fetch('/api/backup/state').then((x) => x.json());
       if (r && r.ok !== false) {
-        chatBubble('الخطوة ٣ — خلص النسخ. التحقق: ' + ((st && st.verified) ? 'البصمات مطابقة' : 'لسه مش متحقق — ' + ((st && st.why) || 'شوف تاب النسخ الاحتياطي')), 'bot');
+        chatBubble('الخطوة ٣ ، خلص النسخ. التحقق: ' + ((st && st.verified) ? 'البصمات مطابقة' : 'لسه مش متحقق ، ' + ((st && st.why) || 'شوف تاب النسخ الاحتياطي')), 'bot');
         if (st && st.verified) chatCard('كمّل للخطوة ٤', 'النسخة متحققة. التسطيب ترقية في مكانها بتحتفظ بالملفات والبرامج.', [{ label: 'شغّل التسطيب', run: () => installRunStep() }]);
       } else {
-        chatBubble('الخطوة ٣ — مش اتنفّذ: ' + ((r && r.why) || 'سبب غير معروف'), 'bot');
+        chatBubble('الخطوة ٣ ، مش اتنفّذ: ' + ((r && r.why) || 'سبب غير معروف'), 'bot');
       }
     },
   }]);
 }
 
 async function installRunStep() {
-  const say = chatBubbleLive('الخطوة ٤ — بركّب النسخة كقرص…');
+  const say = chatBubbleLive('الخطوة ٤ ، بركّب النسخة كقرص…');
   const pr = await post('/api/iso/prepare', { Confirmed: true });
-  if (!pr || pr.ok === false) { say('الخطوة ٤ — مش قادر أركّب النسخة: ' + ((pr && pr.why) || 'سبب غير معروف')); return; }
+  if (!pr || pr.ok === false) { say('الخطوة ٤ ، مش قادر أركّب النسخة: ' + ((pr && pr.why) || 'سبب غير معروف')); return; }
   const drive = (pr.prepare && (pr.prepare.drive || pr.prepare.Drive)) || '';
-  say('الخطوة ٤ — النسخة اتركّبت على ' + (drive || 'قرص جديد') + '.');
+  say('الخطوة ٤ ، النسخة اتركّبت على ' + (drive || 'قرص جديد') + '.');
   chatCard('ابدأ التسطيب', 'هيفتح معالج ويندوز. اختار «الاحتفاظ بالملفات والبرامج» (ترقية في مكانها). الجهاز هيعيد التشغيل كام مرة، وسيبه لوحده.', [{
     label: 'شغّل setup',
     run: async () => {
       const r = await post('/api/iso/run', { Drive: drive, Confirmed: true });
-      chatBubble(r && r.ok !== false ? 'الخطوة ٤ — setup اشتغل. كمّل في نافذة ويندوز اللي فتحت.' : ('الخطوة ٤ — مش اشتغل: ' + ((r && r.why) || 'سبب غير معروف')), 'bot');
+      chatBubble(r && r.ok !== false ? 'الخطوة ٤ ، setup اشتغل. كمّل في نافذة ويندوز اللي فتحت.' : ('الخطوة ٤ ، مش اشتغل: ' + ((r && r.why) || 'سبب غير معروف')), 'bot');
     },
   }]);
 }
@@ -445,7 +445,7 @@ async function scan() {
     } else {
       s = a.items.length === 0 ? 'الجهاز سليم: قُرئت كل القياسات ولا مشكلة واضحة فيها.' : 'وجدت ' + noteWord(a.items.length) + (high ? ' (' + high + ' مهمة)' : mid ? ' (' + mid + ' متوسطة)' : '') + '. والأهم: ' + a.items[0].title + '.';
     }
-    // Go بيرجّع "windows" مش "win32" — المقارنة القديمة كانت بتخلّي الرسالة تظهر على ويندوز نفسه
+    // Go بيرجّع "windows" مش "win32" ، المقارنة القديمة كانت بتخلّي الرسالة تظهر على ويندوز نفسه
     if (!(res.platform === 'windows' || res.platform === 'win32')) s += ' (الفحص الكامل يعمل على ويندوز فقط.)';
     if (res.prev) { const still = a.items.filter((i) => res.prev.titles.indexOf(i.title) !== -1).length; s += ' مقارنة بآخر فحص: ' + noteWord(still) + ' لا تزال قائمة.'; }
     $('#summary').textContent = '';
@@ -476,12 +476,12 @@ async function scan() {
   stopScanPoll();
   busy = false;
 }
-// 1.3.19: بنود بدء التشغيل الحقيقية. 1.3.40: كل بند لازم «جرّب وارجّع» الأول —
+// 1.3.19: بنود بدء التشغيل الحقيقية. 1.3.40: كل بند لازم «جرّب وارجّع» الأول ،
 // البند مايتفعّلش للاستخدام العادي قبل ما يتنفّذ فعلًا على الجهاز ويتشال.
 function trialView(res) {
   const box = el('div', 'note');
   (res.steps || []).forEach((s) => {
-    box.appendChild(el('div', '', '• ' + s.label + ' — ' + s.path));
+    box.appendChild(el('div', '', '• ' + s.label + ' ، ' + s.path));
     box.appendChild(el('div', '', 'قبل: ' + s.before + ' · كتبنا: ' + s.wrote + ' · بعد الكتابة: ' + s.read + ' · بعد الرجوع: ' + s.final + (s.ok ? ' (تمام)' : ' (مش رجع زي ما كان)')));
   });
   if (res.left) box.appendChild(el('div', '', 'القيمة اللي سابها: ' + res.left));
@@ -490,7 +490,7 @@ function trialView(res) {
 }
 
 function trialConfirmText(title) {
-  return 'هيتم: جرّب وارجّع — ' + title + '\n\nده هيكتب قيمة في الريجستري ويرجّعها في نفس اللحظة. لو الرجوع فشل هقولك القيمة اللي سايبها.';
+  return 'هيتم: جرّب وارجّع ، ' + title + '\n\nده هيكتب قيمة في الريجستري ويرجّعها في نفس اللحظة. لو الرجوع فشل هقولك القيمة اللي سايبها.';
 }
 
 async function runTrial(payload, onDone) {
@@ -537,7 +537,7 @@ async function showActs() {
     } else {
       const mode = a.state === 'on' ? 'off' : 'on';
       const b = el('button', 'btn' + (mode === 'off' ? '' : ' ghost'), mode === 'off' ? 'أوقفه' : 'شغّله');
-      const c = el('span', 'note', 'اتجرب واتشال في ' + (a.test_at || '—'));
+      const c = el('span', 'note', 'اتجرب واتشال في ' + (a.test_at || '،'));
       b.addEventListener('click', async () => {
         if (b.disabled) return;
         if (!armedConfirm('startup:' + a.name + ':' + mode, 'سيتم ' + (mode === 'on' ? 'تشغيل' : 'إيقاف') + ': ' + a.name + ' (الحالة الآن: ' + (a.state === 'on' ? 'شغّال' : 'متوقف') + ')، وهيتسجّل في كارت التراجع.')) return;
@@ -553,7 +553,7 @@ async function showActs() {
       });
       row.appendChild(b); row.appendChild(c);
     }
-    // 1.3.40: مفيش إطار فاضي — الصف بيتعرض بس لو فيه إجراء أو نص.
+    // 1.3.40: مفيش إطار فاضي ، الصف بيتعرض بس لو فيه إجراء أو نص.
     if (row.childNodes.length) d.appendChild(row);
     if (out.childNodes.length) d.appendChild(out);
     box.appendChild(d);
@@ -561,7 +561,7 @@ async function showActs() {
 }
 
 // 1.3.40: قسم «إصلاح». كل بند بيغيّر قيمة في حسابك بقيمته القديمة محفوظة.
-// والقاعدة اللي بتحكم: البند مايتفعّلش قبل «جرّب وارجّع» — تنفيذ حقيقي على
+// والقاعدة اللي بتحكم: البند مايتفعّلش قبل «جرّب وارجّع» ، تنفيذ حقيقي على
 // الجهاز، وقراءة، ورجوع، وقراءة تاني، والقيم كلها معروضة.
 async function showRepairs() {
   const box = $('#reps');
@@ -608,10 +608,10 @@ async function showRepairs() {
       row.appendChild(t); row.appendChild(c);
     } else if (!it.err && !it.applied) {
       const b = el('button', 'btn', 'طبّقه');
-      const c = el('span', 'note', 'اتجرب واتشال في ' + (it.test_at || '—'));
+      const c = el('span', 'note', 'اتجرب واتشال في ' + (it.test_at || '،'));
       b.addEventListener('click', async () => {
         if (b.disabled) return;
-        if (!armedConfirm('apply:' + it.id, 'هيتم: ' + it.title + ' — ' + it.what + '. الخطورة: ' + it.risk + '. وهيتسجّل في كارت التراجع.')) return;
+        if (!armedConfirm('apply:' + it.id, 'هيتم: ' + it.title + ' ، ' + it.what + '. الخطورة: ' + it.risk + '. وهيتسجّل في كارت التراجع.')) return;
         b.disabled = true; c.textContent = 'جارٍ التنفيذ…';
         try {
           const res = await post('/api/repair/apply', { ID: it.id, Confirmed: true });
@@ -625,7 +625,7 @@ async function showRepairs() {
     } else if (it.applied) {
       row.appendChild(el('span', 'note', 'التراجع من كارت التراجع.'));
     }
-    // 1.3.40: مفيش إطار فاضي — الكارت بيخلص عند آخر سطر فيه معنى.
+    // 1.3.40: مفيش إطار فاضي ، الكارت بيخلص عند آخر سطر فيه معنى.
     if (row.childNodes.length) d.appendChild(row);
     if (out.childNodes.length) d.appendChild(out);
     box.appendChild(d);
@@ -638,7 +638,7 @@ async function showRepairs() {
       const a = await fetch('/api/speed/list').then((x) => x.json());
       if (a && a.ok !== false) n += (a.items || []).filter((x) => x.tested && x.state === 'on').length;
     } catch (e) { /* العدّاد بيقل، ومش بيدّعي رقم أكبر */ }
-    pill.textContent = n > 0 ? (n === 1 ? 'بند واحد جاهز للتنفيذ' : n + ' بنود جاهزة للتنفيذ') : 'مفيش بند جاهز — فيه بنود مستنية «جرّب وارجّع»';
+    pill.textContent = n > 0 ? (n === 1 ? 'بند واحد جاهز للتنفيذ' : n + ' بنود جاهزة للتنفيذ') : 'مفيش بند جاهز ، فيه بنود مستنية «جرّب وارجّع»';
   }
 }
 
@@ -662,7 +662,7 @@ async function showSpeed() {
       planBox.textContent = (r && r.why) || 'مش قادر أقيس الجهاز الآن.';
       return;
     }
-    const at = $('#spat'); if (at) at.textContent = 'آخر قياس: ' + (r.at || '—');
+    const at = $('#spat'); if (at) at.textContent = 'آخر قياس: ' + (r.at || '،');
     // الكروت
     if (r.boot && r.boot.sec > 0) setCard('#spboot', '#spboots', r.boot.sec.toFixed(0) + ' ث', 'من سجل أداء الإقلاع');
     else setCard('#spboot', '#spboots', 'مش مقيس', (r.boot && r.boot.err) || 'مفيش قراءة', true);
@@ -690,7 +690,7 @@ async function showSpeed() {
       if (p.run_here && p.action === 'disable_startup') {
         row.appendChild(el('span', 'note', 'ده بيتنفّذ من قسم «إصلاح» فوق: «' + (p.name || '') + '» في بنود بدء التشغيل.'));
       } else if (!p.unknown) {
-        row.appendChild(el('span', 'note', 'مش هيتنفّذ من هنا — محتاج خطوة منك أو صلاحية مدير.'));
+        row.appendChild(el('span', 'note', 'مش هيتنفّذ من هنا ، محتاج خطوة منك أو صلاحية مدير.'));
       }
       d.appendChild(row);
       planBox.appendChild(d);
@@ -759,7 +759,7 @@ function chatAsk(text) {
       return;
     }
   }
-  chatBubble('مش فاهم الطلب ده. اختار من الأزرار تحت — أو اكتب كلمة زي «مساحة» أو «تنظيف».', 'bot');
+  chatBubble('مش فاهم الطلب ده. اختار من الأزرار تحت ، أو اكتب كلمة زي «مساحة» أو «تنظيف».', 'bot');
 }
 
 // أزرار الشات اللي مالهاش لوحة: السجل والقناة بيترسموا رسايل وكروت هنا.
@@ -797,7 +797,7 @@ document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click
   inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
 })();
 
-// 1.4.21: فحص ذاتي — سطر واحد في الشات، وتفاصيل الفشل بس.
+// 1.4.21: فحص ذاتي ، سطر واحد في الشات، وتفاصيل الفشل بس.
 async function chatSelfTest() {
   let r = null;
   try { r = await fetch('/api/selftest').then((x) => x.json()); } catch (e) { r = null; }
@@ -807,7 +807,7 @@ async function chatSelfTest() {
   bad.forEach((x) => chatBubble('• ' + x.name + ': ' + (x.why || 'فشل'), 'bot', 'err'));
 }
 
-// 1.4.16: السجل بقي رسايل شات — آخر ١٠ عمليات، كل واحدة في فقاعة قصيرة.
+// 1.4.16: السجل بقي رسايل شات ، آخر ١٠ عمليات، كل واحدة في فقاعة قصيرة.
 async function chatOpsLog() {
   let r = null;
   try { r = await fetch('/api/ops/log').then((x) => x.json()); } catch (e) { r = null; }
@@ -817,17 +817,17 @@ async function chatOpsLog() {
   const kindAr = { clean: 'تنظيف', repair: 'إصلاح', startup: 'بدء التشغيل' };
   chatBubble('آخر ' + items.length + ' عملية:', 'bot');
   items.forEach((e) => {
-    const bits = [(kindAr[e.kind] || e.kind) + ': ' + (e.item || '—')];
+    const bits = [(kindAr[e.kind] || e.kind) + ': ' + (e.item || '،')];
     if (e.freed_mb) bits.push('اتحرر ' + e.freed_mb + ' ميجابايت');
     if (e.deleted) bits.push(e.deleted + ' ملف اتمسح');
     if (e.failed) bits.push(e.failed + ' فشل');
     if (e.undo_id) bits.push('ليه تراجع');
     if (e.ok === false) bits.push('ما نجحش');
-    chatBubble((e.at ? e.at + ' — ' : '') + bits.join(' · '), 'bot');
+    chatBubble((e.at ? e.at + ' ، ' : '') + bits.join(' · '), 'bot');
   });
 }
 
-// 1.4.16: القناة بقت كارت في الشات — الحالة وزرار واحد، والموافقات كروت لوحدها.
+// 1.4.16: القناة بقت كارت في الشات ، الحالة وزرار واحد، والموافقات كروت لوحدها.
 async function chatChannelCard() {
   let c = null;
   try { c = await fetch('/api/channel').then((x) => x.json()); } catch (e) { c = null; }
@@ -871,20 +871,20 @@ async function netLine() {
   } catch (e) { chanOn = false; }
   elx.textContent = chanOn
     ? 'القناة شغالة والأوامر بتوصل. فحص التحديث هو اللي مش رادّ: ' + why
-    : 'مفيش اتصال — الأوامر المحلية شغالة، والتنزيل والتحديث محتاجين نت';
+    : 'مفيش اتصال ، الأوامر المحلية شغالة، والتنزيل والتحديث محتاجين نت';
   elx.classList.add('off');
 }
 setTimeout(netLine, 1200);
 
-// 1.4.19: سطر واحد في الشات عند كل إقلاع يقول حالة القناة — بدل ما المستخدم
+// 1.4.19: سطر واحد في الشات عند كل إقلاع يقول حالة القناة ، بدل ما المستخدم
 // يدوّر على تاب مخفي. وزرار «القناة» في صف الأزرار بيفتحها من غير أي تاب.
 (async function channelBootLine() {
   try {
     const c = await fetch('/api/channel').then((r) => r.json());
     if (!c) return;
     chatBubble(c.on
-      ? 'القناة: مفتوحة — أوامر أنيس توصل، والموافقات هتظهر كروت هنا.'
-      : 'القناة: مقفولة — اضغط «القناة» في الأزرار تحت عشان تفتحها.', 'bot');
+      ? 'القناة: مفتوحة ، أوامر أنيس توصل، والموافقات هتظهر كروت هنا.'
+      : 'القناة: مقفولة ، اضغط «القناة» في الأزرار تحت عشان تفتحها.', 'bot');
   } catch (e) { /* الشبكة المحلية مش بترد: مفيش سطر، ومفيش ادعاء */ }
 })();
 
@@ -901,7 +901,7 @@ async function aiScan() {
     aiUp = r.up || '';
     const upName = (r.servers || []).filter((s) => s.up).map((s) => s.name).join('، ');
     aiSay('#aistate', aiUp ? ('سيرفر شغال: ' + upName + '.') : (r.hint || 'مفيش سيرفر شغال.'));
-    aiSay('#airec', r.rec ? ('الحجم المناسب لجهازك: ' + r.rec.size + ' — ' + r.rec.why) : '');
+    aiSay('#airec', r.rec ? ('الحجم المناسب لجهازك: ' + r.rec.size + ' ، ' + r.rec.why) : '');
     aiSay('#aicors', r.cors || '');
     aiSay('#airo', r.readonly || '');
     const bm = $('#baimodels'); if (bm) bm.hidden = !aiUp;
@@ -909,7 +909,7 @@ async function aiScan() {
   } catch (e) { aiSay('#aistate', 'مقدرتش أوصل للبرنامج. جرّب تاني.'); }
 }
 async function aiModels() {
-  if (!aiUp) { aiSay('#aistate', 'مفيش سيرفر شغال — شغّل LM Studio أو Ollama الأول.'); return; }
+  if (!aiUp) { aiSay('#aistate', 'مفيش سيرفر شغال ، شغّل LM Studio أو Ollama الأول.'); return; }
   aiSay('#aistate', 'بجيب الموديلات…');
   try {
     const r = await post('/api/ai', { op: 'models', server: aiUp });
@@ -921,8 +921,8 @@ async function aiModels() {
         const o = document.createElement('option');
         o.value = m.id;
         let tag = '';
-        if (m.params_b) tag = ' — ' + m.params_b + 'B ' + (m.fits ? '(بيسع في رامك)' : '(أكبر من المتاح)');
-        else tag = ' — الحجم مش معروف';
+        if (m.params_b) tag = ' ، ' + m.params_b + 'B ' + (m.fits ? '(بيسع في رامك)' : '(أكبر من المتاح)');
+        else tag = ' ، الحجم مش معروف';
         o.textContent = m.id + tag;
         sel.appendChild(o);
       });
@@ -1015,7 +1015,7 @@ function renderCmds(box, c) {
     code.style.marginInlineStart = '6px';
     head.appendChild(code);
     if (!it.ro) {
-      const need = el('span', '', ' — محتاج موافقتك على الشاشة');
+      const need = el('span', '', ' ، محتاج موافقتك على الشاشة');
       need.style.fontSize = '11px';
       need.style.opacity = '0.8';
       head.appendChild(need);
@@ -1026,7 +1026,7 @@ function renderCmds(box, c) {
   });
   box.appendChild(wrap);
 }
-// 1.3.56: آخر أمر اترفض بيظهر هنا بكلام واضح — مش يختفي في صمت.
+// 1.3.56: آخر أمر اترفض بيظهر هنا بكلام واضح ، مش يختفي في صمت.
 function chanRejectLine(rj) {
   if (!rj || !rj.at) return '';
   let when = '';
@@ -1039,14 +1039,14 @@ function chanLine(on, last, lastErr, stale, reject, expired) {
   if (!box) return;
   if (!on) { box.textContent = 'قناة أوامر أنيس: مغلقة. لا يحدث أي اتصال خارجي.'; return; }
   let s = stale
-    ? 'قناة أوامر أنيس: مفتوحة، لكن المراقبة متوقفة الآن — البرنامج بيحاول يعيد تشغيلها تلقائيًا.'
+    ? 'قناة أوامر أنيس: مفتوحة، لكن المراقبة متوقفة الآن ، البرنامج بيحاول يعيد تشغيلها تلقائيًا.'
     : 'قناة أوامر أنيس: مفتوحة.';
   if (last) s += ' آخر فحص ناجح: ' + new Date(last).toLocaleTimeString('ar-EG') + '.';
   if (lastErr) s += ' آخر محاولة فشلت (' + lastErr + ')، والبرنامج يعيد المحاولة تلقائيًا دون أن يتوقف.';
   if (stale) s += ' لو فضلت متوقفة، اقفل القناة وافتحها من الزر.';
   const rl = chanRejectLine(reject);
   if (rl) s += ' ' + rl;
-  // 1.4.53: الأمر المنتهي بيفضل ظاهر — «منتهي، مش منفّذ».
+  // 1.4.53: الأمر المنتهي بيفضل ظاهر ، «منتهي، مش منفّذ».
   if (expired) s += ' ' + expired;
   box.textContent = s;
 }
@@ -1070,7 +1070,7 @@ function mbText(n) { return (n / (1024 * 1024)).toFixed(1) + ' ميجا'; }
 function batchCard(it) {
   const d = el('div', 'it mid');
   d.appendChild(el('b', '', 'أمر بانتظار موافقتك: ' + cmdName(it.cmd)));
-  d.appendChild(el('p', 'note', 'شيل علامة أي بند مش عايزه — اللي فاضل هو اللي هيتنفّذ. مفيش أي حاجة بتتنفّذ قبل ضغطتك.'));
+  d.appendChild(el('p', 'note', 'شيل علامة أي بند مش عايزه ، اللي فاضل هو اللي هيتنفّذ. مفيش أي حاجة بتتنفّذ قبل ضغطتك.'));
 
   const list = it.items || [];
   const picks = [];
@@ -1104,7 +1104,7 @@ function batchCard(it) {
   if (stop.length) {
     const s = el('div', '');
     s.style.cssText = 'margin:8px 0 4px;padding:10px 12px;border-radius:10px;background:rgba(240,220,176,.10);border:1px solid rgba(240,220,176,.26)';
-    s.appendChild(el('b', '', 'بنود مالهاش رجوع — مش هتتنفّذ مع الباقة:'));
+    s.appendChild(el('b', '', 'بنود مالهاش رجوع ، مش هتتنفّذ مع الباقة:'));
     stop.forEach((b) => s.appendChild(el('p', 'note', '• ' + b.name + ' (محتاجة موافقة لوحدها)')));
     d.appendChild(s);
   }
@@ -1154,7 +1154,7 @@ function batchCard(it) {
   }
   return d;
 }
-// 1.4.15: أوامر القناة اللي بتقف على موافقة لازم تبان في الشات نفسه —
+// 1.4.15: أوامر القناة اللي بتقف على موافقة لازم تبان في الشات نفسه ،
 // قبل كده كانت في تاب «السجل» بس، والتاب ده مخفي في وضع الشات، فالمستخدم
 // مكنش شايف زرار الموافقة خالص.
 const chatPendingCards = new Map(); // id → عنصر الكارت في الشات
@@ -1185,13 +1185,13 @@ function chatPendingCard(it) {
         body: JSON.stringify({ ID: it.id, Hash: it.hash, Approve: ok }),
       }).then((x) => x.json());
       if (r && r.ok) {
-        line = ok ? 'تم: ' + (it.title || cmdName(it.cmd)) + ' — النتيجة راحت لأنيس.' : 'تم الرفض: ' + (it.title || cmdName(it.cmd)) + ' ماتنفّذش.';
+        line = ok ? 'تم: ' + (it.title || cmdName(it.cmd)) + ' ، النتيجة راحت لأنيس.' : 'تم الرفض: ' + (it.title || cmdName(it.cmd)) + ' ماتنفّذش.';
       } else {
         line = 'فشل: ' + ((r && r.why) || 'سبب غير معروف');
         bad = true;
       }
     } catch (e) {
-      line = 'فشل: مش قادر أوصل للبرنامج — جرّب تاني';
+      line = 'فشل: مش قادر أوصل للبرنامج ، جرّب تاني';
       bad = true;
     }
     chatBubble(line, 'bot', bad ? 'err' : '');
@@ -1222,7 +1222,7 @@ function renderPending(items) {
   const banner = $('#chanbanner');
   if (banner) {
     banner.hidden = !items.length;
-    banner.textContent = items.length ? 'هناك ' + items.length + ' أمر من أنيس بانتظار موافقتك — الكارت تحت في الشات، وفيه زرار «موافق، نفّذ».' : '';
+    banner.textContent = items.length ? 'هناك ' + items.length + ' أمر من أنيس بانتظار موافقتك ، الكارت تحت في الشات، وفيه زرار «موافق، نفّذ».' : '';
   }
   items.forEach((it) => {
     if (it.batch) { box.appendChild(batchCard(it)); return; }
@@ -1274,7 +1274,7 @@ function reconcileChatPending(items) {
     if (elx && elx.parentNode) elx.parentNode.removeChild(elx);
     chatPendingCards.delete(id);
     // الكارت الميت مايفضلش قابل للدوس: بيتحول لسطر واحد بيقول إن وقته خلص.
-    chatBubble('انتهى وقت الأمر' + (title ? ' — ' + String(title).replace('أمر من أنيس بانتظار موافقتك: ', '') : '') + '. اطلب أمرًا جديدًا لو لسه محتاجه.', 'bot');
+    chatBubble('انتهى وقت الأمر' + (title ? ' ، ' + String(title).replace('أمر من أنيس بانتظار موافقتك: ', '') : '') + '. اطلب أمرًا جديدًا لو لسه محتاجه.', 'bot');
   });
 }
 
@@ -1291,7 +1291,7 @@ function pendTick() {
       const t = String((elx.dataset && elx.dataset.title) || '').replace('أمر من أنيس بانتظار موافقتك: ', '');
       if (elx.parentNode) elx.parentNode.removeChild(elx);
       chatPendingCards.delete(id);
-      chatBubble('انتهى وقت الأمر' + (t ? ' — ' + t : '') + '. اطلب أمرًا جديدًا لو لسه محتاجه.', 'bot');
+      chatBubble('انتهى وقت الأمر' + (t ? ' ، ' + t : '') + '. اطلب أمرًا جديدًا لو لسه محتاجه.', 'bot');
       return;
     }
     if (lab) lab.textContent = pendLeft({ expires: exp });
@@ -1306,7 +1306,7 @@ async function loadPending() {
     reconcileChatPending(items);
   } catch (e) {}
 }
-// —— الصلاحية المؤقتة للتنفيذ ——
+// ،، الصلاحية المؤقتة للتنفيذ ،،
 const grantState = $('#grantstate'), gBtn4 = $('#bgrant4'), gBtn8 = $('#bgrant8'), gOff = $('#bgrantoff');
 function drawGrant(g) {
   if (!grantState) return;
@@ -1341,12 +1341,12 @@ async function setGrant(hours, off) {
     if (box) { box.hidden = false; box.textContent = 'لا أستطيع الوصول إلى البرنامج.'; }
   }
 }
-// —— مفتاح «نفّذ من غير ما تسألني» (1.4.61) ——
+// ،، مفتاح «نفّذ من غير ما تسألني» (1.4.61) ،،
 const autoState = $('#autorunstate'), autoBtn = $('#bautorun');
 function drawAutoRun(a) {
   if (!autoState || !autoBtn) return;
   if (a && a.on) {
-    autoState.textContent = 'شغال. البرنامج بينفّذ التنظيف وبنود التسريع لوحده، وكل تنفيذ متسجل في السجل. التنظيف حذفه نهائي ومش بيرجع — والتفاصيل تحت.' +
+    autoState.textContent = 'شغال. البرنامج بينفّذ التنظيف وبنود التسريع لوحده، وكل تنفيذ متسجل في السجل. التنظيف حذفه نهائي ومش بيرجع ، والتفاصيل تحت.' +
       (a.last_line ? (' آخر تنفيذ: ' + a.last_line) : '');
     autoBtn.textContent = 'اقفله الآن';
   } else {
@@ -1444,12 +1444,12 @@ $('#share').addEventListener('click', async () => {
       const b1 = el('button', 'btn sm', 'افتح في واتساب');
       b1.addEventListener('click', () => window.open(p.url, '_blank'));
       const b2 = el('button', 'btn ghost sm', 'انسخ النص');
-      b2.addEventListener('click', () => copyText(p.text).then(() => { b2.textContent = 'نُسخ'; }).catch(() => { chatBubble('مش قادر أنسخ تلقائيًا — اختار النص بإيدك من الفقاعة اللي فوق.', 'bot', 'err'); }));
+      b2.addEventListener('click', () => copyText(p.text).then(() => { b2.textContent = 'نُسخ'; }).catch(() => { chatBubble('مش قادر أنسخ تلقائيًا ، اختار النص بإيدك من الفقاعة اللي فوق.', 'bot', 'err'); }));
       const sp = el('span', 'b'); sp.appendChild(b1); sp.appendChild(b2);
       row.appendChild(sp);
       box.appendChild(row);
     });
-    box.appendChild(el('div', '', 'نسخة على القرص: ' + (r.file || '—') + (r.fileErr ? ' (هناك مشكلة: ' + r.fileErr + ')' : '')));
+    box.appendChild(el('div', '', 'نسخة على القرص: ' + (r.file || '،') + (r.fileErr ? ' (هناك مشكلة: ' + r.fileErr + ')' : '')));
   } catch (e) {
     box.textContent = 'حدثت مشكلة: ' + errText(e);
     if (win) win.close();
@@ -1465,14 +1465,14 @@ $('#rfolder').addEventListener('click', async () => {
     box.textContent = 'مجلد التقرير: ' + r.path + (copied ? ' (نُسخ المسار)' : ' (النسخ غير مسموح، انسخه يدويًا من هنا)') + (r.opened ? '' : ' · لا يفتح مستكشف الملفات، لكن الملفات موجودة في هذا المسار.');
   } catch (e) { box.textContent = 'حدثت مشكلة: ' + errText(e); }
 });
-// 1.4.12: مفيش فحص تلقائي عند الفتح — الشاشة الأولى أرقام وشات، والفحص
+// 1.4.12: مفيش فحص تلقائي عند الفتح ، الشاشة الأولى أرقام وشات، والفحص
 // بيبدأ لما المستخدم يدوس «افحص الجهاز».
 
 // 1.3.15: نبضة. أي صفحة بقت من غير سيرفر حي بتعلن نفسها مقفولة بدل ما تفضل
 // تبان زي اللوحة الشغالة (ده اللي حصل مع تاب 8099 القديم).
 let dead = false;
 let deadKind = '';
-const DEAD_GONE = 'البرنامج نفسه مش شغال دلوقتي (اتقفل، أو الجهاز كان نايم). شغّل LaptopToolbox.exe من أيقونته — واللوحة دي هتوصل تاني لوحدها أول ما يرجع.';
+const DEAD_GONE = 'البرنامج نفسه مش شغال دلوقتي (اتقفل، أو الجهاز كان نايم). شغّل LaptopToolbox.exe من أيقونته ، واللوحة دي هتوصل تاني لوحدها أول ما يرجع.';
 const DEAD_STALE = 'البرنامج اتعاد تشغيله، واللوحة دي من التشغيل القديم فمش هتشتغل. افتح اللوحة من أيقونة البرنامج في شريط المهام، واقفل التاب ده.';
 async function beat() {
   try {
@@ -1488,7 +1488,7 @@ async function beat() {
   }
 }
 setInterval(beat, 4000);
-// 1.4.51: إصلاح ويندوز بضغطة واحدة — التطبيق هو اللي بينفّذ التسلسل.
+// 1.4.51: إصلاح ويندوز بضغطة واحدة ، التطبيق هو اللي بينفّذ التسلسل.
 const brepair = document.getElementById('brepair');
 const repairstate = document.getElementById('repairstate');
 async function loadRepair() {
@@ -1528,7 +1528,7 @@ function sendActivity() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sendActivity(); });
 
 beat();
-// 1.4.56: زر «جرّب الاتصال تاني» و بانر «النسخة دي مقفولة» اتشالوا — مفيش قفل
+// 1.4.56: زر «جرّب الاتصال تاني» و بانر «النسخة دي مقفولة» اتشالوا ، مفيش قفل
 // ذاتي، فمفيش حالة «النسخة مقفولة» تتعرض للمستخدم.
 
 // 1.3.15: البورت وحالة الصلاحية والنسخة، من السيرفر الحي نفسه.
@@ -1541,14 +1541,14 @@ beat();
     if (!b) return;
     b.hidden = false;
     b.textContent = 'البورت ' + w.port + ' · النسخة ' + w.version + ' · ' +
-      (w.elevated ? 'يعمل كمسؤول' : 'البرنامج شغال من غير صلاحية مدير، فبنود التنظيف اللي محتاجة مدير هتترفض. اقفل البرنامج وافتحه تاني ووافق على سؤال ويندوز — مفيش داعي لأي تثبيت.');
+      (w.elevated ? 'يعمل كمسؤول' : 'البرنامج شغال من غير صلاحية مدير، فبنود التنظيف اللي محتاجة مدير هتترفض. اقفل البرنامج وافتحه تاني ووافق على سؤال ويندوز ، مفيش داعي لأي تثبيت.');
     // 1.4.12: تفاصيل التشخيص مكانها الأدوات المتقدمة، مش أول الشاشة.
     const advBox = document.querySelector('details.adv');
     if (advBox && b.parentNode) advBox.insertBefore(b, advBox.firstChild ? advBox.firstChild.nextSibling : null);
   } catch (e) {}
 })();
 
-// 1.3.24: مفيش تجديد جلسة تلقائي — ده كان بيوسّع الوصول لأي عملية محلية.
+// 1.3.24: مفيش تجديد جلسة تلقائي ، ده كان بيوسّع الوصول لأي عملية محلية.
 // لو الجلسة انتهت بعد تحديث/إعادة تشغيل، بنقول للمستخدم يعمل إيه بالحرف،
 // وبنعرض السبب الحقيقي (why) بدل سبب عام.
 // 1.3.45: رسالة عربية واحدة لكل فشل اتصال. مفيش «Failed to fetch» خام في اللوحة.
@@ -1564,7 +1564,7 @@ function showDead(msg) { if (msg) banner(msg); }
 function hideDead() {}
 
 // 1.3.47: مهلة لكل مسار على قد شغله. سقف واحد للكل (٢٠ ثانية) كان بيخلي
-// اللوحة تقول «البرنامج ما ردّش» والسيرفر بيكمّل وينجح — رسالة كاذبة.
+// اللوحة تقول «البرنامج ما ردّش» والسيرفر بيكمّل وينجح ، رسالة كاذبة.
 const POST_TIMEOUTS = [
   ['/api/update/apply', 300000],
   ['/api/update/check', 60000],
@@ -1597,7 +1597,7 @@ function postTimeoutMs(u) {
   }
   return 30000;
 }
-// مهلة الطلب: بنسأل البرنامج نفسه الأول — «لسه بينفّذ» مش زي «مش شغال».
+// مهلة الطلب: بنسأل البرنامج نفسه الأول ، «لسه بينفّذ» مش زي «مش شغال».
 async function netWhyAsync(e) {
   if (e && e.name === 'AbortError') {
     try {
@@ -1692,7 +1692,7 @@ async function diagLine() {
     const d = await post('/api/selfdiag');
     let p = null;
     try { p = typeof d.ps === 'string' ? JSON.parse(d.ps) : d.ps; } catch (e) { p = null; }
-    let o = '\n— تشخيص البرنامج —\n';
+    let o = '\n، تشخيص البرنامج ،\n';
     o += 'نظام التشغيل الذي يراه البرنامج: ' + d.goos + ' (' + d.arch + ')، إصدار البرنامج ' + d.version + '\n';
     o += 'PowerShell: ' + (d.psOk ? 'يعمل' + (p && p.PS ? ' ' + p.PS : '') : 'لا يعمل. السبب: ' + (d.psWhy || '؟')) + '\n';
     if (p) {
@@ -1700,7 +1700,7 @@ async function diagLine() {
       o += 'winget: ' + (p.Winget ? 'موجود' : 'غير موجود') + '\n';
     }
     return o;
-  } catch (e) { return '\n— تشخيص البرنامج —\nلا أستطيع تشغيل التشخيص نفسه.\n'; }
+  } catch (e) { return '\n، تشخيص البرنامج ،\nلا أستطيع تشغيل التشخيص نفسه.\n'; }
 }
 async function sysCheck(sel) {
   txt(sel, 'جارٍ الفحص…');
@@ -1769,7 +1769,7 @@ $('#bthreats').addEventListener('click', async () => {
       card.appendChild(el('p', 'advp', 'الإجراء: ' + (t.action || 'غير مسجل')));
       const paths = (t.paths || []);
       card.appendChild(el('p', 'advp', paths.length ? ('المسار: ' + paths.join(' · ')) : 'المسار: غير مسجل'));
-      card.appendChild(el('p', 'advp', 'المصدر: ' + (t.source || 'المصدر غير مسجل') + (t.sourceNote ? ' — ' + t.sourceNote : '')));
+      card.appendChild(el('p', 'advp', 'المصدر: ' + (t.source || 'المصدر غير مسجل') + (t.sourceNote ? ' ، ' + t.sourceNote : '')));
       // 1.3.27: «امسحه» بيظهر بس لو الملف لسه موجود على القرص، والتأكيد جوه
       // الصفحة (مفيش أي دايالوج من المتصفح في أي مسار حذف).
       if (t.exists) {
@@ -1793,7 +1793,7 @@ $('#bthreats').addEventListener('click', async () => {
             box.remove(); b.disabled = true;
             txt('#threatsbox', 'بفتح جلسة صلاحية مؤقتة… لو ظهرت نافذة صلاحيات وافق عليها، وبعدها الإزالة بتنفّذ بأمر موقّع.');
             const res = await postWithTimeout('/api/threats/remove', { threatId: t.threatId, confirmed: true }, 150000);
-            if (!res || res.netError) { txt('#threatsbox', 'الطلب ما وصلش: ' + ((res && res.why) || 'سبب غير معروف') + ' — مش معروف إذا الإزالة حصلت. اقرا السجل تاني.'); b.disabled = false; return; }
+            if (!res || res.netError) { txt('#threatsbox', 'الطلب ما وصلش: ' + ((res && res.why) || 'سبب غير معروف') + ' ، مش معروف إذا الإزالة حصلت. اقرا السجل تاني.'); b.disabled = false; return; }
             if (res.needAdmin) { txt('#threatsbox', res.why || 'محتاج صلاحية مدير، ومفيش حاجة اتغيرت.'); b.disabled = false; return; }
             txt('#threatsbox', res.ok ? (res.msg || 'اتشال.') : (res.why || 'الإزالة مانجحتش.'));
             b.disabled = false;
@@ -1822,7 +1822,7 @@ $('#bsec').addEventListener('click', async () => {
       L.push('حماية Defender الفورية: ' + (d.defender.Realtime ? 'تعمل (سليم)' : 'مغلقة (تحذير)'));
       L.push('آخر تحديث للتعريفات: ' + d.defender.SigDate + '، آخر فحص سريع: ' + d.defender.QuickScan);
     } else L.push('Defender: غير معروف (قد يكون هناك برنامج حماية آخر يقوم مقامه).');
-    // التهديدات النشطة حاجة، وسجل الكشوفات حاجة تانية — الخلط بينهم بيدّي أرقام متضاربة
+    // التهديدات النشطة حاجة، وسجل الكشوفات حاجة تانية ، الخلط بينهم بيدّي أرقام متضاربة
     L.push('تهديدات نشطة الآن: ' + (d.active === null || d.active === undefined ? ('لا أستطيع القراءة' + (d.activeErr ? ' (' + d.activeErr + ')' : '')) : d.active === 0 ? 'لا يوجد (تمام)' : d.active + ' (راجعها من «أمان Windows»)'));
     L.push('كشوفات مسجّلة في سجل Defender: ' + (d.threats === null || d.threats === undefined ? ('لا أستطيع القراءة' + (d.threatsErr ? ' (' + d.threatsErr + ')' : '')) : d.threats + ' (هذا سجل تاريخي، ولا يعني وجود فيروس نشط الآن)'));
     if (d.firewall) d.firewall.forEach((f) => L.push('الجدار الناري ' + f.Name + ': ' + (f.Enabled ? 'يعمل (سليم)' : 'مغلق (تحذير)'))); else L.push('الجدار الناري: غير معروف');
@@ -1866,16 +1866,16 @@ if (bspTop) bspTop.addEventListener('click', async () => {
   if (box) { box.hidden = false; box.textContent = 'بيمشي على مجلدات القرص… ممكن ياخد دقيقة.'; }
   try {
     const r = await fetch('/api/space/top').then((x) => x.json());
-    if (r && r.busy) { if (box) box.textContent = r.why || 'في فحص شغال دلوقتي — استنى يخلص وبعدها اضغط تاني.'; return; }
+    if (r && r.busy) { if (box) box.textContent = r.why || 'في فحص شغال دلوقتي ، استنى يخلص وبعدها اضغط تاني.'; return; }
     if (!r || !r.items) { if (box) box.textContent = (r && r.why) || 'مقدرتش أقرا مجلدات القرص.'; return; }
     if (box) {
       box.textContent = '';
       const head = el('div', '');
       head.appendChild(el('b', '', 'أكبر المجلدات على قرص النظام'));
-      // 1.4.1: لو قراءة المساحة فشلت، بنقول «مش مقروء» — مش صفر كأنه رقم مقيس.
+      // 1.4.1: لو قراءة المساحة فشلت، بنقول «مش مقروء» ، مش صفر كأنه رقم مقيس.
       const spaceLine = (r.free_ok === false)
-        ? 'المساحة الفاضية مش مقروءة دلوقتي — قراءة فقط، مفيش أي حذف من هنا.'
-        : ('الفاضي ' + gshort(r.free) + ' من ' + gshort(r.total) + ' — قراءة فقط، مفيش أي حذف من هنا.');
+        ? 'المساحة الفاضية مش مقروءة دلوقتي ، قراءة فقط، مفيش أي حذف من هنا.'
+        : ('الفاضي ' + gshort(r.free) + ' من ' + gshort(r.total) + ' ، قراءة فقط، مفيش أي حذف من هنا.');
       head.appendChild(el('div', 'note', spaceLine));
       box.appendChild(head);
       r.items.forEach((it) => {
@@ -1902,7 +1902,7 @@ $('#bsp').addEventListener('click', async () => {
   } catch (e) { txt('#spbox', 'حدثت مشكلة: ' + errText(e)); }
 });
 
-// 1.3.32: أي حجم بيتعرض بوحدته — 129 بايت مابقتش «0.0 ميجا».
+// 1.3.32: أي حجم بيتعرض بوحدته ، 129 بايت مابقتش «0.0 ميجا».
 const fmtG = (b) => {
   const n = Number(b) || 0;
   const grp = (v) => String(v).replace(/\B(?=(\d{3})+(?!\d))/g, '\u066C');
@@ -1924,7 +1924,7 @@ function clStatus(t, kind) {
   b.style.color = kind === 'bad' ? '#ff8a80' : (kind === 'ok' ? '#9ae6b4' : '');
 }
 // 1.3.25: «بدأت العملية» بتظهر فورًا قبل أي طلب شبكة، ومؤشر التقدّم بيعدّ
-// الملفات اللي خلصت من السيرفر — عشان ما يبقاش فيه سكوت ولا تخمين.
+// الملفات اللي خلصت من السيرفر ، عشان ما يبقاش فيه سكوت ولا تخمين.
 function clStart(name) {
   const t0 = Date.now();
   const cr = document.getElementById('clcancelrow');
@@ -1949,7 +1949,7 @@ function clStop() {
   const cr = document.getElementById('clcancelrow');
   if (cr) cr.hidden = true;
 }
-// 1.3.25: إلغاء العملية — بيوقف عند أقرب ملف، والنتيجة تقول اتمسح كام.
+// 1.3.25: إلغاء العملية ، بيوقف عند أقرب ملف، والنتيجة تقول اتمسح كام.
 (function () {
   const b = document.getElementById('clcancel');
   if (!b) return;
@@ -1981,7 +1981,7 @@ function renderRecycleTable(rows) {
   return t;
 }
 
-// 1.3.34: كارت نتيجة بعد كل عملية — أرقام مقاسة من السيرفر، مش سطر في السجل.
+// 1.3.34: كارت نتيجة بعد كل عملية ، أرقام مقاسة من السيرفر، مش سطر في السجل.
 // 1.3.53: البند اللي محتاج مدير بيسأل قبل المحاولة، مش بعد ما يفشل.
 // الرسالة بتقول بالحرف إيه اللي هيحصل: نسخة مرفوعة تنفّذ البند ده بالتحديد.
 function clAskAdmin(d, it, b, c) {
@@ -2028,7 +2028,7 @@ function cleanResultCard(it, res) {
   row.appendChild(mk('ملفات اتمسحت', String(deleted), 'من البند ده في العملية دي', deleted === 0));
   row.appendChild(mk('مساحة اتحررت', fmtG(res.freed || 0), (res.freeBefore != null && res.freeAfter != null) ? ('الفارغة: ' + fmtG(res.freeBefore) + ' ← ' + fmtG(res.freeAfter)) : '', !res.freed));
   row.appendChild(mk('فشل', String(failed), failed ? 'السبب تحت' : 'مفيش فشل مسجّل', failed === 0));
-  if (left) row.appendChild(mk('اتساب', String(left), 'مغلق أو حديث — البرنامج بيسيبه بقصد', false));
+  if (left) row.appendChild(mk('اتساب', String(left), 'مغلق أو حديث ، البرنامج بيسيبه بقصد', false));
   box.appendChild(row);
   const fails = res.fails || [];
   if (fails.length) {
@@ -2036,7 +2036,7 @@ function cleanResultCard(it, res) {
     fails.slice(0, 8).forEach((f) => box.appendChild(el('div', 'note', '• ' + f)));
     if (fails.length > 8) box.appendChild(el('div', 'note', 'وفي ' + (fails.length - 8) + ' سبب تاني في السجل.'));
   } else if (failed > 0) {
-    box.appendChild(el('div', 'note', 'فيه ' + failed + ' ملف فشل من غير سبب مسجّل — ده نقص في التسجيل ولازم يتحل.'));
+    box.appendChild(el('div', 'note', 'فيه ' + failed + ' ملف فشل من غير سبب مسجّل ، ده نقص في التسجيل ولازم يتحل.'));
   }
 }
 
@@ -2044,7 +2044,7 @@ function drawClean(r) {
   clState = r;
   $('#clfree').textContent = r.freeOk ? 'المساحة الفارغة في النظام الآن: ' + fmtG(r.free) + ' من ' + fmtG(r.total) : 'لم أستطع قراءة المساحة الفارغة.';
   const box = $('#clitems'); box.textContent = '';
-  // 1.3.32: جدول بالتصميم الجديد — كل بند صف، وتفاصيله في صف تحته.
+  // 1.3.32: جدول بالتصميم الجديد ، كل بند صف، وتفاصيله في صف تحته.
   // الأرقام كلها من السيرفر؛ اللي مقاسش بيتكتب «مش مقاس» مش صفر.
   const cell = (cls, child) => { const td = el('td', cls); if (typeof child === 'string') td.textContent = child; else if (child) td.appendChild(child); return td; };
   let clSum = 0, clKnown = 0, clApplies = 0, clStrong = 0;
@@ -2054,11 +2054,11 @@ function drawClean(r) {
     if (it.strong) clStrong++;
     const tr = el('tr', it.strong ? 'hot' : '');
     tr.appendChild(cell('', it.name));
-    tr.appendChild(cell('path', it.path || '—'));
-    const sizeTxt = !it.exists ? '—' : (it.known ? ((it.partial ? '≥ ' : '') + fmtG(it.bytes)) : 'مش مقاس');
+    tr.appendChild(cell('path', it.path || '،'));
+    const sizeTxt = !it.exists ? '،' : (it.known ? ((it.partial ? '≥ ' : '') + fmtG(it.bytes)) : 'مش مقاس');
     tr.appendChild(cell('num', sizeTxt));
     tr.appendChild(cell('', !it.exists ? el('span', 'pill muted', 'غير موجود') : (it.strong ? el('span', 'pill warn', 'يحتاج قرارك') : el('span', 'pill ok', 'جاهز'))));
-    // 1.3.35: العمود پيل قصير بس (نعم/لا) — سبب الرفض بينزل في صف التفاصيل
+    // 1.3.35: العمود پيل قصير بس (نعم/لا) ، سبب الرفض بينزل في صف التفاصيل
     // تحت البند، عشان الصفوف تفضل بارتفاع ثابت والجدول ما يقصش على 1366.
     const apTd = el('td', 'ap');
     apTd.appendChild(it.applies ? el('span', 'pill ok', 'نعم') : el('span', 'pill bad', 'لا'));
@@ -2076,7 +2076,7 @@ function drawClean(r) {
     tgl.addEventListener('click', () => { detTr.hidden = !detTr.hidden; tgl.textContent = detTr.hidden ? 'تفاصيل' : 'إخفاء'; });
     actTd.appendChild(tgl);
     if (!it.applies && it.why_not) d.appendChild(el('p', 'note', 'ليه لأ: ' + it.why_not));
-    // 1.3.46: التفصيل الخام من ويندوز (إنجليزي) مش بيتعرض للمستخدم — بيتسجل في السجل.
+    // 1.3.46: التفصيل الخام من ويندوز (إنجليزي) مش بيتعرض للمستخدم ، بيتسجل في السجل.
     if (it.detail && /[\u0600-\u06FF]/.test(it.detail)) d.appendChild(el('p', 'note', 'التفصيل: ' + it.detail));
     if (it.table && it.table.length) d.appendChild(renderRecycleTable(it.table));
     d.appendChild(el('p', 'note', it.note));
@@ -2092,7 +2092,7 @@ function drawClean(r) {
         // 1.3.25: التأكيد جوه الصفحة نفسها. مفيش دايالوج من المتصفح، عشان الدوسة
         // ما تطلعش ساكتة أبدًا لو المتصفح بلع النافذة.
         // 1.3.37: صندوق التأكيد جوه صف التفاصيل، والصف مخفي افتراضيًا. لازم نفتحه
-        // الأول — غير كده الدوسة بتحط الصندوق في صف 0×0 والمستخدم مش شايف حاجة.
+        // الأول ، غير كده الدوسة بتحط الصندوق في صف 0×0 والمستخدم مش شايف حاجة.
         detTr.hidden = false;
         tgl.textContent = 'إخفاء';
         const oldBox = d.querySelector('.cfbox');
@@ -2127,7 +2127,7 @@ function drawClean(r) {
           let res = await postWithTimeout('/api/clean/run', { ID: it.id, Confirmed: true }, 15000);
           if (!res || res.netError) {
             clStop();
-            clStatus('الطلب ما وصلش للسيرفر في ١٥ ثانية: ' + ((res && res.why) || 'سبب غير معروف') + ' — مش معروف إذا العملية بدأت. افتح اللوحة من أيقونة البرنامج وشوف آخر عملية قبل ما تبدأ من الأول.', 'bad');
+            clStatus('الطلب ما وصلش للسيرفر في ١٥ ثانية: ' + ((res && res.why) || 'سبب غير معروف') + ' ، مش معروف إذا العملية بدأت. افتح اللوحة من أيقونة البرنامج وشوف آخر عملية قبل ما تبدأ من الأول.', 'bad');
             c.textContent = 'الطلب ما وصلش.'; b.disabled = false; return;
           }
           if (!res.ok && res.sessionExpired) {
@@ -2167,14 +2167,14 @@ function drawClean(r) {
             });
             c.appendChild(er);
             const cp = el('button', 'btn sm', 'انسخ التعليمات');
-            cp.addEventListener('click', () => copyText(res.instruction || '').then(() => { cp.textContent = 'نُسخت'; }).catch(() => { chatBubble('مش قادر أنسخ تلقائيًا — اختار التعليمات بإيدك من اللي فوق.', 'bot', 'err'); }));
+            cp.addEventListener('click', () => copyText(res.instruction || '').then(() => { cp.textContent = 'نُسخت'; }).catch(() => { chatBubble('مش قادر أنسخ تلقائيًا ، اختار التعليمات بإيدك من اللي فوق.', 'bot', 'err'); }));
             c.appendChild(cp);
             b.disabled = false;
             return;
           }
           if (res.cancelled) {
             clStop();
-            clStatus('اتلغى: ' + it.name + ' — اتمسح ' + (res.deleted || 0) + ' ملف قبل الإلغاء، وفشل ' + (res.failed || 0) + '. ' + (res.reason || ''), 'bad');
+            clStatus('اتلغى: ' + it.name + ' ، اتمسح ' + (res.deleted || 0) + ' ملف قبل الإلغاء، وفشل ' + (res.failed || 0) + '. ' + (res.reason || ''), 'bad');
             if (res.table && res.table.length) { const st = document.getElementById('clstat'); if (st) st.appendChild(renderRecycleTable(res.table)); }
             c.textContent = 'اتلغى بعد ' + (res.deleted || 0) + ' ملف.';
             b.disabled = false;
@@ -2185,7 +2185,7 @@ function drawClean(r) {
             const why = res.reason || res.why || 'لم ينجح، والسبب مش مسجّل.';
             const sk = (res.skipped && res.skipped.length) ? ' · اتخطى ' + res.skipped.length + ' ملف (خدوا أكتر من ٥ ثواني): ' + res.skipped.slice(0, 8).join('، ') : '';
             const fl = (res.fails && res.fails.length) ? ' · أسباب: ' + res.fails.join('؛ ') : '';
-            clStatus('لم ينجح: ' + it.name + ' — ' + why + fl + sk, 'bad');
+            clStatus('لم ينجح: ' + it.name + ' ، ' + why + fl + sk, 'bad');
             const st = document.getElementById('clstat');
             if (st && res.table && res.table.length) st.appendChild(renderRecycleTable(res.table));
             c.textContent = why; b.disabled = false; return;
@@ -2212,7 +2212,7 @@ function drawClean(r) {
             if (st) st.appendChild(renderRecycleTable(res.table));
           }
           txt('#clres', 'آخر بند: ' + it.name + '، أُفرغ ' + fmtG(res.freed || 0) + '. المساحة الفارغة: ' + fmtG(res.freeBefore) + ' ← ' + fmtG(res.freeAfter) + '.');
-          // 1.3.30: القايمة بتتحدّث بعد كل تنفيذ — إيه اللي اتمسح وإيه اللي متمسحش.
+          // 1.3.30: القايمة بتتحدّث بعد كل تنفيذ ، إيه اللي اتمسح وإيه اللي متمسحش.
           // البنود اللي بتتشال كوحدة واحدة (Windows.old و~BT وDelivery Optimization)
           // مالهاش ملفات مسجّلة، فبنقولها صريح بدل أصفار كاذبة.
           if (res.unit) {
@@ -2247,18 +2247,18 @@ function drawClean(r) {
         const cf = d.querySelector('.cfbox');
         const shown = !!(cf && cf.getBoundingClientRect().height > 0);
         clStatus('مستني تأكيدك على ' + it.name + (shown
-          ? ' — الأرقام في الصندوق الأحمر اللي فتح تحت البند.'
-          : ' — الصندوق مش ظاهر على الشاشة دلوقتي. دوّس «تفاصيل» في صف البند عشان تشوفه.'), 'run');
+          ? ' ، الأرقام في الصندوق الأحمر اللي فتح تحت البند.'
+          : ' ، الصندوق مش ظاهر على الشاشة دلوقتي. دوّس «تفاصيل» في صف البند عشان تشوفه.'), 'run');
       });
       actTd.appendChild(b); d.appendChild(c);
     }
   });
   // بطاقات الأرقام: بتتحرك من بيانات السيرفر بس.
   const fv = $('#clc-free'), fs = $('#clc-frees');
-  if (fv) { fv.textContent = r.freeOk ? fmtG(r.free) : '—'; fv.className = 'v' + (r.freeOk ? '' : ' zero'); }
+  if (fv) { fv.textContent = r.freeOk ? fmtG(r.free) : '،'; fv.className = 'v' + (r.freeOk ? '' : ' zero'); }
   if (fs) fs.textContent = r.freeOk ? ('من إجمالي ' + fmtG(r.total) + ' على القرص') : 'مش قادر أقرا المساحة الفارغة';
   const sv = $('#clc-sum'), ss = $('#clc-sums');
-  if (sv) { sv.textContent = clKnown ? fmtG(clSum) : '—'; sv.className = 'v' + (clKnown ? '' : ' zero'); }
+  if (sv) { sv.textContent = clKnown ? fmtG(clSum) : '،'; sv.className = 'v' + (clKnown ? '' : ' zero'); }
   if (ss) ss.textContent = clKnown ? ('من ' + clKnown + ' بند مقاس، منها ' + clApplies + ' قابل للتنفيذ') : 'مفيش بند اتقاس';
   const pl = $('#clpill');
   if (pl) {
@@ -2268,7 +2268,7 @@ function drawClean(r) {
   }
 }
 // نتيجة آخر تحديث: بتتعرض مرة واحدة أول ما اللوحة تفتح (السيرفر بيمسحها بعد أول قراءة).
-// R4: النص بيوصف اللي حصل فعلًا — مش «النسخة شغالة» في كل فشل.
+// R4: النص بيوصف اللي حصل فعلًا ، مش «النسخة شغالة» في كل فشل.
 function updLine(r) {
   if (r.ok) return 'آخر تحديث نجح' + (r.version ? ' (نسخة ' + r.version + ')' : '') + '.';
   const why = r.why || 'دون سبب مسجل';
@@ -2287,7 +2287,7 @@ async function showUpdResult() {
     return true;
   } catch (e) { return false; }
 }
-// 1.3.24: البند اللي اتنفّذ لوحده بعد رفع الصلاحية — اللوحة بتقرا نتيجته.
+// 1.3.24: البند اللي اتنفّذ لوحده بعد رفع الصلاحية ، اللوحة بتقرا نتيجته.
 async function showAutoClean() {
   try {
     const s = await fetch('/api/clean/job').then((x) => x.json()).catch(() => null);
@@ -2313,7 +2313,7 @@ async function showAutoClean() {
     if (!r) return false;
     const name = (clState && (clState.items || []).find((x) => x.id === r.item) || {}).name || r.item;
     const head = r.ok ? 'تم' : 'لم ينجح';
-    let line = 'نتيجة آخر عملية — ' + name + ': ' + head;
+    let line = 'نتيجة آخر عملية ، ' + name + ': ' + head;
     if (r.ok) line += ' · أُفرغ ' + fmtG(r.freed || 0) + ' (' + (r.deleted || 0) + ' ملف)';
     if (r.failed) line += ' · فشل ' + r.failed + ' ملف';
     if (r.logTruncated) line += ' · السجل فيه أول ' + (r.logged || 5000) + ' اسم من أصل ' + (r.deleted || 0);
@@ -2330,7 +2330,7 @@ setTimeout(showAutoClean, 1500);
 setTimeout(showAutoClean, 4500);
 setTimeout(showUpdResult, 500);
 setTimeout(showUpdResult, 2200); // R6: قراءة تانية بعد ثانية، عشان نتيجة النجاح ما تفوتش
-// كشف تلقائي أول ما الصفحة تفتح — بعد ما المستخدم يقفل البرنامج ويفتحه كمسؤول
+// كشف تلقائي أول ما الصفحة تفتح ، بعد ما المستخدم يقفل البرنامج ويفتحه كمسؤول
 setTimeout(() => { post('/api/clean/scan').then(drawClean).catch(() => {}); }, 300);
 // 1.3.25: زرار «شغّلني كمسؤول» ظاهر في قسم التنظيف من الأول، مش بعد ٧٦٠ فشل.
 async function wireCleanElevate() {
@@ -2387,7 +2387,7 @@ async function wireCleanElevate() {
       if (!r || !r.ok) {
         b.disabled = false; b.textContent = 'افتح جلسة صلاحية مؤقتة';
         clStatus('الجلسة ماقامتش: ' + ((r && r.why) || 'سبب غير مسجّل'), 'bad');
-        // 1.4.32: مفيش «طريقة قديمة» تفتح نسخة مرفوعة تانية — البرنامج مرفوع
+        // 1.4.32: مفيش «طريقة قديمة» تفتح نسخة مرفوعة تانية ، البرنامج مرفوع
         // من أول لحظة، فالرسالة بتقول السبب وخلاص.
         return;
       }
@@ -2405,7 +2405,7 @@ setTimeout(wireCleanElevate, 2500);
 
 $('#bclscan').addEventListener('click', async () => {
   // 1.3.34: مفيش شاشة تحميل واقفة. الفحص بيوري الوقت اللي عدّ فعلًا (مقاس)،
-  // وبعد ما يخلص بيقول كم ثانية أخد — ومفيش سبينر قافل الشاشة.
+  // وبعد ما يخلص بيقول كم ثانية أخد ، ومفيش سبينر قافل الشاشة.
   const btn = $('#bclscan');
   if (btn.disabled) return;
   btn.disabled = true;
@@ -2426,7 +2426,7 @@ $('#bclscan').addEventListener('click', async () => {
   }
 });
 
-// — وضع التشخيص —
+// ، وضع التشخيص ،
 async function loadDiagLast() {
   try {
     const d = await post('/api/diag/last');
@@ -2464,7 +2464,7 @@ $('#bdiagshare').addEventListener('click', async () => {
       const b1 = el('button', 'btn sm', 'افتح في واتساب');
       b1.addEventListener('click', () => window.open(p.url, '_blank'));
       const b2 = el('button', 'btn ghost sm', 'انسخ النص');
-      b2.addEventListener('click', () => copyText(p.text).then(() => { b2.textContent = 'نُسخ'; }).catch(() => { chatBubble('مش قادر أنسخ تلقائيًا — اختار النص بإيدك من الفقاعة اللي فوق.', 'bot', 'err'); }));
+      b2.addEventListener('click', () => copyText(p.text).then(() => { b2.textContent = 'نُسخ'; }).catch(() => { chatBubble('مش قادر أنسخ تلقائيًا ، اختار النص بإيدك من الفقاعة اللي فوق.', 'bot', 'err'); }));
       const sp = el('span', 'b'); sp.appendChild(b1); sp.appendChild(b2);
       row.appendChild(sp);
       box.appendChild(row);
@@ -2472,7 +2472,7 @@ $('#bdiagshare').addEventListener('click', async () => {
   } catch (e) { box.textContent = 'حدثت مشكلة: ' + errText(e); if (win) win.close(); }
 });
 
-// 1.3.53: سجل العمليات — قراءة فقط، ومفيش مسارات ولا أسماء ملفات.
+// 1.3.53: سجل العمليات ، قراءة فقط، ومفيش مسارات ولا أسماء ملفات.
 async function opsLogLoad() {
   const box = $('#opslog');
   if (!box) return;
@@ -2485,13 +2485,13 @@ async function opsLogLoad() {
   const kindAr = { clean: 'تنظيف', repair: 'إصلاح', startup: 'بدء التشغيل' };
   items.forEach((e) => {
     const bits = [];
-    bits.push((kindAr[e.kind] || e.kind) + ': ' + (e.item || '—'));
+    bits.push((kindAr[e.kind] || e.kind) + ': ' + (e.item || '،'));
     if (e.freed_mb) bits.push('اتحرر ' + e.freed_mb + ' ميجابايت');
     if (e.deleted) bits.push(e.deleted + ' ملف اتمسح');
     if (e.failed) bits.push(e.failed + ' فشل');
     if (e.undo_id) bits.push('ليه تراجع');
     if (e.ok === false) bits.push('ما نجحش');
-    const line = el('div', 'note', (e.at ? e.at + ' — ' : '') + bits.join(' · '));
+    const line = el('div', 'note', (e.at ? e.at + ' ، ' : '') + bits.join(' · '));
     box.appendChild(line);
   });
 }
@@ -2499,7 +2499,7 @@ const bops = $('#bopslog');
 if (bops) bops.addEventListener('click', opsLogLoad);
 opsLogLoad();
 
-// — تحديث البرنامج —
+// ، تحديث البرنامج ،
 let updPending = null;
 // 1.3.50: زرار التثبيت ظاهر دايمًا (مقفول لحد ما يظهر تحديث)، مش مخفي.
 // قبل كده كان بيظهر بس بعد فحص ناجح، وكان بيبان كأن التحديث مش موجود في البرنامج.
@@ -2529,8 +2529,8 @@ $('#bupdchk').addEventListener('click', async () => {
       return;
     }
     if (!r.ok) {
-      // 1.3.45: سبب المانيفست منفصل عن «البرنامج مش شغال» — الاتنين عربي.
-      txt('#updinfo', (r.stage === 'manifest' ? 'التحديث مش متاح دلوقتي — ' : 'لم أستطع التحقق من التحديث: ') + (r.why || 'السبب غير معروف'));
+      // 1.3.45: سبب المانيفست منفصل عن «البرنامج مش شغال» ، الاتنين عربي.
+      txt('#updinfo', (r.stage === 'manifest' ? 'التحديث مش متاح دلوقتي ، ' : 'لم أستطع التحقق من التحديث: ') + (r.why || 'السبب غير معروف'));
       return;
     }
     updPending = r;
@@ -2610,7 +2610,7 @@ $('#bupdgo').addEventListener('click', async () => {
 });
 loadDiagLast();
 
-// — المستشار —
+// ، المستشار ،
 const advLevelClass = { 'خطر': 'adv-hi', 'متوسط': 'adv-md', 'منخفض': 'adv-lo', 'غير معروف': 'adv-un' };
 const badv = $('#badv');
 if (badv) badv.addEventListener('click', async () => {
@@ -2619,7 +2619,7 @@ if (badv) badv.addEventListener('click', async () => {
   try {
     const r = await post('/api/advisor/run');
     if (!r || !r.ok) { txt('#advinfo', 'لم يعمل الفحص. حاول مرة أخرى.'); return; }
-    txt('#advinfo', 'آخر فحص: ' + r.at + ' — عدد النتائج: ' + r.count + '. ' + (r.note || ''));
+    txt('#advinfo', 'آخر فحص: ' + r.at + ' ، عدد النتائج: ' + r.count + '. ' + (r.note || ''));
     if (!r.count) { txt('#advcards').textContent = 'لا توجد ملاحظات الآن: الأرقام المقروءة داخل الحدود المعروفة.'; return; }
     r.findings.forEach((f) => {
       const card = el('div', 'advcard');
@@ -2650,7 +2650,7 @@ if (badv) badv.addEventListener('click', async () => {
   } catch (e) { txt('#advinfo', 'لم أستطع الوصول إلى البرنامج.'); }
 });
 
-// — المساعد المستقل —
+// ، المساعد المستقل ،
 // يشخّص ويقترح فقط. كل بند بيتنفّذ بضغطة موافقة عليه لوحده، والتنفيذ بيتسجل بالمساحة قبل وبعد.
 async function aaLoad() {
   const box = $('#aacards');
@@ -2659,11 +2659,11 @@ async function aaLoad() {
     const sw = $('#aaswitch');
     if (sw) sw.checked = !!r.enabled;
     let line = 'الحالة: ' + (r.enabled ? 'مفتوح' : 'مقفول');
-    line += ' — آخر دورة: ' + (r.lastRun ? new Date(r.lastRun).toLocaleString('ar-EG') : 'لسه مافيش');
-    line += ' — عدد الاقتراحات: ' + (r.count || 0);
-    if (r.stop) line += ' — ' + r.stop;
-    if (r.reason) line += ' — ' + r.reason;
-    line += ' — السقف: ٥٠٠ ميجابايت للبند، و٦٠ ثانية للفحص.';
+    line += ' ، آخر دورة: ' + (r.lastRun ? new Date(r.lastRun).toLocaleString('ar-EG') : 'لسه مافيش');
+    line += ' ، عدد الاقتراحات: ' + (r.count || 0);
+    if (r.stop) line += ' ، ' + r.stop;
+    if (r.reason) line += ' ، ' + r.reason;
+    line += ' ، السقف: ٥٠٠ ميجابايت للبند، و٦٠ ثانية للفحص.';
     txt('#aainfo', line);
     box.textContent = '';
     if (!r.count) {
@@ -2676,7 +2676,7 @@ async function aaLoad() {
       card.appendChild(el('p', 'advp', 'ما وجدته: ' + p.found));
       card.appendChild(el('p', 'advp', 'هيتغيّر إيه: ' + p.change));
       card.appendChild(el('p', 'advp', 'المتوقع: ' + p.gain));
-      card.appendChild(el('p', 'advp', 'الحالة: ' + p.state + (p.why ? ' — ' + p.why : '')));
+      card.appendChild(el('p', 'advp', 'الحالة: ' + p.state + (p.why ? ' ، ' + p.why : '')));
       const row = el('div', 'row');
       if (p.state === 'مقترح' || p.state === 'مرفوض') {
         // 1.3.26: مفيش تنفيذ من هنا. البند بيتنفّذ من قسم «تنظيف» بمسار واحد:
@@ -2685,7 +2685,7 @@ async function aaLoad() {
         ok.addEventListener('click', () => {
           const t = document.querySelector('.tab[data-tab="clean"]');
           if (t) t.click();
-          txt('#aainfo', '«' + p.title + '» بيتنفّذ من قسم التنظيف — فيه التأكيد والعدّاد وزرار الإلغاء.');
+          txt('#aainfo', '«' + p.title + '» بيتنفّذ من قسم التنظيف ، فيه التأكيد والعدّاد وزرار الإلغاء.');
         });
         row.appendChild(ok);
         const no = el('button', 'btn ghost sm', 'مش عايز');
@@ -2717,7 +2717,7 @@ if (aaRun) aaRun.addEventListener('click', async () => {
   aaLoad();
 });
 
-// — عنوان التحديث: لو البناء مش فيه عنوان مدمج، اللوحة تقول ده بصراحة —
+// ، عنوان التحديث: لو البناء مش فيه عنوان مدمج، اللوحة تقول ده بصراحة ،
 async function checkUpdateURL() {
   const b = $('#updbanner');
   if (!b) return;
@@ -2733,7 +2733,7 @@ async function checkUpdateURL() {
 }
 checkUpdateURL();
 
-// — ملف الإعدادات: لو تالف، كارت وقرار منه، ومفيش إصلاح تلقائي —
+// ، ملف الإعدادات: لو تالف، كارت وقرار منه، ومفيش إصلاح تلقائي ،
 async function checkConfigHealth() {
   const b = $('#cfgbanner');
   if (!b) return;
@@ -2741,7 +2741,7 @@ async function checkConfigHealth() {
     const r = await fetch('/api/config/health').then((x) => x.json());
     if (!r || !r.broken) return;
     b.hidden = false;
-    b.textContent = r.why + ' — ' + (r.note || '');
+    b.textContent = r.why + ' ، ' + (r.note || '');
     const btn = el('button', 'btn sm', 'أعد بناء الإعدادات بالافتراضي');
     btn.addEventListener('click', async () => {
       // 1.4.19: تأكيد في الصفحة. دايالوج المتصفح لو اتحجب بيخلّي الزرار ميّت.
@@ -2766,7 +2766,7 @@ async function checkConfigHealth() {
 }
 checkConfigHealth();
 
-// 1.4.32: مفيش زرار رفع صلاحية — البرنامج بيفتح مسؤول دايمًا (مانيفست requireAdministrator).
+// 1.4.32: مفيش زرار رفع صلاحية ، البرنامج بيفتح مسؤول دايمًا (مانيفست requireAdministrator).
 // فاضل بس تسجيل بدء التشغيل.
 const bstartup = $('#bstartup');
 if (bstartup) bstartup.addEventListener('click', async () => {
@@ -2779,7 +2779,7 @@ if (bstartup) bstartup.addEventListener('click', async () => {
   bstartup.disabled = false;
 });
 
-// ===== 1.3.30: قايمة الملفات — إيه اللي اتمسح وإيه اللي متمسحش =====
+// ===== 1.3.30: قايمة الملفات ، إيه اللي اتمسح وإيه اللي متمسحش =====
 let CLEANLIST = null;
 let CLEANFILTER = 'all';
 
@@ -2791,7 +2791,7 @@ function cleanListRow(r) {
   tr.appendChild(st);
   tr.appendChild(el('td', '', r.name || ''));
   tr.appendChild(el('td', '', r.sizeOk ? fmtG(r.size) : 'مش متقاس'));
-  tr.appendChild(el('td', '', r.reason || '—'));
+  tr.appendChild(el('td', '', r.reason || '،'));
   const td = el('td');
   const sp = el('span', '', r.path || '');
   sp.setAttribute('dir', 'ltr');
@@ -2808,12 +2808,12 @@ function cleanListRender() {
   box.textContent = '';
   if (!CLEANLIST || !CLEANLIST.ok) {
     sum.textContent = (CLEANLIST && CLEANLIST.why) || 'مفيش قايمة محفوظة لسه.';
-    box.textContent = '—';
+    box.textContent = '،';
     $('#cleanlistfilter').hidden = true;
     return;
   }
   if (CLEANLIST.unit) {
-    // بند بيتشال كوحدة واحدة: مفيش ملفات بتتسجّل، فمفيش قايمة — والمساحة هي النتيجة.
+    // بند بيتشال كوحدة واحدة: مفيش ملفات بتتسجّل، فمفيش قايمة ، والمساحة هي النتيجة.
     const res1 = CLEANLIST.ran === false
       ? ('مقدرتش أنفّذ: ' + (CLEANLIST.reason || 'سبب غير معروف') + '.')
       : ('أُفرغ ' + fmtG(CLEANLIST.freed || 0) + '.');
@@ -2829,7 +2829,7 @@ function cleanListRender() {
   const fl = (CLEANLIST.counts || {}).failed || 0;
   const sk = (CLEANLIST.counts || {}).skipped || 0;
   sum.textContent = 'اتمسح ' + d + ' · فشل ' + fl + ' · اتخطى ' + sk
-    + ' — آخر تنفيذ: ' + (CLEANLIST.itemName || CLEANLIST.item || '') + ' · ' + (CLEANLIST.at || '')
+    + ' ، آخر تنفيذ: ' + (CLEANLIST.itemName || CLEANLIST.item || '') + ' · ' + (CLEANLIST.at || '')
     + (CLEANLIST.truncated ? (' · القايمة فيها أول ' + CLEANLIST.logged + ' صف من أصل ' + CLEANLIST.total) : '');
   $('#cleanlistfilter').hidden = false;
   if (!shown.length) { box.textContent = 'مفيش صفوف في الفلتر ده.'; return; }
@@ -2879,7 +2879,7 @@ $('#bcleanlistsave').addEventListener('click', async () => {
   }
 });
 
-/* ===== 1.3.32: هيكل محراب — صف العنوان وعدّاد الصلاحية (6.11) ===== */
+/* ===== 1.3.32: هيكل محراب ، صف العنوان وعدّاد الصلاحية (6.11) ===== */
 const MIH = {
   health: { k: 'الأدوات', t: 'صحة الجهاز', d: 'فحص واحد يقول حالة الجهاز: المعالج والذاكرة والقرص والبطارية. كل رقم مقيس مكتوب جنبه اتقاس منين، واللي مش مقيس بيقول ليه.' },
   advisor: { k: 'الأدوات', t: 'المستشار', d: 'اقتراح واحد في المرة، بسببه وبأثره، ومفيش تنفيذ من غير ضغطة منك.' },
@@ -2919,7 +2919,7 @@ async function shellPoll() {
     SHELL = j;
     const v = $('#verline');
     if (v) v.textContent = 'الإصدار ' + (j.version || '؟');
-    // 1.4.16: كارت الجهاز كان في الشريط الجانبي — اتشال مع التابات.
+    // 1.4.16: كارت الجهاز كان في الشريط الجانبي ، اتشال مع التابات.
     // سطر الأرقام فوق هو اللي بيعرض المساحة، فمفيش حاجة تتكرر هنا.
     const live = $('#devlive');
     if (live) live.style.opacity = (typeof j.freeC === 'number') ? '1' : '.35';
@@ -2952,7 +2952,7 @@ if (bSess) bSess.addEventListener('click', async () => {
   // 1.4.19: دوسة أولى = تحذير على الزرار نفسه، دوسة تانية = تنفيذ.
   if (busy && bSess.dataset.confirm !== '1') {
     bSess.dataset.confirm = '1';
-    bSess.textContent = 'فيه عملية شغالة — دوس تاني عشان تقفلها';
+    bSess.textContent = 'فيه عملية شغالة ، دوس تاني عشان تقفلها';
     return;
   }
   delete bSess.dataset.confirm;
@@ -2969,7 +2969,7 @@ mihrabHeader((document.querySelector('.tab.on') || {}).dataset ? document.queryS
 shellPoll();
 setInterval(shellPoll, 30000);
 
-// ---- 1.4.3: تحديثات البرامج (winget) — تنفيذ حقيقي مش عرض ----
+// ---- 1.4.3: تحديثات البرامج (winget) ، تنفيذ حقيقي مش عرض ----
 let wgBusy = false;
 async function wgLoad() {
   const box = $('#wgbox');
@@ -2980,7 +2980,7 @@ async function wgLoad() {
     const items = r.items || [];
     if (box) {
       box.textContent = '';
-      if (!items.length) { box.textContent = 'مفيش برنامج محتاج تحديث دلوقتي — دي قراءة من winget على الجهاز.'; return; }
+      if (!items.length) { box.textContent = 'مفيش برنامج محتاج تحديث دلوقتي ، دي قراءة من winget على الجهاز.'; return; }
       box.appendChild(el('div', 'note', 'القراءة دي عرض. اللي بيتنفّذ هو زرار «حدّث» جنب كل بند.'));
       items.forEach((it) => {
         const row = el('div', 'row');
@@ -3008,7 +3008,7 @@ async function wgUpgrade(id, btn, row) {
       note.textContent = 'اتحدّث: ' + (r.before || '؟') + ' ← ' + (r.after || '؟') + '. ' + (r.undo || '');
       btn.textContent = 'اتحدّث';
     } else {
-      note.textContent = ((r && r.why) || 'الترقية ما تمّتش') + (r && r.after ? (' — النسخة دلوقتي ' + r.after) : '');
+      note.textContent = ((r && r.why) || 'الترقية ما تمّتش') + (r && r.after ? (' ، النسخة دلوقتي ' + r.after) : '');
       btn.textContent = 'حدّث';
       btn.disabled = false;
     }
@@ -3026,13 +3026,13 @@ async function isoRamNote() {
   try {
     const r = await fetch('/api/install/check').then((x) => x.json());
     const ram = r && r.data && typeof r.data.RAM === 'number' ? r.data.RAM : 0;
-    if (!ram) { box.textContent = 'الترقية لويندوز ١١ محتاجة ٤ جيجا رام على الأقل. رام جهازك مش مقروءة دلوقتي — مش هكتب رقم مش مقروء.'; return; }
+    if (!ram) { box.textContent = 'الترقية لويندوز ١١ محتاجة ٤ جيجا رام على الأقل. رام جهازك مش مقروءة دلوقتي ، مش هكتب رقم مش مقروء.'; return; }
     const gb = ram / 1073741824;
     const enough = gb >= 4;
-    box.textContent = 'الترقية لويندوز ١١ محتاجة ٤ جيجا رام على الأقل. رام جهازك ' + gb.toFixed(1) + ' جيجا — ' +
+    box.textContent = 'الترقية لويندوز ١١ محتاجة ٤ جيجا رام على الأقل. رام جهازك ' + gb.toFixed(1) + ' جيجا ، ' +
       (enough ? 'فوق الحد، والاختيار ليك بين ١٠ و١١.' : 'أقل من الحد، فالأنسب إنك تفضل على ويندوز ١٠.');
   } catch (e) {
-    box.textContent = 'الترقية لويندوز ١١ محتاجة ٤ جيجا رام على الأقل. مقدرتش أقرا رام جهازك — مش هكتب رقم مش مقروء.';
+    box.textContent = 'الترقية لويندوز ١١ محتاجة ٤ جيجا رام على الأقل. مقدرتش أقرا رام جهازك ، مش هكتب رقم مش مقروء.';
   }
 }
 const bwglist = $('#bwglist');
@@ -3048,7 +3048,7 @@ async function isoOffers() {
   try {
     const r = await fetch('/api/iso/offers?win=10').then((x) => x.json());
     if (!r || !r.ok) {
-      isoMsg('#isomsg', ((r && r.why) || 'مقدرتش أجيب اللغات') + ' — تقدر تنزّل النسخة من صفحة مايكروسوفت الرسمية، وبعدها البرنامج يقرا الملف ويتحقق منه.');
+      isoMsg('#isomsg', ((r && r.why) || 'مقدرتش أجيب اللغات') + ' ، تقدر تنزّل النسخة من صفحة مايكروسوفت الرسمية، وبعدها البرنامج يقرا الملف ويتحقق منه.');
       return;
     }
     const sel = $('#isosel');
@@ -3076,7 +3076,7 @@ async function isoDownload() {
     const dest = destEl ? destEl.value.trim() : '';
     const r = await post('/api/iso/download', { sku: sku, lang: (sel.options[sel.selectedIndex] || {}).text || '', Dest: dest, Edition: '10' });
     if (!r || !r.ok) {
-      isoMsg('#isomsg', ((r && r.why) || 'مقدرتش أبدأ التنزيل') + (r && r.open_page ? ' — افتح الصفحة الرسمية من الزرار فوق.' : ''));
+      isoMsg('#isomsg', ((r && r.why) || 'مقدرتش أبدأ التنزيل') + (r && r.open_page ? ' ، افتح الصفحة الرسمية من الزرار فوق.' : ''));
       return;
     }
     isoPath = r.path || '';
@@ -3102,7 +3102,7 @@ async function isoProgress() {
       if (isoPoll) { clearInterval(isoPoll); isoPoll = null; }
       isoPath = st.path || isoPath;
       const hr = $('#isohashrow'); if (hr) hr.hidden = false;
-      const res = $('#isores'); if (res) { res.hidden = false; res.textContent = 'البصمة اللي حسبها البرنامج من الملف: ' + st.sha256 + ' — قارنها بالبصمة المنشورة على صفحة مايكروسوفت.'; }
+      const res = $('#isores'); if (res) { res.hidden = false; res.textContent = 'البصمة اللي حسبها البرنامج من الملف: ' + st.sha256 + ' ، قارنها بالبصمة المنشورة على صفحة مايكروسوفت.'; }
       const pr = $('#isopreprow'); if (pr) pr.hidden = false;
     }
   } catch (e) { /* poll هادي */ }
@@ -3136,20 +3136,20 @@ async function isoRun() {
   try {
     const r = await post('/api/iso/run', { drive: isoDrive, Confirmed: true });
     if (!r || !r.ok) { isoMsg('#isorunbox', (r && r.why) || 'setup ما اشتغلش.'); return; }
-    isoMsg('#isorunbox', 'setup اشتغل. كمّل خطواته على الشاشة — إحنا مش بنعملها بدالك.');
+    isoMsg('#isorunbox', 'setup اشتغل. كمّل خطواته على الشاشة ، إحنا مش بنعملها بدالك.');
   } catch (e) { isoMsg('#isorunbox', 'setup ما اشتغلش: ' + errText(e)); }
 }
 const bisolang = $('#bisolang'); if (bisolang) bisolang.addEventListener('click', isoOffers);
-// 1.4.5: الافتراضي ويندوز ١٠، فالزرار بيفتح صفحة ١٠ — مش ١١.
+// 1.4.5: الافتراضي ويندوز ١٠، فالزرار بيفتح صفحة ١٠ ، مش ١١.
 const bisoopen = $('#bisoopen'); if (bisoopen) bisoopen.addEventListener('click', () => window.open('https://www.microsoft.com/en-us/software-download/windows10ISO', '_blank'));
 const bisodl = $('#bisodl'); if (bisodl) bisodl.addEventListener('click', isoDownload);
 const bisocmp = $('#bisocmp'); if (bisocmp) bisocmp.addEventListener('click', isoCompare);
 const bisoprep = $('#bisoprep'); if (bisoprep) bisoprep.addEventListener('click', isoPrepare);
 const bisorun = $('#bisorun'); if (bisorun) bisorun.addEventListener('click', isoRun);
 
-// 1.4.16: مفيش قائمة جانبية ولا زرار يفتحها — كل الأقسام أزرار في الشات.
+// 1.4.16: مفيش قائمة جانبية ولا زرار يفتحها ، كل الأقسام أزرار في الشات.
 
-// 1.4.57: تاب «الموافقات» — كل أمر مستني ضغطة في مكان واحد.
+// 1.4.57: تاب «الموافقات» ، كل أمر مستني ضغطة في مكان واحد.
 // البند بيختفي أول ما يتنفّذ أو يتلغي، والقايمة بتتحدّث كل ٥ ثواني وهي مفتوحة.
 let apprTimer = null;
 
@@ -3192,7 +3192,7 @@ async function apprLoad() {
     row.className = 'apprrow';
     const name = document.createElement('div');
     name.className = 'note';
-    name.textContent = (it.title || it.cmd || 'أمر') + (it.preview ? ' — ' + it.preview : '');
+    name.textContent = (it.title || it.cmd || 'أمر') + (it.preview ? ' ، ' + it.preview : '');
     row.appendChild(name);
     if (it.content) {
       const det = document.createElement('div');
@@ -3220,7 +3220,7 @@ async function apprLoad() {
 (function apprWire() {
   const b = $('#bapprrefresh');
   if (b) b.addEventListener('click', apprLoad);
-  // تحديث دوري بس والتاب مفتوح — مفيش نداءات في الخلفية.
+  // تحديث دوري بس والتاب مفتوح ، مفيش نداءات في الخلفية.
   setInterval(() => {
     const sec = $('#approvals');
     if (sec && !sec.hidden) apprLoad();

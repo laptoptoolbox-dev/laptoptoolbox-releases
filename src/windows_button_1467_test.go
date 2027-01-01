@@ -2,7 +2,7 @@
 
 package main
 
-// 1.4.67: مسار زر «تحديث» نفسه على ويندوز حقيقي — من غير متصفح ومن غير لوحة
+// 1.4.67: مسار زر «تحديث» نفسه على ويندوز حقيقي ، من غير متصفح ومن غير لوحة
 // تفاعلية. الاختبار بيفتح البرنامج، بياخد باب الدخول مرة واحدة اللي البرنامج
 // فتحه، بيسجّل الدخول بيه (نفس الكوكي اللي المتصفح بياخده)، وبعدين بينفّذ نفس
 // الطلب اللي الزرار بينفّذه: POST /api/update/apply. بعدها بيتأكد من النتيجة
@@ -39,7 +39,7 @@ func TestWindowsInstallReadersUpdateButton(t *testing.T) {
 	// أي عملية من اختبار سابق بتخلي القفل مفروض على النسخة الجديدة.
 	killByName(t, "LaptopToolbox.exe")
 
-	// «قديم» من نفس السورس برقم أقدم، وعنوان المانيفست الحي مدمج جواه —
+	// «قديم» من نفس السورس برقم أقدم، وعنوان المانيفست الحي مدمج جواه ،
 	// فالمسار كله هو اللي بيشتغل، مش نسخة مزيّفة.
 	oldBuild := filepath.Join(work, "old.exe")
 	cmd := exec.Command("go", "build", "-ldflags",
@@ -62,7 +62,7 @@ func TestWindowsInstallReadersUpdateButton(t *testing.T) {
 	}
 	defer func() { _ = app.Process.Kill(); _, _ = app.Process.Wait() }()
 	// النسخة الجديدة بعد التحديث بتبقى شغالة بنفس الاسم (app.exe)، وبتقفل
-	// ملفها — لازم تتقفل قبل ما مجلد الاختبار يتمسح، وإلا التنضيف بيفشل.
+	// ملفها ، لازم تتقفل قبل ما مجلد الاختبار يتمسح، وإلا التنضيف بيفشل.
 	t.Cleanup(func() {
 		killByName(t, "app.exe")
 		killByName(t, "LaptopToolbox.exe")
@@ -92,7 +92,7 @@ func TestWindowsInstallReadersUpdateButton(t *testing.T) {
 		} else {
 			t.Logf("APP-LOG-TAIL (مفيش سجل: %v)", err)
 		}
-		t.Fatal("مفيش ملف تذكرة دخول — مفيش طريق للوحة")
+		t.Fatal("مفيش ملف تذكرة دخول ، مفيش طريق للوحة")
 	}
 
 	var in *instInfo
@@ -127,7 +127,7 @@ func TestWindowsInstallReadersUpdateButton(t *testing.T) {
 	// ومفيش أي تذكرة في السجل: ده اللي كان بيتفتح بيه اللوحة قبل 1.4.68.
 	if b, err := os.ReadFile(filepath.Join(data, "app.log")); err == nil {
 		if strings.Contains(string(b), "/t/") || strings.Contains(string(b), "panel-entry") {
-			t.Fatalf("السجل فيه أثر تذكرة دخول — الباب ده لازم يفضل مقفول")
+			t.Fatalf("السجل فيه أثر تذكرة دخول ، الباب ده لازم يفضل مقفول")
 		}
 	}
 	t.Logf("BUTTON-ENTRY from=file")
@@ -162,7 +162,7 @@ func TestWindowsInstallReadersUpdateButton(t *testing.T) {
 		Why     string `json:"why"`
 	}
 	if err := json.Unmarshal(body, &ans); err != nil {
-		t.Fatalf("رد الزرار مش JSON: %v — %s", err, firstN(string(body), 300))
+		t.Fatalf("رد الزرار مش JSON: %v ، %s", err, firstN(string(body), 300))
 	}
 	if !ans.OK {
 		t.Fatalf("الزرار رفض التحديث: %s", ans.Why)

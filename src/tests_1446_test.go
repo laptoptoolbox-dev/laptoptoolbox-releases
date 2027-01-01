@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// ١) السكربت بيحجز مساحة الظل بنفسه بعد التفعيل — ويندوز مابيعملهاش لوحده
+// ١) السكربت بيحجز مساحة الظل بنفسه بعد التفعيل ، ويندوز مابيعملهاش لوحده
 // إلا لما أول نقطة تتعمل.
 func Test1446ScriptReservesShadowStorage(t *testing.T) {
 	s := enableScript
@@ -25,7 +25,7 @@ func Test1446ScriptReservesShadowStorage(t *testing.T) {
 		}
 	}
 	if strings.Contains(s, "if([int64]$s.AllocatedSpace -gt $alloc)") {
-		t.Fatal("لسه بيختار الظل بالمساحة المستخدمة — المفروض بالأقصى")
+		t.Fatal("لسه بيختار الظل بالمساحة المستخدمة ، المفروض بالأقصى")
 	}
 }
 
@@ -71,7 +71,7 @@ func Test1446EnableSummaryHasNumbers(t *testing.T) {
 // ٥) سطر النقطة فيه الاسم والوقت والتسلسل.
 func Test1446RestorePointSummaryHasNameAndSeq(t *testing.T) {
 	s := summaryText(&command{Cmd: "restore-point"},
-		map[string]any{"ok": true, "name": "LaptopToolbox 1.4.46 — 2026-12-16 21:40",
+		map[string]any{"ok": true, "name": "LaptopToolbox 1.4.46 ، 2026-12-16 21:40",
 			"when": "2026-12-16 21:41", "seq": int64(7)}, true, "")
 	for _, want := range []string{"LaptopToolbox 1.4.46", "2026-12-16 21:41", "تسلسل 7"} {
 		if !strings.Contains(s, want) {
@@ -83,7 +83,7 @@ func Test1446RestorePointSummaryHasNameAndSeq(t *testing.T) {
 // ٦) قراءة الحالة بترجع سطر الحالة نفسه، مش العام.
 func Test1446RestoreProgressUsesStateLine(t *testing.T) {
 	s := summaryText(&command{Cmd: "restore-progress"},
-		map[string]any{"ok": true, "line": "نقطة الاستعادة اتعملت: LaptopToolbox 1.4.46 — 2026-12-16 21:41"}, true, "")
+		map[string]any{"ok": true, "line": "نقطة الاستعادة اتعملت: LaptopToolbox 1.4.46 ، 2026-12-16 21:41"}, true, "")
 	if !strings.Contains(s, "نقطة الاستعادة اتعملت") {
 		t.Fatalf("سطر الحالة مش مستخدم: %s", s)
 	}

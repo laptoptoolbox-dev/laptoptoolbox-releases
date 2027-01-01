@@ -50,7 +50,7 @@ func TestParseCatalogRowsRealShape(t *testing.T) {
 }
 
 func TestPickCatalogRowChooses22H2x64(t *testing.T) {
-	// 1.4.53: الاختيار بيقارن بناء الجهاز — الاختبار بيزوّده.
+	// 1.4.53: الاختيار بيقارن بناء الجهاز ، الاختبار بيزوّده.
 	oldB := windowsBuildFn
 	defer func() { windowsBuildFn = oldB }()
 	windowsBuildFn = func() (winBuildInfo, bool) { return winBuildInfo{Family: 19045, UBR: 2965}, true }
@@ -218,7 +218,7 @@ func TestLcuStartRejectsBadKB(t *testing.T) {
 func timeNowForTest() time.Time { return time.Now() }
 
 // خطة بديلة: لو صفحة الكتالوج اللي وصلت للجهاز مفيهاش صف مفهوم، بنستخدم
-// المعرّف المؤكد للـKB — وكل الفحوصات بعدها شغالة زي ما هي.
+// المعرّف المؤكد للـKB ، وكل الفحوصات بعدها شغالة زي ما هي.
 func TestLcuResolveFallsBackToPinnedID(t *testing.T) {
 	var dialogBody string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

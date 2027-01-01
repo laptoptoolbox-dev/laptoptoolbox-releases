@@ -3,7 +3,7 @@ package main
 // 1.4.51: شرط «نقطة استعادة ناجحة» بقى على تشغيل الويندوز مش على جلسة العملية.
 //
 // المشكلة اللي حصلت فعلًا (16 ديسمبر): نقطة استعادة اتعملت، وبعدين البرنامج
-// قفل نفسه (خروج تلقائي) وفتح من جديد — والذاكرة اتصفّرت، فأمر تحديث ويندوز
+// قفل نفسه (خروج تلقائي) وفتح من جديد ، والذاكرة اتصفّرت، فأمر تحديث ويندوز
 // اترفض رغم إن النقطة موجودة. الحل: السجل بيتكتب على القرص مع وقت تشغيل
 // الويندوز، والشرط بيتقارن بوقت التشغيل الحالي.
 //
@@ -37,7 +37,7 @@ type restoreRecord struct {
 	At       time.Time `json:"at"`
 }
 
-// restorePointInfo: نقطة استعادة موجودة على الجهاز — من غير أي مسار.
+// restorePointInfo: نقطة استعادة موجودة على الجهاز ، من غير أي مسار.
 type restorePointInfo struct {
 	Seq     int
 	Name    string
@@ -77,16 +77,16 @@ func restoreRecordWhen() string {
 func restoreGateForBoot() (bool, string) {
 	why := ""
 	if b, err := os.ReadFile(restoreRecordPath()); err != nil {
-		why = "مفيش نقطة استعادة متحققة في تشغيل ويندوز الحالي — اعمل نقطة الأول"
+		why = "مفيش نقطة استعادة متحققة في تشغيل ويندوز الحالي ، اعمل نقطة الأول"
 	} else {
 		var rec restoreRecord
 		switch {
 		case json.Unmarshal(b, &rec) != nil:
-			why = "سجل نقطة الاستعادة مش مقروء — اعمل نقطة جديدة"
+			why = "سجل نقطة الاستعادة مش مقروء ، اعمل نقطة جديدة"
 		default:
 			bt, ok := bootRefFn()
 			if !ok {
-				why = "مش قادر أقرا وقت تشغيل ويندوز، فمش هأفترض إن النقطة صالحة — اعمل نقطة جديدة"
+				why = "مش قادر أقرا وقت تشغيل ويندوز، فمش هأفترض إن النقطة صالحة ، اعمل نقطة جديدة"
 				break
 			}
 			d := bt.Sub(time.Unix(rec.BootUnix, 0))
@@ -95,15 +95,15 @@ func restoreGateForBoot() (bool, string) {
 			}
 			switch {
 			case d > bootSlack:
-				why = "الويندوز اتشغّل من جديد بعد النقطة (" + rec.When + ") — لازم نقطة استعادة جديدة قبل التحديث"
+				why = "الويندوز اتشغّل من جديد بعد النقطة (" + rec.When + ") ، لازم نقطة استعادة جديدة قبل التحديث"
 			case time.Since(rec.At) > 24*time.Hour:
-				why = "آخر نقطة استعادة أقدم من ٢٤ ساعة — لازم نقطة جديدة قبل التحديث"
+				why = "آخر نقطة استعادة أقدم من ٢٤ ساعة ، لازم نقطة جديدة قبل التحديث"
 			default:
 				return true, ""
 			}
 		}
 	}
-	// 1.4.52: مفيش سجل صالح — بنسأل ويندوز عن نقطة موجودة من آخر ٤٨ ساعة.
+	// 1.4.52: مفيش سجل صالح ، بنسأل ويندوز عن نقطة موجودة من آخر ٤٨ ساعة.
 	if p, ok := existingRestorePointFn(adoptMaxAge); ok {
 		if err := saveRestoreRecord(p.Seq, p.Created, p.Name); err == nil {
 			logEv("restore-adopt", map[string]any{"seq": p.Seq, "when": p.Created})
@@ -121,5 +121,5 @@ func restoreGateLine() string {
 	b, _ := os.ReadFile(restoreRecordPath())
 	var rec restoreRecord
 	_ = json.Unmarshal(b, &rec)
-	return "نقطة استعادة متحققة في تشغيل الويندوز الحالي: " + rec.Name + " — " + rec.When
+	return "نقطة استعادة متحققة في تشغيل الويندوز الحالي: " + rec.Name + " ، " + rec.When
 }

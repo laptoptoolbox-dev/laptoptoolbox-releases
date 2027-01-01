@@ -26,7 +26,7 @@ func TestNextStepNoInstallWithoutSSUReading(t *testing.T) {
 	}
 }
 
-// عيب ١-ب: قراءة موجودة بس الرقم المطلوب مش معروف — برضه ممنوع 100%.
+// عيب ١-ب: قراءة موجودة بس الرقم المطلوب مش معروف ، برضه ممنوع 100%.
 func TestNextStepNoInstallWithoutRequiredVersion(t *testing.T) {
 	s := decideNextStep(nextStepInput{
 		SSUMeasured: true, SSUVersion: "10.0.19045.7000", SSURequired: "",

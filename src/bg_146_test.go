@@ -49,7 +49,7 @@ func TestSlowCommandDoesNotStallTheQueue(t *testing.T) {
 	c := runSigned(t, rt, "diag", "")
 	took := time.Since(t0)
 	if took > 200*time.Millisecond {
-		t.Fatalf("دورة السحب استنّت الأمر الطويل %v — الطابور بيتوقف", took)
+		t.Fatalf("دورة السحب استنّت الأمر الطويل %v ، الطابور بيتوقف", took)
 	}
 	first := openResult(t, priv, c.ID, deviceID(), lastPost(t, rt))
 	if s := str(first, "summary"); !strings.Contains(s, "بدأ التنفيذ") {

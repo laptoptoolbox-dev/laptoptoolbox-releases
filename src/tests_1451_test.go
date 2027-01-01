@@ -1,6 +1,6 @@
 package main
 
-// 1.4.51: اختبارات النسخة الشاملة — شرط نقطة الاستعادة على تشغيل الويندوز،
+// 1.4.51: اختبارات النسخة الشاملة ، شرط نقطة الاستعادة على تشغيل الويندوز،
 // مسار الإصلاح بضغطة واحدة، فك ترميز مخرج sfc، ونشاط المستخدم.
 
 import (
@@ -11,7 +11,7 @@ import (
 )
 
 // ١) الشرط بيفضل صالح بعد قفل البرنامج وفتحه (سجل على القرص)، وبيبطّل
-// بإعادة تشغيل الويندوز — وده بالظبط اللي حصل 16 ديسمبر.
+// بإعادة تشغيل الويندوز ، وده بالظبط اللي حصل 16 ديسمبر.
 func Test1451RestoreGateSurvivesRestartNotReboot(t *testing.T) {
 	dir := t.TempDir()
 	oldDir := dataDirPath()
@@ -29,7 +29,7 @@ func Test1451RestoreGateSurvivesRestartNotReboot(t *testing.T) {
 	}
 
 	// نقطة اتعملت (السجل بيتكتب على القرص)
-	if err := saveRestoreRecord(7, "2026-12-17 09:00", "LaptopToolbox 1.4.51 — 2026-12-17 09:00"); err != nil {
+	if err := saveRestoreRecord(7, "2026-12-17 09:00", "LaptopToolbox 1.4.51 ، 2026-12-17 09:00"); err != nil {
 		t.Fatalf("مش قادر أكتب سجل النقطة: %v", err)
 	}
 	if _, err := os.Stat(restoreRecordPath()); err != nil {
@@ -38,7 +38,7 @@ func Test1451RestoreGateSurvivesRestartNotReboot(t *testing.T) {
 
 	// «قفل البرنامج وفتحه» = عملية جديدة بنفس وقت تشغيل الويندوز
 	if ok, why := restoreGateForBoot(); !ok {
-		t.Fatalf("الشرط سقط بعد إعادة فتح البرنامج — ده العيب اللي بنصلحه: %s", why)
+		t.Fatalf("الشرط سقط بعد إعادة فتح البرنامج ، ده العيب اللي بنصلحه: %s", why)
 	}
 
 	// «إعادة تشغيل الويندوز» = وقت تشغيل مختلف

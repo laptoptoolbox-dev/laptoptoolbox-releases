@@ -3,7 +3,7 @@ package main
 // «امسحه» في قسم التهديدات (1.3.29): الإزالة بتمشي على جلسة المساعدة المرفوعة
 // بأمر موقّع. الاختبارات دي بتشغّل جلسة حقيقية على 127.0.0.1 وبتضرب نفس
 // المسار اللي اللوحة بتضربه، والتنفيذ الحقيقي متبدّل بدالة بتسجّل الرقم اللي
-// وصل — عشان نتأكد إن مفيش تنفيذ من غير أمر موقّع، وإن رقم التهديد نفسه داخل
+// وصل ، عشان نتأكد إن مفيش تنفيذ من غير أمر موقّع، وإن رقم التهديد نفسه داخل
 // في التوقيع.
 
 import (
@@ -111,7 +111,7 @@ func TestThreatRemoveRefusesUnsignedStaleReplayedTampered(t *testing.T) {
 		t.Fatal("أمر قديم اتقبل")
 	}
 
-	// 5) أرقام تهديد غلط، موقّعة بمفتاح صح — القائمة ثابتة.
+	// 5) أرقام تهديد غلط، موقّعة بمفتاح صح ، القائمة ثابتة.
 	for _, bad := range []string{"threat:0", "threat:", "threat:abc", "threat:-1", "threat:42x", "threat:9999999999999999999999"} {
 		c := signHelperCmd(key, bad, now, nonce())
 		if r, err := post(c); err == nil && r["ok"] == true {
@@ -133,7 +133,7 @@ func TestThreatRemoveRefusesUnsignedStaleReplayedTampered(t *testing.T) {
 	}
 }
 
-// TestThreatRemoveEndpointOpensSessionAndRuns: المسار اللي اللوحة بتناديه —
+// TestThreatRemoveEndpointOpensSessionAndRuns: المسار اللي اللوحة بتناديه ،
 // من غير صلاحية مدير، بيفتح الجلسة ويبعت أمر موقّع، ويرجّع النتيجة الحقيقية.
 func TestThreatRemoveEndpointOpensSessionAndRuns(t *testing.T) {
 	withDataDir(t)
@@ -173,7 +173,7 @@ func TestThreatRemoveEndpointOpensSessionAndRuns(t *testing.T) {
 		t.Fatalf("التنفيذ: %v", *calls)
 	}
 	if _, has := out["needAdmin"]; has {
-		t.Fatal("الرد لسه بيقول «محتاج صلاحية مدير» — يعني مفيش طريق للإزالة")
+		t.Fatal("الرد لسه بيقول «محتاج صلاحية مدير» ، يعني مفيش طريق للإزالة")
 	}
 }
 
@@ -201,7 +201,7 @@ func TestThreatRemoveEndpointNeedsConfirm(t *testing.T) {
 }
 
 // TestThreatRemoveEndpointFailsHonestly: لو الجلسة ماقامتش، الرد يقول كده
-// ومفيش تنفيذ — مش «تم».
+// ومفيش تنفيذ ، مش «تم».
 func TestThreatRemoveEndpointFailsHonestly(t *testing.T) {
 	withDataDir(t)
 	old := helperSpawnHook

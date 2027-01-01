@@ -1,6 +1,6 @@
 package main
 
-// 1.4.81: تفضية المساحة الكبيرة — تلات خطوات بس، كل واحدة بموافقة، وقبل/بعد بأرقام.
+// 1.4.81: تفضية المساحة الكبيرة ، تلات خطوات بس، كل واحدة بموافقة، وقبل/بعد بأرقام.
 
 import (
 	"net/http"
@@ -56,7 +56,7 @@ func TestReclaimOnlyPagefileTouchesD(t *testing.T) {
 	}
 	// مسارات MSOCache والإسبات بتاخد الحرف من قرص النظام، مش C ثابت.
 	if strings.Contains(src, `C:\MSOCache`) || strings.Contains(src, `C:\hiberfil.sys`) {
-		t.Fatal("مسار ثابت على C — لازم sysDriveLetter")
+		t.Fatal("مسار ثابت على C ، لازم sysDriveLetter")
 	}
 	if strings.Contains(src, "os.RemoveAll") && !strings.Contains(src, `MSOCache`) {
 		t.Fatal("حذف مجلد مش معروف")

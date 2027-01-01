@@ -47,7 +47,7 @@ func Test1455HungCommandFreesChannel(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-	t.Fatal("القناة فضلت محجوزة بعد السقف — ده العيب اللي بنصلحه")
+	t.Fatal("القناة فضلت محجوزة بعد السقف ، ده العيب اللي بنصلحه")
 }
 
 // ٢) التعليق بيتسجل باسم الأمر والمدة وآخر خطوة.

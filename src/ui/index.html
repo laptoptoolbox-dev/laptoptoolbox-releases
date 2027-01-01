@@ -6,7 +6,7 @@
 <div class="app">
 
 <div class="shell">
-  <div class="warn-small" id="smallwarn">كرّب النافذة — أقل عرض مدعوم 900 بكسل.</div>
+  <div class="warn-small" id="smallwarn">كرّب النافذة ، أقل عرض مدعوم 900 بكسل.</div>
   <div class="hdrow">
     <div class="hdtext"><span class="kicker" id="hkick">الأدوات</span><h1 id="htitle">صحة الجهاز<span class="dm"></span></h1><p class="hdesc" id="hdesc"></p></div>
     <div class="hdact"><span class="sess-chip" id="sesschip" hidden><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.2"/><path d="M8 10.5V7.8a4 4 0 0 1 7.2-2.4"/></svg><span id="sesstxt"></span><button class="x" id="bsessclose" title="اقفل الجلسة" aria-label="اقفل جلسة الصلاحية">✕</button></span></div>
@@ -18,15 +18,15 @@
 <div id="chanbanner" class="note" hidden></div>
 <div id="chanresult" class="note" hidden></div>
 <div id="envbar" class="note" hidden></div>
-<div class="note" id="unsignnote">البرنامج مش موقّع بشهادة توقيع (قرار متفق عليه لتوفير التكلفة). فلو ويندوز أو Defender حذّر إن الملف غير معروف، ده متوقع ومش دليل إن فيه فيروس — البرنامج مكتوب بلغة Go ومفيش فيه أي كود .NET.</div>
-<!-- 1.4.56: بانر «النسخة مقفولة» اتشال من الواجهة — مفيش قفل ذاتي أصلًا. -->
+<div class="note" id="unsignnote">البرنامج مش موقّع بشهادة توقيع (قرار متفق عليه لتوفير التكلفة). فلو ويندوز أو Defender حذّر إن الملف غير معروف، ده متوقع ومش دليل إن فيه فيروس ، البرنامج مكتوب بلغة Go ومفيش فيه أي كود .NET.</div>
+<!-- 1.4.56: بانر «النسخة مقفولة» اتشال من الواجهة ، مفيش قفل ذاتي أصلًا. -->
 <div id="cfgbanner" class="note" hidden></div>
 <main id="panels">
 <section id="health">
-  <div class="note rolabel">مقترح — مش بيتنفّذ: القسم ده بيقيس ويعرض، ومابيغيّرش أي حاجة على الجهاز.</div>
+  <div class="note rolabel">مقترح ، مش بيتنفّذ: القسم ده بيقيس ويعرض، ومابيغيّرش أي حاجة على الجهاز.</div>
   <div class="numstrip" id="homenums"><span>الذاكرة <b id="hnram">…</b> <i id="hnramsub">…</i></span><span>القرص <b id="hndisk">…</b> <i id="hndisksub">…</i></span><span>بدء التشغيل <b id="hnstart">…</b> <i id="hnstartsub">…</i></span></div>
   <div class="chat" id="chat">
-    <div class="chatlog" id="chatlog"><div class="bub bot">أقدر أعمل إيه؟ اختار من تحت — وأنا أنفّذ وأقولك النتيجة هنا، من غير ما تتنقّل بين التابات.</div></div>
+    <div class="chatlog" id="chatlog"><div class="bub bot">أقدر أعمل إيه؟ اختار من تحت ، وأنا أنفّذ وأقولك النتيجة هنا، من غير ما تتنقّل بين التابات.</div></div>
     <div class="chatopts" id="chatopts">
       <button class="opt" id="bhomecheck" data-act="scan" data-tab="health">افحص الجهاز</button>
       <button class="opt" data-act="space" data-tab="space">وفّر مساحة</button>
@@ -84,22 +84,22 @@
 <section id="accel" hidden>
   <div class="note">التاب ده قسمين: «إصلاح» بيغيّر حاجة فعلية على الجهاز بموافقتك وبتراجع، و«تشخيص» بيقيس ويعرض أرقام وتوصيات من غير ما يغيّر أي حاجة.</div>
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-    <h2>إصلاح — اللي بيتغيّر فعلًا</h2><span class="pill muted" id="reppill">…</span>
+    <h2>إصلاح ، اللي بيتغيّر فعلًا</h2><span class="pill muted" id="reppill">…</span>
   </div>
   <div class="note">كل بند هنا بيغيّر قيمة في حسابك أنت (HKCU)، ومفيش بند بيلمس ملفات النظام ولا بيمسح أي برنامج. كل بند بيتسجّل في كارت التراجع بحالته القديمة، ويرجع بضغطة. وأي بند حالته مش مقروءة بيظهر بسببه ومش بيتنفّذ. البنود دي بتقلل حمل على الجهاز، وأثرها على السرعة بالثانية بيتقاس بعد إعادة تشغيل.</div>
   <div id="reps" class="note">جارٍ قراءة حالة الإصلاحات…</div>
-  <h2>بنود بدء التشغيل — تحكم مباشر</h2>
+  <h2>بنود بدء التشغيل ، تحكم مباشر</h2>
   <div class="note">كل بند هنا في حسابك أنت (HKCU)، وبيتطبّق بموافقتك على الشاشة، وبيتسجّل في كارت التراجع. بنود مفاتيح النظام محتاجة صلاحية مدير ومش بتظهر هنا.</div>
   <div id="acts"></div>
-  <h2>تشخيص — أرقام بس، مش تغيير</h2>
-  <div class="note">مقترح — مش بيتنفّذ: القسم ده بيقيس ويعرض أرقام وتوصيات بس، ومابيغيّرش أي حاجة.</div>
-  <div class="note">بيقيس أسباب البطء الحقيقية على الجهاز: زمن الإقلاع، البرامج اللي بتفتح مع الويندوز، الخدمات اللي بتشتغل لوحدها، وسرعة القرص والرام والمعالج. كل رقم هنا مقيس من الجهاز دلوقتي، وأي حاجة مش مقاسة بتقول «مش قادر أقيس» وسببها. القسم ده مابيغيّرش أي حاجة — التغيير في قسم «إصلاح» فوق.</div>
+  <h2>تشخيص ، أرقام بس، مش تغيير</h2>
+  <div class="note">مقترح ، مش بيتنفّذ: القسم ده بيقيس ويعرض أرقام وتوصيات بس، ومابيغيّرش أي حاجة.</div>
+  <div class="note">بيقيس أسباب البطء الحقيقية على الجهاز: زمن الإقلاع، البرامج اللي بتفتح مع الويندوز، الخدمات اللي بتشتغل لوحدها، وسرعة القرص والرام والمعالج. كل رقم هنا مقيس من الجهاز دلوقتي، وأي حاجة مش مقاسة بتقول «مش قادر أقيس» وسببها. القسم ده مابيغيّرش أي حاجة ، التغيير في قسم «إصلاح» فوق.</div>
   <div class="row"><button id="spmeasure" class="btn">اقيس الجهاز الآن</button><span id="spat" class="note"></span></div>
   <div class="cards four">
-    <div class="card"><span class="k">زمن الإقلاع</span><span class="v" id="spboot">—</span><span class="s" id="spboots">لسه مفيش قياس</span></div>
-    <div class="card"><span class="k">القرص</span><span class="v" id="spdisk">—</span><span class="s" id="spdisks">لسه مفيش قياس</span></div>
-    <div class="card"><span class="k">الرام الفاضي</span><span class="v" id="spmem">—</span><span class="s" id="spmems">لسه مفيش قياس</span></div>
-    <div class="card"><span class="k">المعالج</span><span class="v" id="spcpu">—</span><span class="s" id="spcpus">لسه مفيش قياس</span></div>
+    <div class="card"><span class="k">زمن الإقلاع</span><span class="v" id="spboot">،</span><span class="s" id="spboots">لسه مفيش قياس</span></div>
+    <div class="card"><span class="k">القرص</span><span class="v" id="spdisk">،</span><span class="s" id="spdisks">لسه مفيش قياس</span></div>
+    <div class="card"><span class="k">الرام الفاضي</span><span class="v" id="spmem">،</span><span class="s" id="spmems">لسه مفيش قياس</span></div>
+    <div class="card"><span class="k">المعالج</span><span class="v" id="spcpu">،</span><span class="s" id="spcpus">لسه مفيش قياس</span></div>
   </div>
   <div class="panel">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
@@ -114,9 +114,9 @@
 </section>
 <section id="clean" hidden>
   <div class="cards" id="clcards">
-    <div class="card"><span class="k">المساحة الفارغة</span><span class="v zero" id="clc-free">—</span><span class="s" id="clc-frees">من إجمالي مساحة القرص</span></div>
-    <div class="card"><span class="k">مقيس وقابل للتنفيذ</span><span class="v zero" id="clc-sum">—</span><span class="s" id="clc-sums">لسه مفيش قياس</span></div>
-    <div class="card"><span class="k">آخر عملية تنظيف</span><span class="v zero" id="clc-last">—</span><span class="s" id="clc-lasts">لسه مفيش عملية في النسخة دي</span></div>
+    <div class="card"><span class="k">المساحة الفارغة</span><span class="v zero" id="clc-free">،</span><span class="s" id="clc-frees">من إجمالي مساحة القرص</span></div>
+    <div class="card"><span class="k">مقيس وقابل للتنفيذ</span><span class="v zero" id="clc-sum">،</span><span class="s" id="clc-sums">لسه مفيش قياس</span></div>
+    <div class="card"><span class="k">آخر عملية تنظيف</span><span class="v zero" id="clc-last">،</span><span class="s" id="clc-lasts">لسه مفيش عملية في النسخة دي</span></div>
   </div>
   <div class="panel">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
@@ -142,7 +142,7 @@
   <div class="card" id="clresult" hidden></div>
   <div class="card" id="cleanlistcard">
     <div class="row" style="justify-content:space-between;align-items:center">
-      <b>قايمة الملفات — إيه اللي اتمسح وإيه اللي متمسحش</b>
+      <b>قايمة الملفات ، إيه اللي اتمسح وإيه اللي متمسحش</b>
       <button id="bcleanlistsave" class="btn sm">احفظ القايمة</button>
     </div>
     <div id="cleanlistsum" class="note">لسه مفيش قايمة. نفّذ بند تنظيف وبعدها القايمة هتظهر هنا.</div>
@@ -152,12 +152,12 @@
       <button class="btn sm" data-f="skipped">اللي اتخطى</button>
       <button class="btn sm" data-f="deleted">اللي اتمسح</button>
     </div>
-    <div id="cleanlistbox" class="note">—</div>
+    <div id="cleanlistbox" class="note">،</div>
   </div>
   </div>
 </section>
 <section id="advisor" hidden>
-  <div class="note">مقترح — مش بيتنفّذ: المستشار بيقرا ويقترح بس، وأي تنفيذ بيحصل بضغطة في تاب التسريع.</div>
+  <div class="note">مقترح ، مش بيتنفّذ: المستشار بيقرا ويقترح بس، وأي تنفيذ بيحصل بضغطة في تاب التسريع.</div>
   <h2>المستشار</h2>
   <div class="note">يقرأ أرقامًا من جهازك ويشرحها بالعربي: ما وجدته، ولماذا يهم، والخطوة المقترحة. القواعد ثابتة داخل البرنامج، ولا يوجد نموذج لغوي، ولا اتصال بالشبكة، ولا تنفيذ من هنا: كل خطوة تعملها في تابها بعد موافقتك، والبرنامج يسجل ما قبلته فقط ليرتب الاقتراحات في المرة القادمة.</div>
   <div class="row"><button id="badv" class="btn">افحص واقترح</button></div>
@@ -177,13 +177,13 @@
 </section>
 
 <section id="space" hidden>
-  <div class="note">مقترح — مش بيتنفّذ: القسم ده بيقيس ويعرض بس، ومفيش حذف ولا نقل من هنا. وما بعده يتم بموافقتك خطوة بخطوة.</div>
+  <div class="note">مقترح ، مش بيتنفّذ: القسم ده بيقيس ويعرض بس، ومفيش حذف ولا نقل من هنا. وما بعده يتم بموافقتك خطوة بخطوة.</div>
   <div id="spbox" class="note">اضغط الزر.</div>
   <div class="row"><button id="bsp" class="btn">اعرف ما يشغل المساحة</button><button id="bspTop" class="btn ghost">أكبر المجلدات على القرص</button></div>
   <div id="spctop" class="note" hidden></div>
 </section>
 <section id="sec" hidden>
-  <div class="note">مقترح — مش بيتنفّذ: القسم ده عرض بس.</div>
+  <div class="note">مقترح ، مش بيتنفّذ: القسم ده عرض بس.</div>
   <div class="note">عرض فقط من إعدادات ويندوز المدمجة، دون تغيير أو تعطيل لأي حماية. ولا يرفع البرنامج صلاحياته بنفسه: الفحوصات التي تحتاج صلاحية مدير تعود فارغة، وللحصول عليها كاملة شغّل البرنامج كمسؤول.</div>
   <div id="secbox" class="note">اضغط الزر.</div>
   <div class="row"><button id="bsec" class="btn">افحص الأمان</button><button id="bsecadm" class="btn ghost">افحص Secure Boot وBitLocker وSMBv1</button><button id="bsecupd" class="btn ghost">التحديثات الأمنية الناقصة</button></div>
@@ -230,7 +230,7 @@
 </section>
 <section id="update" hidden>
   <h2>تحديث البرنامج</h2>
-  <div class="note">النسخة اللي عندك: <b id="updcur">—</b>. التحديث بيتنزّل ويتحقق من توقيعه وبصمته قبل أي شيء، ومفيش تثبيت غير بضغطتك إنت. ولو النسخة الجديدة ماشتغلتش، البرنامج بيرجع للقديمة لوحده.</div>
+  <div class="note">النسخة اللي عندك: <b id="updcur">،</b>. التحديث بيتنزّل ويتحقق من توقيعه وبصمته قبل أي شيء، ومفيش تثبيت غير بضغطتك إنت. ولو النسخة الجديدة ماشتغلتش، البرنامج بيرجع للقديمة لوحده.</div>
   <div class="row"><button id="bupdchk" class="btn">ابحث عن تحديث</button><button id="bupdgo" class="btn" disabled>ثبّت النسخة الجديدة</button></div>
   <div id="updhint" class="note">اضغط «ابحث عن تحديث» الأول. الزرار التاني بيفضل مقفول لحد ما يظهر تحديث فعلي.</div>
   <div class="row"><button id="bstartup" class="btn ghost">سجّلني مع بدء ويندوز</button></div>
@@ -243,7 +243,7 @@
   <div class="note">التطبيق ينفّذ التسلسل بنفسه: نقطة استعادة (لو مفيش نقطة صالحة في تشغيل ويندوز الحالي) ثم <b>sfc /scannow</b> ثم <b>dism /online /cleanup-image /restorehealth</b>. المدة من نص ساعة لساعة ونص، ومحتاج نت للخطوة التالتة، ومفيش ريستارت تلقائي. ولو خطوة فشلت بيقف ويقول اسمها وسببها.</div>
   <div class="row"><button id="brepair" class="btn">أصلح ويندوز دلوقتي</button></div>
   <div id="repairstate" class="note"></div>
-  <div class="note">بعد ما الإصلاح يخلص، التحديث بيتعمل بكارت منفصل — مفيش تحديث بيتثبّت جوّه الإصلاح.</div>
+  <div class="note">بعد ما الإصلاح يخلص، التحديث بيتعمل بكارت منفصل ، مفيش تحديث بيتثبّت جوّه الإصلاح.</div>
   <h2>تحديثات البرامج على الجهاز (winget)</h2>
   <div class="note">بيتنفّذ: البرنامج بيعرض اللي محتاج تحديث، وبعد ضغطتك بينفّذ الترقية بند بند، وبعدها بيقرا winget تاني ويوريك النسخة قبل وبعد. مفيش تراجع لتحديث برامج: winget مش بيرجّع نسخة قديمة، والبرنامج بيقول ده بدل ما يوعد بتراجع مش موجود.</div>
   <div class="row"><button id="bwglist" class="btn">اعرض اللي محتاج تحديث</button></div>
@@ -263,7 +263,7 @@
   <div id="reclaimlist"></div>
   <div class="note">فحص الجهاز للتثبيت: إصدار ويندوز، والمساحة، ونظام الإقلاع (UEFI)، وTPM، وSecure Boot، والفلاشة. وكله قراءة فقط. وتنزيل أداة مايكروسوفت الرسمية من سيرفرات مايكروسوفت مباشرة، دون أي حساب. ولا يُرفع شيء إلى الإنترنت.</div>
   <h2>النسخة المرشّحة ومسار التسطيب</h2>
-  <div class="note">مقترح — مش بيتنفّذ: التقرير ده توصية مبنية على قياسات الجهاز، ومابيغيّرش أي حاجة.</div>
+  <div class="note">مقترح ، مش بيتنفّذ: التقرير ده توصية مبنية على قياسات الجهاز، ومابيغيّرش أي حاجة.</div>
   <div class="row"><button id="badvice" class="btn">اقرأ التقرير</button></div>
   <div id="advicebox" class="note">لسه ما اتقراش.</div>
   <h2>النسخة الاحتياطية قبل التسطيب</h2>
@@ -284,13 +284,13 @@
   <div class="note">الكارت ده قراءة فقط: بيقرا نسختك من الريجستري، ونسخة Servicing Stack، وحالة ترخيص ESU من ويندوز، والمساحة الفاضية. بيقولك الهدف وحجمه وهل المساحة تكفي. مفيش تنزيل ولا تثبيت هنا.</div>
   <div id="lcucard" class="note" hidden></div>
   <div class="row"><button id="blcucard" class="btn">اقرأ حالة التحديث التجميعي</button></div>
-  <div class="row" id="ssurow" hidden><button id="bwuset" class="btn">افتح Windows Update</button><button id="bssufix" class="btn">أصلح تلقائيًا</button></div>
+  <div class="row" id="ssurow" hidden><button id="bwuset" class="btn">افتح Windows Update</button><button id="bssufix" class="btn" hidden>أصلح تلقائيًا</button></div>
   <h2>تحديث ويندوز من البرنامج (المسار الرسمي)</h2>
   <div class="note">البرنامج بيقرا تحديثات ويندوز اللي ناقصة من ويندوز نفسه، وبينفّذها بوكيل Windows Update الرسمي بعد موافقتك. مفيش أي حزمة بتتحقن من برّه، ومفيش كتابة على النظام من غير ضغطتك.</div>
   <div class="row"><button id="bwuread" class="btn ghost">اقرأ تحديثات ويندوز الناقصة</button><button id="bwuinstall" class="btn">ثبّت تحديثات ويندوز</button></div>
   <div id="wubox" class="note">لسه ما اتقراش.</div>
   <h2>قفل البرنامج</h2>
-  <div class="note">«خروج كامل» بيقفل العملية والقناة وأي نسخة في الخلفية. استخدمه قبل ما تحدّث البرنامج يدويًا أو قبل ما تستبدل الملف — ده يمنع رسالة إن الملف مشغول.</div>
+  <div class="note">«خروج كامل» بيقفل العملية والقناة وأي نسخة في الخلفية. استخدمه قبل ما تحدّث البرنامج يدويًا أو قبل ما تستبدل الملف ، ده يمنع رسالة إن الملف مشغول.</div>
   <div class="row"><button id="bquit" class="btn ghost">خروج كامل من البرنامج</button></div>
   <div id="quitbox" class="note"></div>
   <div id="rpbox" class="note">لسه مفيش نقطة استعادة اتعملت من البرنامج في الجلسة دي.</div>
@@ -302,11 +302,11 @@
   <div class="row"><button id="bdl11" class="btn">حمّل أداة ويندوز ١١</button><button id="bdl10" class="btn ghost">حمّل أداة ويندوز ١٠</button><button id="bpage" class="btn ghost">افتح صفحة ISO الرسمية</button></div>
   <div id="dlbox" class="note">لا يوجد تنزيل جارٍ.</div>
   <h2>نسخة ويندوز من غير فلاشة</h2>
-  <div id="isoram" class="note">الترقية لويندوز ١١ محتاجة ٤ جيجا رام على الأقل. رام جهازك بتتقرا من الجهاز نفسه وقت فتح التاب — مفيش رقم مطبوع هنا.</div>
+  <div id="isoram" class="note">الترقية لويندوز ١١ محتاجة ٤ جيجا رام على الأقل. رام جهازك بتتقرا من الجهاز نفسه وقت فتح التاب ، مفيش رقم مطبوع هنا.</div>
   <div class="note">بيتنفّذ: بيحاول يجيب رابط التنزيل الرسمي من مايكروسوفت، وبينزّل النسخة مع إمكانية إكمال التنزيل لو الاتصال اتقطع، وبيحسب بصمتها ويقارنها بالبصمة اللي تلصقها من صفحة مايكروسوفت. بعدها بيحمّل النسخة كقرص، بيتأكد إن setup.exe جواها موقّع من مايكروسوفت، وبيشغّل التسطيب بضغطتك. مفيش فلاشة ومفيش فورمات، ومفيش حاجة بتتنزّل من مكان غير سيرفرات مايكروسوفت.</div>
   <div class="row"><button id="bisolang" class="btn ghost">هات اللغات من مايكروسوفت</button><button id="bisoopen" class="btn ghost">افتح صفحة مايكروسوفت</button></div>
   <div class="row"><label class="note" for="isodest">مكان التنزيل</label><input id="isodest" class="in" dir="ltr" placeholder="فاضي = Downloads على C: · أو اكتب D:\"></div>
-  <div class="note">المكان اللي تكتبه هنا هو اللي النسخة هتتنزّل فيه — لو كتبت D:\ النسخة بتتكتب على D: بضغطتك إنت، ومفيش أي كتابة هناك من غير كده. والبرنامج بيتأكد الأول إن المجلد موجود وإن فيه مساحة تكفي.</div>
+  <div class="note">المكان اللي تكتبه هنا هو اللي النسخة هتتنزّل فيه ، لو كتبت D:\ النسخة بتتكتب على D: بضغطتك إنت، ومفيش أي كتابة هناك من غير كده. والبرنامج بيتأكد الأول إن المجلد موجود وإن فيه مساحة تكفي.</div>
   <div id="isomsg" class="note">اضغط «هات اللغات» الأول.</div>
   <div class="row" id="isorow" hidden><label class="note" for="isosel">اللغة</label><select id="isosel"></select><button id="bisodl" class="btn">نزّل النسخة</button></div>
   <div id="isoprog" class="note" hidden></div>
@@ -337,7 +337,7 @@
   <div class="row"><button id="renable" class="btn">فعّل التحكم</button><button id="rlock" class="btn ghost">أغلق الجلسة الآن</button><button id="rcopy" class="btn ghost">انسخ العنوان</button><button id="rcopycode" class="btn ghost">انسخ الكود</button></div>
   <div id="rinfo" class="note"></div>
 
-  <div class="note">البرنامج بيفضل شغال لحد ما تقفله إنت — مفيش قفل تلقائي، ولا حتى بعد ساعات من غير استخدام.</div>
+  <div class="note">البرنامج بيفضل شغال لحد ما تقفله إنت ، مفيش قفل تلقائي، ولا حتى بعد ساعات من غير استخدام.</div>
   <div id="ridle" class="note"></div>
   <div class="row qrbox"><img id="rqr" width="170" height="170" alt="QR للتحكم من الموبايل" hidden><div><div class="note">امسح الكود بكاميرا الهاتف بدلًا من كتابة العنوان.</div><div class="fp" id="rshort">----</div><div class="note">يجب أن يطابق هذا الرقم ما سيظهر على الهاتف؛ وإن اختلف فلا تُكمل.</div></div></div>
   <div class="note">الاتصال مشفّر بـTLS بشهادة داخلية في الوضعين. وفي المرة الأولى فقط يعرض الهاتف تحذير شهادة: اضغط Advanced ثم Proceed، ويجب أن تطابق البصمة أعلاه البصمة الظاهرة على الهاتف.<br>بصمة الشهادة: <b id="rcert">…</b></div>
@@ -353,7 +353,7 @@
   </div>
 </section>
 <section id="ai" hidden>
-  <div class="note">مقترح — مش بيتنفّذ: البرنامج بيدوّر ويعرض ويكلّم سيرفر شغال إنت اللي شغّلته، ومش بينزّل ولا بيشغّل حاجة.</div>
+  <div class="note">مقترح ، مش بيتنفّذ: البرنامج بيدوّر ويعرض ويكلّم سيرفر شغال إنت اللي شغّلته، ومش بينزّل ولا بيشغّل حاجة.</div>
   <p class="note">المحرك المحلي: البرنامج بيدوّر على سيرفر موديلات شغال على جهازك (LM Studio على المنفذ 1234، Ollama على 11434، llama.cpp على 8080)، بيعرض موديلاته، وبيكلّمه من هنا. كل حاجة على جهازك: مفيش إنترنت ومفيش أي بيانات بتطلع، ومفيش موديل بيتنزّل من غير ما تعمله إنت بنفسك.</p>
   <div class="row"><button id="baiscan" class="btn">دوّر على سيرفر شغال</button><button id="baimodels" class="btn ghost" hidden>هات الموديلات</button></div>
   <div id="aistate" class="note"></div>
@@ -373,7 +373,7 @@
   <div id="apprlist" class="note">مفيش أوامر مستنية.</div>
 </section>
 <section id="log" hidden>
-  <div class="note">مقترح — مش بيتنفّذ: السجل عرض بس، مابيغيّرش أي حاجة.</div>
+  <div class="note">مقترح ، مش بيتنفّذ: السجل عرض بس، مابيغيّرش أي حاجة.</div>
   <p class="note">يُسجَّل هنا كل فحص وكل محاولة إجراء (على جهازك فقط).</p>
   <h2>قناة أوامر أنيس</h2>
   <div id="chanstate" class="note">مقفولة. لا يحدث أي اتصال خارجي.</div>
@@ -381,11 +381,11 @@
   <h2>نفّذ من غير ما تسألني</h2>
   <div id="autorunstate" class="note">مقفول. كل حاجة بتقف على ضغطتك.</div>
   <div class="row"><button id="bautorun" class="btn">افتح: نفّذ من غير ما تسألني</button></div>
-  <div class="note"><b>اللي بيعمله وهو مفتوح — بصراحة:</b> بيمسح ملفات مؤقتة وكاش، والحذف ده نهائي ومش بيرجع. وممكن كمان ياخد ملكية مجلد مقفول جوه مجلد المؤقتات وبعدها يمسحه — وده كمان نهائي. <b>عمره ما بيلمس سلة المحذوفات، ولا Windows.old، ولا MSOCache، ولا تحديث البرنامج.</b> تقدر تقفله في أي لحظة، والقفل بيوقف أي تنفيذ جديد فورًا — بس مش بيرجّع اللي اتمسح خلاص. <b>وانت فاتحه كمان، أوامر التنظيف والتسريع اللي بتيجي من قناة أنيس بتتنفّذ من غير كارت موافقة ومن غير وقت انتهاء — لحد ما تقفله إنت.</b> إعادة تشغيل البرنامج وتحديثه بيفضلوا على ضغطتك مهما كان المفتاح.</div>
+  <div class="note"><b>اللي بيعمله وهو مفتوح ، بصراحة:</b> بيمسح ملفات مؤقتة وكاش، والحذف ده نهائي ومش بيرجع. وممكن كمان ياخد ملكية مجلد مقفول جوه مجلد المؤقتات وبعدها يمسحه ، وده كمان نهائي. <b>عمره ما بيلمس سلة المحذوفات، ولا Windows.old، ولا MSOCache، ولا تحديث البرنامج.</b> تقدر تقفله في أي لحظة، والقفل بيوقف أي تنفيذ جديد فورًا ، بس مش بيرجّع اللي اتمسح خلاص. <b>وانت فاتحه كمان، أوامر التنظيف والتسريع اللي بتيجي من قناة أنيس بتتنفّذ من غير كارت موافقة ومن غير وقت انتهاء ، لحد ما تقفله إنت.</b> إعادة تشغيل البرنامج وتحديثه بيفضلوا على ضغطتك مهما كان المفتاح.</div>
   <h2>صلاحية تنفيذ مؤقتة</h2>
   <div id="grantstate" class="note">مقفولة. كل أمر بيقف على ضغطتك.</div>
   <div class="row"><button id="bgrant4" class="btn">افتح صلاحية ٤ ساعات</button><button id="bgrant8" class="btn ghost">٨ ساعات</button><button id="bgrantoff" class="btn ghost" hidden>اقفلها الآن</button></div>
-  <div class="note">وهي مفتوحة: التنظيف وبنود التسريع بيتنفّذوا لوحدهم من غير ما تسألك كل مرة — وكل تنفيذ بيتسجل بوقته. التنظيف بيمسح ملفات نهائي ومش بيرجع، والقفل بيوقف التنفيذ الجاي بس مش بيرجّع اللي اتمسح. سلة المحذوفات وWindows.old وMSOCache وتحديث البرنامج وإعادة التشغيل بيفضلوا يقفوا على ضغطتك دايمًا. أول ما الوقت يخلص بترجع مقفولة لوحدها.</div>
+  <div class="note">وهي مفتوحة: التنظيف وبنود التسريع بيتنفّذوا لوحدهم من غير ما تسألك كل مرة ، وكل تنفيذ بيتسجل بوقته. التنظيف بيمسح ملفات نهائي ومش بيرجع، والقفل بيوقف التنفيذ الجاي بس مش بيرجّع اللي اتمسح. سلة المحذوفات وWindows.old وMSOCache وتحديث البرنامج وإعادة التشغيل بيفضلوا يقفوا على ضغطتك دايمًا. أول ما الوقت يخلص بترجع مقفولة لوحدها.</div>
   <div id="chantopicrow" class="note" hidden>رمز القناة: <b id="chantopic" dir="ltr"></b> <button id="bchantopiccopy" class="btn ghost sm">انسخ رمز القناة</button></div>
   <div id="chandevrow" class="note" hidden>معرّف الجهاز: <b id="chandev" dir="ltr"></b> <button id="bchandevcopy" class="btn ghost sm">انسخ معرّف الجهاز</button></div>
   <div class="note">القناة مقفولة افتراضيًا، والفتح بضغطك إنت وممكن تقفلها في أي وقت. لما تفتحها، البرنامج بيقرا ملف المانيفست الموقّع مرة واحدة عشان يجيب منه المفتاح العام بتاع أنيس، وبعدها بيسمع على موضوع خاص بالجهاز رمزه فوق. مفيش أي سر توقيع على جهازك، ومفيش موضوع ثابت ولا مفتاح ثابت جوه البرنامج.</div>

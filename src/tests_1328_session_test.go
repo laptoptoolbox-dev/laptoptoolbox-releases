@@ -20,7 +20,7 @@ func TestNoAutoSessionRefreshAnywhere(t *testing.T) {
 	}
 	js := string(b)
 	if strings.Contains(js, "/api/session/refresh") || strings.Contains(js, "sessionRenewed") {
-		t.Fatal("الواجهة لسه بتجدّد الجلسة تلقائيًا — ده توسيع وصول مرفوض")
+		t.Fatal("الواجهة لسه بتجدّد الجلسة تلقائيًا ، ده توسيع وصول مرفوض")
 	}
 	for _, want := range []string{"انتهت جلسة اللوحة", "اقفل اللوحة وافتحها", "sessionExpired"} {
 		if !strings.Contains(js, want) {
@@ -36,7 +36,7 @@ func TestNoAutoSessionRefreshAnywhere(t *testing.T) {
 	}
 }
 
-// 1.3.24: فشل أمر ويندوز الرسمي (0x8000ffff) مش فشل نهائي — لو الحذف المباشر
+// 1.3.24: فشل أمر ويندوز الرسمي (0x8000ffff) مش فشل نهائي ، لو الحذف المباشر
 // نجح، البند ناجح، والعدّاد بيحسب بس الملفات اللي فضلت.
 func TestOfficialFailureThenDirectDeleteIsSuccess(t *testing.T) {
 	root := t.TempDir()
@@ -58,7 +58,7 @@ func TestOfficialFailureThenDirectDeleteIsSuccess(t *testing.T) {
 	}
 }
 
-// ولو الملفات فضلت، العدّاد يحسب الملفات بس — مش +1 للأمر الرسمي.
+// ولو الملفات فضلت، العدّاد يحسب الملفات بس ، مش +1 للأمر الرسمي.
 func TestOfficialFailureCountsOnlyLeftFiles(t *testing.T) {
 	root := t.TempDir()
 	mkRecycleTree(t, root, map[string]string{"S-1-5-21-1001/x.txt": "abc", "S-1-5-21-1001/y.txt": "de"})

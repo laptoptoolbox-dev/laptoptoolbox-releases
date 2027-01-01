@@ -81,7 +81,7 @@ func hasPortArg(args []string) bool {
 
 // reopenRunningInstance: لو فيه نسخة شغالة، بنطلب منها تفتح اللوحة.
 // ok=true يعني النسخة دي فتحت تابها. ver هي نسختها لو قالتها؛ فاضية معناها
-// نسخة أقدم من اللي بتضيف الترقيم في الرد — وساعتها مالناش حق نسيب الجهاز لها في صمت.
+// نسخة أقدم من اللي بتضيف الترقيم في الرد ، وساعتها مالناش حق نسيب الجهاز لها في صمت.
 func reopenRunningInstance() (ok bool, ver string, elevated bool) {
 	in := readInstance()
 	if in == nil || in.Port <= 0 || in.Secret == "" {
@@ -106,12 +106,12 @@ func reopenRunningInstance() (ok bool, ver string, elevated bool) {
 	json.NewDecoder(io.LimitReader(resp.Body, 1024)).Decode(&r)
 	if !responderMatches(*in, r.Pid, r.Exe, procAlive) {
 		logEv("reopen-foreign-responder", map[string]any{"pid": r.Pid})
-		return false, "", false // اللي رد مش نسختنا — نتعامل معاه كإن محدش رد
+		return false, "", false // اللي رد مش نسختنا ، نتعامل معاه كإن محدش رد
 	}
 	return true, strings.TrimSpace(r.Version), r.Elevated
 }
 
-// registerReopen: فتح اللوحة من جديد بتوكن جديد — من اللوحة نفسها (كوكي) أو من نسخة تانية (سر الملف).
+// registerReopen: فتح اللوحة من جديد بتوكن جديد ، من اللوحة نفسها (كوكي) أو من نسخة تانية (سر الملف).
 // responderMatches: إثبات إن اللي رد على البورت هو نفس العملية اللي كتبت ملف
 // النسخة الشغالة (pid موجود وحي، ومسار الملف التنفيذي مطابق).
 func responderMatches(want instInfo, pid int, exe string, alive func(int) bool) bool {
@@ -134,7 +134,7 @@ func registerQuit(mux *http.ServeMux) {
 			jerr(w, http.StatusForbidden, "الطلب مرفوض: مش من الجهاز نفسه")
 			return
 		}
-		// 1.4.43: الخروج مبقى بيتعقّد غير وقت التحديث نفسه — ده اللي كان بيسيب
+		// 1.4.43: الخروج مبقى بيتعقّد غير وقت التحديث نفسه ، ده اللي كان بيسيب
 		// نسخة معلقة في الخلفية وماسكة الملف.
 		if updating.Load() {
 			logEv("exit-refused-updating", nil)
@@ -228,7 +228,7 @@ type handoffOps struct {
 
 // handoffUpdate: نفتح العادية، نحرر القفل ونقفل البورت، نستنى العادية ترد،
 // وبعدها المرفوعة تخرج. لو ما ردّتش، المرفوعة ترجع تاخد القفل والبورت وتفضل
-// شغالة — مفيش سيناريو جهاز من غير نسخة.
+// شغالة ، مفيش سيناريو جهاز من غير نسخة.
 func handoffUpdate(o handoffOps) error {
 	if err := o.spawn(); err != nil {
 		return err
@@ -311,7 +311,7 @@ func hasTakeoverFlag(args []string) bool {
 // exitNow: نقطة استبدال لـos.Exit عشان الاختبارات تقدر تقيس الخروج من غير ما تموت.
 var exitNow = os.Exit
 
-// exitFull: الخروج الكامل — القناة والمراقب والمستمع والقفل وملف النسخة،
+// exitFull: الخروج الكامل ، القناة والمراقب والمستمع والقفل وملف النسخة،
 // وبعدها العملية نفسها. مفيش نسخة تفضل في الخلفية.
 func exitFull(reason string) {
 	logEv("app-exit", map[string]any{"why": reason})
@@ -418,7 +418,7 @@ func bindPanel(pref int, afterTakeover bool) (net.Listener, int, error) {
 	if err == nil {
 		return ln, port, nil
 	}
-	// 1.4.36: البورت المفضّل مش متاح — بناخد أول بورت فاضي من مدى معروف.
+	// 1.4.36: البورت المفضّل مش متاح ، بناخد أول بورت فاضي من مدى معروف.
 	// قبل كده كان البرنامج بيقف برسالة «البورت مشغول» لما برنامج تاني ياخد
 	// 8099، وده اللي منع اللوحة إنها تفتح خالص على جهاز فيه 8099 محجوز.
 	if afterTakeover {
@@ -442,12 +442,12 @@ func bindPanel(pref int, afterTakeover bool) (net.Listener, int, error) {
 	return nil, 0, err
 }
 
-// portTakeover: نقطة استبدال للاختبار — الاختبار بيمسك بورت بنفسه، وممنوع
+// portTakeover: نقطة استبدال للاختبار ، الاختبار بيمسك بورت بنفسه، وممنوع
 // أي استيلاء يقتل عملية الاختبار.
 var portTakeover = takeOverPortFromOurs
 
 // noFreePortMsg: الحالة النادرة إن المدى كله مشغول. مش بنقول للمستخدم إن
-// «البورت 8099 مشغول» لأن البورت بقى ديناميكي — بنقول الحقيقة.
+// «البورت 8099 مشغول» لأن البورت بقى ديناميكي ، بنقول الحقيقة.
 func noFreePortMsg(pref int) string {
 	return fmt.Sprintf("مش لاقي بورت فاضي على الجهاز (جرّبت من %d لـ%d).\n\n"+
 		"ده معناه إن فيه برامج كتير واخدة البورتات المحلية. اعمل ريستارت للجهاز وشغّل LaptopToolbox تاني.", pref, pref+60)

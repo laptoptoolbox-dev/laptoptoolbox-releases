@@ -1,6 +1,6 @@
 package main
 
-// 1.4.77: سلة المحذوفات على C بس — القياس والتنفيذ والنص، ومفيش D في الحكم.
+// 1.4.77: سلة المحذوفات على C بس ، القياس والتنفيذ والنص، ومفيش D في الحكم.
 
 import (
 	"os"
@@ -97,7 +97,7 @@ func TestSpacePlanIgnoresDriveD(t *testing.T) {
 	}
 }
 
-// مفيش نص «كل الأقراص» في أي مكان بيوصف بند السلة — السورس والواجهة.
+// مفيش نص «كل الأقراص» في أي مكان بيوصف بند السلة ، السورس والواجهة.
 func TestNoAllDrivesTextAnywhere(t *testing.T) {
 	files := []string{"clean.go", "recycle_scan.go", "spaceplan_1476.go", "channel_ops.go",
 		"ui/app.js", "ui/index.html", "ui/extra.js"}

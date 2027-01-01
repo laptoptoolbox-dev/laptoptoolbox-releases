@@ -92,7 +92,7 @@ func tempPathSafe(p string) bool {
 	vol := filepath.VolumeName(clean)
 	rest := strings.Trim(strings.TrimPrefix(clean, vol), `\/`)
 	// لازم يكون أعمق من مستوى واحد تحت القرص: C:\ مرفوض، C:\Temp مرفوض (مستوى واحد)،
-	// C:\Users مرفوض — المقبول زي C:\Users\x\AppData\Local\Temp.
+	// C:\Users مرفوض ، المقبول زي C:\Users\x\AppData\Local\Temp.
 	if rest == "" || !strings.ContainsAny(rest, `\/`) {
 		return false
 	}
@@ -151,7 +151,7 @@ var (
 	delMu    sync.Mutex
 	delPaths []string
 	// delTotal: العدد الحقيقي لكل ملف اتمسح. السجل بيتقفل عند ٥٠٠٠ مسار للأمان
-	// والحجم، لكن العدد اللي بيطلع للمستخدم مايتقفلش — كان بياخد طول السجل
+	// والحجم، لكن العدد اللي بيطلع للمستخدم مايتقفلش ، كان بياخد طول السجل
 	// فيقول ٥٠٠٠ وهو مسح ٢٠٠٠٠ (عيب رفضته الجودة في 1.3.26).
 	delTotal int64
 )
@@ -176,7 +176,7 @@ func resetDeleted() {
 }
 
 // writeManifest: بيسجل مسارات الملفات اللي اتمسحت في ملف (لحد delLogCap مسار)،
-// وبيرجّع العدد الحقيقي للملفات اللي اتمسحت — مش طول السجل.
+// وبيرجّع العدد الحقيقي للملفات اللي اتمسحت ، مش طول السجل.
 func writeManifest(id string) (string, int, int, bool) {
 	delMu.Lock()
 	paths := append([]string(nil), delPaths...)
@@ -338,21 +338,21 @@ func cleanDir(root string, minAge time.Duration, wholeDir bool) (freed int64, le
 			progMarkCancel()
 			return fs.SkipAll
 		}
-		// 1.4.58 (مراجعة QA): مجلدات البرامج والنظام مش بنلمسها — حتى لو
+		// 1.4.58 (مراجعة QA): مجلدات البرامج والنظام مش بنلمسها ، حتى لو
 		// حد حط مؤقتاته جوّاها.
 		// 1.4.58 (مراجعة QA): مجلد البرنامج نفسه (تنزيل التحديث/بيانات البرنامج)
-		// مش بنلمسه — التنزيل بيفتح ملفاته بمشاركة، وفحص القفل مابيشوفهاش.
+		// مش بنلمسه ، التنزيل بيفتح ملفاته بمشاركة، وفحص القفل مابيشوفهاش.
 		if inAppDir(p) {
 			left++
-			addCleanRow(p, info.Size(), true, rowFailed, "مجلد البرنامج نفسه — مش بنلمسه")
-			skipNote("مجلد البرنامج نفسه — مش بنلمسه")
+			addCleanRow(p, info.Size(), true, rowFailed, "مجلد البرنامج نفسه ، مش بنلمسه")
+			skipNote("مجلد البرنامج نفسه ، مش بنلمسه")
 			progAdd(1)
 			return nil
 		}
 		if inProgramDir(p) {
 			left++
-			addCleanRow(p, info.Size(), true, rowFailed, "مجلد برنامج/نظام — مش بنلمسه")
-			skipNote("مجلد برنامج/نظام — مش بنلمسه")
+			addCleanRow(p, info.Size(), true, rowFailed, "مجلد برنامج/نظام ، مش بنلمسه")
+			skipNote("مجلد برنامج/نظام ، مش بنلمسه")
 			progAdd(1)
 			return nil
 		}
@@ -428,7 +428,7 @@ func hiddenOut(name string, args ...string) (string, error) {
 	return string(b), err
 }
 
-// delivoptRoots: مكانين كاش Delivery Optimization — كاش النظام وكاش المستخدم.
+// delivoptRoots: مكانين كاش Delivery Optimization ، كاش النظام وكاش المستخدم.
 func delivoptRoots() []string {
 	roots := []string{}
 	_, win := sysVars()
@@ -441,7 +441,7 @@ func delivoptRoots() []string {
 	return roots
 }
 
-// 1.3.32: البنود الكبيرة بتاخد سقف أطول — Windows.old ممكن يوصل جيجابايتات،
+// 1.3.32: البنود الكبيرة بتاخد سقف أطول ، Windows.old ممكن يوصل جيجابايتات،
 // وسقف ٢٥ ثانية كان بيوقف القياس ويخلي الرقم ناقص.
 const (
 	cleanCapDefault = 25 * time.Second
@@ -462,7 +462,7 @@ func scanWhyUnknown(it cleanItem, exists bool) string {
 		return "المجلد مش موجود على الجهاز، فمفيش حجم يتقاس"
 	}
 	if it.Admin {
-		return "مش مقروء — البند ده محتاج جلسة صلاحية عشان يتقاس"
+		return "مش مقروء ، البند ده محتاج جلسة صلاحية عشان يتقاس"
 	}
 	return "تعذّر قياس الحجم على الجهاز"
 }
@@ -480,7 +480,7 @@ func delivoptSize() (int64, bool) {
 	return total, ok
 }
 
-// errNothingRemoved: البند خلص والمساحة المحررة صفر — ده «مفيش حاجة اتشالت»،
+// errNothingRemoved: البند خلص والمساحة المحررة صفر ، ده «مفيش حاجة اتشالت»،
 // مش نجاح. كان البرنامج بيقول «تم» وهو ما مسحش حاجة.
 var errNothingRemoved = errors.New("مفيش حاجة اتشالت: المساحة المحررة صفر (القياس قبل وبعد زي ما هو)")
 
@@ -557,8 +557,8 @@ func reasonsFrom(fails []string) map[string]int {
 	out := map[string]int{}
 	for _, f := range fails {
 		why := f
-		if i := strings.LastIndex(f, " — "); i >= 0 {
-			why = f[i+len(" — "):]
+		if i := strings.LastIndex(f, " ، "); i >= 0 {
+			why = f[i+len(" ، "):]
 		} else if i := strings.LastIndex(f, ": "); i >= 0 {
 			why = f[i+2:]
 		}
@@ -612,7 +612,7 @@ func runItemDetail(it cleanItem) (freed int64, left int, fails []string, err err
 			return freed, 0, nil, verr
 		}
 		// 1.4.60 (ملاحظة main): مجلد كاش النظام ملك NetworkService ومابيتقريش
-		// حتى والبرنامج مسؤول، فالبند كان بيقول «مقدرتش أقيس» كل مرة — ضجيج.
+		// حتى والبرنامج مسؤول، فالبند كان بيقول «مقدرتش أقيس» كل مرة ، ضجيج.
 		// القياس اللي بيفضل صادق: الفرق في فاضي القرص حوالين أمر ويندوز الرسمي.
 		freeAfter, _, _ := freeBytes(drive + `\`)
 		if freeAfter > freeBefore {
@@ -659,10 +659,10 @@ func init() {
 	ps2["delivopt"] = `Delete-DeliveryOptimizationCache -Force -ErrorAction Stop; 'ok'`
 }
 
-// partialWhy: السبب لما القياس يتوقف قبل ما يخلص — الرقم بيبقى «على الأقل»، مش صفر.
+// partialWhy: السبب لما القياس يتوقف قبل ما يخلص ، الرقم بيبقى «على الأقل»، مش صفر.
 const partialWhy = "القياس اتوقف قبل ما يخلص (المجلد كبير)، فالرقم على الأقل وليس الحجم الكامل"
 
-// 1.4.58: مفيش قفل خاص بالتنظيف — القفل بقى على المورد في reslock.go.
+// 1.4.58: مفيش قفل خاص بالتنظيف ، القفل بقى على المورد في reslock.go.
 
 func psq(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
 
@@ -686,7 +686,7 @@ func registerClean(mux *http.ServeMux) {
 			switch {
 			case it.Special == "recycle":
 				// 1.4.77: قرص النظام بس، وكل فولدر مستخدم (SID) جوه $Recycle.Bin،
-				// بنفس الطريقة اللي بنفضّي بيها بالظبط — مش قرص النظام بس.
+				// بنفس الطريقة اللي بنفضّي بيها بالظبط ، مش قرص النظام بس.
 				scans := []recycleDriveScanResult{}
 				why := ""
 				files := 0
@@ -711,7 +711,7 @@ func registerClean(mux *http.ServeMux) {
 					}
 				}
 			case it.Special == "delivopt":
-				// 1.3.19: الحجم بقى مقروء — بنقيس مجلد الكاش نفسه.
+				// 1.3.19: الحجم بقى مقروء ، بنقيس مجلد الكاش نفسه.
 				b, ok := delivoptSize()
 				x.Bytes, x.Known, x.Exists = b, ok, true
 				if !ok {
@@ -787,7 +787,7 @@ func registerClean(mux *http.ServeMux) {
 			return
 		}
 		if it.Admin && !isElevated() {
-			// 1.3.28: لو فيه جلسة مساعدة مرفوعة شغالة، البند بيتنفّذ فيها — واللوحة
+			// 1.3.28: لو فيه جلسة مساعدة مرفوعة شغالة، البند بيتنفّذ فيها ، واللوحة
 			// نفسها تفضل غير مرفوعة. الجلسة بتتحقق من توقيع الأمر قبل أي تنفيذ.
 			if info, ok := readHelperInfo(); ok && helperLive(info, time.Now()) {
 				key, kok := pendingKey()
@@ -842,7 +842,7 @@ func registerClean(mux *http.ServeMux) {
 		js(w, map[string]any{"ok": false, "already": false, "noSpawn": true,
 			"why": "البرنامج بيفتح مسؤول من أول ما تشغّله، فمفيش نسخة تانية بتتفتح. اقفل البرنامج وافتحه تاني وجرّب البند."})
 	}))
-	// 1.3.25: إلغاء العملية — بيوقف عند أقرب ملف وبيقول اتمسح كام.
+	// 1.3.25: إلغاء العملية ، بيوقف عند أقرب ملف وبيقول اتمسح كام.
 	mux.HandleFunc("/api/clean/cancel", guard(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {
 			jerr(w, http.StatusMethodNotAllowed, "الطلب لازم يكون POST")
@@ -852,15 +852,15 @@ func registerClean(mux *http.ServeMux) {
 		logEv("clean-cancel", nil)
 		js(w, map[string]any{"ok": true, "cancel": true})
 	}))
-	// 1.3.25: حالة العملية بالمعرّف — الشاشة بتكمّل من غير ما تبدأ من الأول.
+	// 1.3.25: حالة العملية بالمعرّف ، الشاشة بتكمّل من غير ما تبدأ من الأول.
 	mux.HandleFunc("/api/clean/job", guard(func(w http.ResponseWriter, r *http.Request) {
 		js(w, jobSnapshot())
 	}))
-	// 1.3.25: تقدّم التنفيذ — اللوحة بتعرض منه عدد الملفات اللي خلصت.
+	// 1.3.25: تقدّم التنفيذ ، اللوحة بتعرض منه عدد الملفات اللي خلصت.
 	mux.HandleFunc("/api/clean/progress", guard(func(w http.ResponseWriter, r *http.Request) {
 		js(w, progSnapshot())
 	}))
-	// نتيجة آخر تنفيذ كاملة (بعد الرفع مثلًا) — اللوحة بتقراها.
+	// نتيجة آخر تنفيذ كاملة (بعد الرفع مثلًا) ، اللوحة بتقراها.
 	mux.HandleFunc("/api/clean/lastfull", guard(func(w http.ResponseWriter, r *http.Request) {
 		if out, ok := readCleanLastFull(); ok {
 			js(w, out)
@@ -868,7 +868,7 @@ func registerClean(mux *http.ServeMux) {
 		}
 		js(w, map[string]any{"none": true})
 	}))
-	// 1.3.30: قايمة الملفات — إيه اللي اتمسح وإيه اللي متمسحش، بالحجم والسبب.
+	// 1.3.30: قايمة الملفات ، إيه اللي اتمسح وإيه اللي متمسحش، بالحجم والسبب.
 	// بتتقرا من القرص، فبتفضل موجودة بعد إغلاق البرنامج.
 	mux.HandleFunc("/api/clean/results", guard(func(w http.ResponseWriter, r *http.Request) {
 		f, ok := loadCleanRows()
@@ -900,7 +900,7 @@ func registerClean(mux *http.ServeMux) {
 		}
 		logEv("clean-save-list", map[string]any{"path": p, "rows": len(f.Rows)})
 		js(w, map[string]any{"ok": true, "path": p, "rows": len(f.Rows),
-			"msg": "اتحفظت القايمة: " + p + " — تقدر تفتحها بدبل كليك."})
+			"msg": "اتحفظت القايمة: " + p + " ، تقدر تفتحها بدبل كليك."})
 	}))
 }
 
@@ -993,7 +993,7 @@ func progAdd(n int)             { progMu.Lock(); progDone += n; progMu.Unlock() 
 func progSetFile(name string)   { progMu.Lock(); progFile = name; progMu.Unlock() }
 func progSkip()                 { progMu.Lock(); progSkipped++; progMu.Unlock() }
 
-// progCancelRequested: بيتراجع عنه في حلقة الحذف — الإلغاء بيوقف عند أقرب ملف.
+// progCancelRequested: بيتراجع عنه في حلقة الحذف ، الإلغاء بيوقف عند أقرب ملف.
 func progCancelRequested() bool { return cleanCancel.Load() }
 
 // progMarkCancel: بتتنادى من جوه الحلقة نفسها لما الإلغاء يوقفها.
@@ -1021,12 +1021,12 @@ type cleanJob struct {
 	Beat    string       `json:"beat,omitempty"` // نبضة حياة كل ٣ ثواني
 	Ended   string       `json:"ended,omitempty"`
 	Result  *cleanRunOut `json:"result,omitempty"`
-	// Op: معرّف عملية التنظيف — القفل على القرص بيتمسك عليه.
+	// Op: معرّف عملية التنظيف ، القفل على القرص بيتمسك عليه.
 	Op string `json:"op,omitempty"`
 }
 
 // jobStaleAfter: لو العملية «جارية» والقرص ما اتحدّثش من المدة دي، يبقى
-// البرنامج اتقفل وهو شغال — الحالة على القرص مالهاش معنى بعدها.
+// البرنامج اتقفل وهو شغال ، الحالة على القرص مالهاش معنى بعدها.
 const jobStaleAfter = 45 * time.Second
 
 var (
@@ -1067,7 +1067,7 @@ func newJobID() string {
 
 // startCleanJob: بيبدأ التنفيذ في الخلفية ويرجّع فورًا بالمعرّف. الطلب نفسه
 // ما بيستناش التنفيذ، فمفيش شاشة معلّقة على شبكة.
-// cleanOpToken: معرّف فريد لعملية تنظيف واحدة — القفل بيتمسك عليه من أول بند
+// cleanOpToken: معرّف فريد لعملية تنظيف واحدة ، القفل بيتمسك عليه من أول بند
 // لآخر بند، وأي عملية تانية بمعرّف مختلف بتترفض.
 func cleanOpToken() string {
 	return "clean-" + newJobID()
@@ -1109,7 +1109,7 @@ func startCleanJob(it cleanItem) *cleanJob {
 		jobMu.Unlock()
 		saveJob(done)
 		logEv("clean-job-done", map[string]any{"id": j.ID, "item": it.ID, "ok": out.OK, "deleted": out.Deleted, "failed": out.Failed})
-		// 1.3.53: سطر في سجل العمليات — الاسم العربي اللي على الشاشة والأرقام بس.
+		// 1.3.53: سطر في سجل العمليات ، الاسم العربي اللي على الشاشة والأرقام بس.
 		appendOpsLog(opEntry{Kind: "clean", Item: it.Name, OK: out.OK,
 			FreedMB: out.Freed / (1 << 20), Deleted: out.Deleted, Failed: out.Failed})
 	}()
@@ -1168,7 +1168,7 @@ func jobSnapshot() map[string]any {
 	return out
 }
 
-// runCleanItem: تنفيذ بند واحد بالضبط — نفس المسار للوحة وللنسخة المرفوعة.
+// runCleanItem: تنفيذ بند واحد بالضبط ، نفس المسار للوحة وللنسخة المرفوعة.
 // بيعمل معرّف عملية خاص بيه لو محدش مرّر واحد.
 func runCleanItem(it cleanItem) cleanRunOut {
 	return runCleanItemOwned(it, cleanOpToken())
@@ -1187,13 +1187,13 @@ func runCleanItemOwned(it cleanItem, owner string) cleanRunOut {
 		return out
 	}
 	defer resRelease("clean-apply", owner)
-	// وفيه تسطيب/تنزيل نسخة شغال؟ التنظيف بيستنى — مش بيعدّي على ملفات مشغولة.
+	// وفيه تسطيب/تنزيل نسخة شغال؟ التنظيف بيستنى ، مش بيعدّي على ملفات مشغولة.
 	if st := isoSnapshot(); st.Active && !st.Done {
-		out.Reason = "فيه تنزيل نسخة ويندوز شغال — التنظيف بيستنى يخلص."
+		out.Reason = "فيه تنزيل نسخة ويندوز شغال ، التنظيف بيستنى يخلص."
 		return out
 	}
 	if lcuRunning() {
-		out.Reason = "فيه تحديث ويندوز شغال — التنظيف بيستنى يخلص."
+		out.Reason = "فيه تحديث ويندوز شغال ، التنظيف بيستنى يخلص."
 		return out
 	}
 	progStart(it.ID)
@@ -1216,7 +1216,7 @@ func runCleanItemOwned(it cleanItem, owner string) cleanRunOut {
 		out.NotExists = true
 	}
 	out.Manifest, out.Deleted, out.Logged, out.LogTruncated = writeManifest(it.ID)
-	// 1.3.30: قايمة الملفات — بتتحفظ على القرص وتفضل بعد إغلاق البرنامج.
+	// 1.3.30: قايمة الملفات ، بتتحفظ على القرص وتفضل بعد إغلاق البرنامج.
 	// 1.3.32: Delivery Optimization بيتشال كوحدة واحدة برضه (أمر ويندوز واحد)،
 	// فمكانه الكارت الوحدوي مش «مسجّلش ملفات».
 	out.Unit = it.WholeDir || it.Special == "delivopt"

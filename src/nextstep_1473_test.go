@@ -1,6 +1,6 @@
 package main
 
-// 1.4.73: قرار الخطوة الجاية — كل فرع مقاس ومُختبر.
+// 1.4.73: قرار الخطوة الجاية ، كل فرع مقاس ومُختبر.
 
 import (
 	"net/http"
@@ -55,7 +55,7 @@ func TestNextStepNeverGuesses(t *testing.T) {
 	if s.Why == "" {
 		t.Fatal("حتى حالة «مش مقاس» لازم تتشرح")
 	}
-	// مساحة مقاسة بس الـSSU مش مقاس: مفيش «جاهز» ولا 100% — محتاج قراءة نسخة التحديث.
+	// مساحة مقاسة بس الـSSU مش مقاس: مفيش «جاهز» ولا 100% ، محتاج قراءة نسخة التحديث.
 	s2 := decideNextStep(nextStepInput{SpaceMeasure: true, FreeBytes: 30 << 30, NeededBytes: 25 << 30})
 	if s2.ID != "ssu-read" {
 		t.Fatalf("SSU مش مقاس لازم ssu-read، طلع %q", s2.ID)

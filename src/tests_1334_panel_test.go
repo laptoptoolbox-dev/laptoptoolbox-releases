@@ -9,12 +9,12 @@ import (
 )
 
 // TestPanelScanSendsAppliesAndReason: حمولة اللوحة (/api/clean/scan) لازم تحمل
-// applies و why_not لكل بند — نفس حساب cleanCanApply بالظبط.
+// applies و why_not لكل بند ، نفس حساب cleanCanApply بالظبط.
 // ده اللي الجودة لقيته: اللوحة كانت بتقرا الحقلين ومش لاقياهم، فكل صف يقول «لا»
 // والعدّاد يقول صفر على أي جهاز.
 func TestPanelScanSendsAppliesAndReason(t *testing.T) {
 	// بنظبّط مسار المؤقتات جوه بروفايل المستخدم عشان يبقى فيه بند واحد على الأقل
-	// قابل للتنفيذ فعلًا — من غير كده كل البنود «لا» والاختبار يعدّي وهو مش بيقيس حاجة.
+	// قابل للتنفيذ فعلًا ، من غير كده كل البنود «لا» والاختبار يعدّي وهو مش بيقيس حاجة.
 	base := t.TempDir()
 	t.Setenv("USERPROFILE", base)
 	t.Setenv("LOCALAPPDATA", filepath.Join(base, "AppData", "Local"))
@@ -71,7 +71,7 @@ func TestPanelScanSendsAppliesAndReason(t *testing.T) {
 		}
 	}
 	if trueCount == 0 {
-		t.Fatal("مفيش أي بند قابل للتنفيذ في الاختبار — الاختبار مش بيقيس الحقل")
+		t.Fatal("مفيش أي بند قابل للتنفيذ في الاختبار ، الاختبار مش بيقيس الحقل")
 	}
 	if body.Applies != trueCount {
 		t.Fatalf("عدّاد قابل للتنفيذ %d والصحيح %d", body.Applies, trueCount)

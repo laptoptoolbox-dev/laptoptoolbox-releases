@@ -50,7 +50,7 @@ func TestQA1341NewestIsNotBiggestBuild(t *testing.T) {
 		t.Fatal("مفيش أحدث مقروء")
 	}
 	if newest.Version != "26H2" {
-		t.Fatalf("الأحدث اتحدد %q — القاعدة بايظة", newest.Version)
+		t.Fatalf("الأحدث اتحدد %q ، القاعدة بايظة", newest.Version)
 	}
 	var h1 *rhRow
 	for i := range rows {
@@ -59,7 +59,7 @@ func TestQA1341NewestIsNotBiggestBuild(t *testing.T) {
 		}
 	}
 	if h1 == nil || h1.LatestBuild <= newest.LatestBuild {
-		t.Fatal("العيّنة مش بتثبت الفرق — الاختبار مش بيقيس اللي بيقول إنه بيقيسه")
+		t.Fatal("العيّنة مش بتثبت الفرق ، الاختبار مش بيقيس اللي بيقول إنه بيقيسه")
 	}
 }
 
@@ -97,7 +97,7 @@ func TestQA1341GarbageGivesNothing(t *testing.T) {
 	}
 }
 
-// ٥) مفيش رقم إصدار مكتوب في الكود — في الملف ده كمان.
+// ٥) مفيش رقم إصدار مكتوب في الكود ، في الملف ده كمان.
 func TestQA1341ReleaseHealthHasNoVersionLiteral(t *testing.T) {
 	for _, f := range []string{"release_health.go", "install_recommend.go"} {
 		src, err := os.ReadFile(f)

@@ -1,11 +1,11 @@
 package main
 
-// 1.4.51: مسار الإصلاح الذاتي — ضغطة واحدة، والتطبيق هو اللي بينفّذ.
+// 1.4.51: مسار الإصلاح الذاتي ، ضغطة واحدة، والتطبيق هو اللي بينفّذ.
 //
 // الترتيب: نقطة استعادة (لو مفيش نقطة صالحة في تشغيل الويندوز الحالي) →
 // sfc /scannow → dism /online /cleanup-image /restorehealth.
 // بيقف عند أول خطوة تفشل ويقول اسمها وسببها بالعربي. مفيش ريستارت، ومفيش
-// تحديث ويندوز جوه المسار ده — التحديث كارت تاني بعد ما الإصلاح ينجح.
+// تحديث ويندوز جوه المسار ده ، التحديث كارت تاني بعد ما الإصلاح ينجح.
 
 import (
 	"sync"
@@ -133,12 +133,12 @@ func flowProgressPayload() map[string]any {
 // repairFlowCmd: بدء المسار. بترد على طول والنتيجة بتتنشر لوحدها.
 func repairFlowCmd(c *command, now time.Time) (map[string]any, error) {
 	if flowRunning() {
-		return map[string]any{"ok": false, "why": "فيه إصلاح شغال بالفعل — استنى يخلص"}, nil
+		return map[string]any{"ok": false, "why": "فيه إصلاح شغال بالفعل ، استنى يخلص"}, nil
 	}
-	// 1.4.51: نفس تغطية «فيه شغل شغال» — تحديث، نقطة، إصلاح مكوّنات، تنظيف/تسريع،
+	// 1.4.51: نفس تغطية «فيه شغل شغال» ، تحديث، نقطة، إصلاح مكوّنات، تنظيف/تسريع،
 	// فحص، نسخة احتياطية، تفعيل حماية، أو جلسة تحكم. الإصلاح مش بيتزاحم مع حاجة.
 	if idleBusyCore() || remoteBusy() {
-		return map[string]any{"ok": false, "why": "فيه مهمة تانية شغالة على الجهاز — الإصلاح بيشتغل لوحده"}, nil
+		return map[string]any{"ok": false, "why": "فيه مهمة تانية شغالة على الجهاز ، الإصلاح بيشتغل لوحده"}, nil
 	}
 	flowSet(func(s *flowState) { *s = flowState{Phase: "running", Step: flowPhaseRestore, Started: now} })
 	logEv("repair-flow-start", nil)
@@ -171,7 +171,7 @@ func repairFlowWorker(c *command, started time.Time) {
 		flowSet(func(s *flowState) { s.Step = step })
 	}
 
-	// ١) نقطة استعادة — بتتعمل بس لو مفيش نقطة صالحة في تشغيل الويندوز الحالي.
+	// ١) نقطة استعادة ، بتتعمل بس لو مفيش نقطة صالحة في تشغيل الويندوز الحالي.
 	stepStart(flowPhaseRestore)
 	t0 := time.Now()
 	if ok, _ := restoreGateForBoot(); ok {
@@ -204,7 +204,7 @@ func repairFlowWorker(c *command, started time.Time) {
 		logEv("repair-flow-restore", map[string]any{"seq": res.Seq, "when": when})
 	}
 
-	// ٢) sfc — محلي، من غير نت.
+	// ٢) sfc ، محلي، من غير نت.
 	stepStart(flowPhaseSFC)
 	t1 := time.Now()
 	code, out, why := runDismStepFn(dismStepSFC)
@@ -217,7 +217,7 @@ func repairFlowWorker(c *command, started time.Time) {
 	steps = append(steps, flowStepResult{Step: flowPhaseSFC, OK: true, Code: code, Verdict: verdict, Took: int(time.Since(t1).Seconds())})
 	logEv("repair-flow-sfc", map[string]any{"code": code, "verdict": verdict, "took": int(time.Since(t1).Seconds())})
 
-	// ٣) restorehealth — محتاج نت، والفحص قبل ما يبدأ.
+	// ٣) restorehealth ، محتاج نت، والفحص قبل ما يبدأ.
 	stepStart(flowPhaseHeal)
 	if why := dismNetGate(dismStepHeal); why != "" {
 		steps = append(steps, flowStepResult{Step: flowPhaseHeal, OK: false, Why: why, Took: 0})

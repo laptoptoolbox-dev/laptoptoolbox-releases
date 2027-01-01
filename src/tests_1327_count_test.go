@@ -45,7 +45,7 @@ func TestDeletedCountIsRealNotLogLength(t *testing.T) {
 	if !m.Truncated {
 		t.Fatal("السجل لازم يقول إنه مقتطع")
 	}
-	// بعد التصفير العدد يبدأ من صفر — مفيش عدّاد بيسرب من بند لبند.
+	// بعد التصفير العدد يبدأ من صفر ، مفيش عدّاد بيسرب من بند لبند.
 	resetDeleted()
 	if _, n2, _, _ := writeManifest("usertemp"); n2 != 0 {
 		t.Fatalf("بعد التصفير العدد %d بدل صفر", n2)

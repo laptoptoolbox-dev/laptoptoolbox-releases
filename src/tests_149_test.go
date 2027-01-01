@@ -2,7 +2,7 @@ package main
 
 // اختبارات 1.4.9: الشاشة الأولى (الأرقام فوق) وإغلاق البرنامج.
 // الدرس اللي جاب الإصدار ده: الصفحة فيها CSP style-src 'self'، فأي تنسيق
-// inline بيتشال في المتصفح والكارت بيطلع من غير مكان — يعني بايظ على ويندوز
+// inline بيتشال في المتصفح والكارت بيطلع من غير مكان ، يعني بايظ على ويندوز
 // كمان مش على اللينكس بس. الاختبارات دي بتمنع رجوع الغلطة.
 
 import (
@@ -19,10 +19,10 @@ func TestCloseCardHasNoInlineStyle(t *testing.T) {
 	}
 	s := string(b)
 	if strings.Contains(s, `setAttribute('style'`) {
-		t.Fatal("extra.js فيه setAttribute('style') — CSP بيشيله، والكارت بيطلع بايظ")
+		t.Fatal("extra.js فيه setAttribute('style') ، CSP بيشيله، والكارت بيطلع بايظ")
 	}
 	if strings.Contains(s, `style="`) {
-		t.Fatal("extra.js فيه style=\"...\" — CSP بيشيله")
+		t.Fatal("extra.js فيه style=\"...\" ، CSP بيشيله")
 	}
 	for _, want := range []string{"closeov", "closecard", "closedone"} {
 		if !strings.Contains(s, want) {
@@ -40,7 +40,7 @@ func TestCloseCardClassesAreStyled(t *testing.T) {
 	s := string(b)
 	for _, sel := range []string{".closeov", ".closecard", ".closedone"} {
 		if !strings.Contains(s, sel) {
-			t.Fatalf("الكلاس %s مش موجود في style.css — الكارت هيطلع من غير تنسيق", sel)
+			t.Fatalf("الكلاس %s مش موجود في style.css ، الكارت هيطلع من غير تنسيق", sel)
 		}
 	}
 	// position: fixed لازم تكون جوه قاعدة .closeov نفسها، مش في أي كلاس تاني.
@@ -55,7 +55,7 @@ func TestCloseCardClassesAreStyled(t *testing.T) {
 	rule := s[i : i+j]
 	for _, want := range []string{"position: fixed", "z-index"} {
 		if !strings.Contains(rule, want) {
-			t.Fatalf(".closeov من غير %q — الكارت مش هيطلع فوق الصفحة", want)
+			t.Fatalf(".closeov من غير %q ، الكارت مش هيطلع فوق الصفحة", want)
 		}
 	}
 }
@@ -78,6 +78,6 @@ func TestNumbersComeFirstOnHealthTab(t *testing.T) {
 		t.Fatal("أرقام الشاشة الأولى أو زرار «شخّص» مش موجودين")
 	}
 	if nums > btn {
-		t.Fatal("زرار «شخّص» قبل الأرقام — الأرقام لازم تبقى أول حاجة")
+		t.Fatal("زرار «شخّص» قبل الأرقام ، الأرقام لازم تبقى أول حاجة")
 	}
 }

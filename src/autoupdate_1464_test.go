@@ -30,7 +30,7 @@ func TestNoStartupMarkerBeforeServing(t *testing.T) {
 	}
 	writeEarlyStartupMarker()
 	if _, err := os.Stat(markerPath(updateDir(), version)); err == nil {
-		t.Fatal("اتكتبت علامة نجاح قبل أي خدمة — دي اللي بتخلي المساعد يقول «تم» وهو مش تم")
+		t.Fatal("اتكتبت علامة نجاح قبل أي خدمة ، دي اللي بتخلي المساعد يقول «تم» وهو مش تم")
 	}
 }
 
@@ -78,7 +78,7 @@ func TestStagedPlanInsideUpdateDirIsApplied(t *testing.T) {
 	t.Cleanup(func() { spawnHelper = oldSpawn })
 
 	if !autoUpdateStagedOnStart(time.Now()) {
-		t.Fatal("الخطة اللي جوه مجلد التحديث اترفضت — دي الحالة الحقيقية")
+		t.Fatal("الخطة اللي جوه مجلد التحديث اترفضت ، دي الحالة الحقيقية")
 	}
 	if !called {
 		t.Fatal("المساعد ماتشغّلش")
@@ -168,9 +168,9 @@ func TestStagedPlanForCurrentVersionIsKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	if autoUpdateStagedOnStart(time.Now()) {
-		t.Fatal("المفروض مايبدأش تطبيق تاني — إحنا أصلًا على النسخة دي")
+		t.Fatal("المفروض مايبدأش تطبيق تاني ، إحنا أصلًا على النسخة دي")
 	}
 	if _, err := os.Stat(planPath()); err != nil {
-		t.Fatal("الخطة اتمسحت — وهي اللي writeStartupMarker بتكتب منها العلامة")
+		t.Fatal("الخطة اتمسحت ، وهي اللي writeStartupMarker بتكتب منها العلامة")
 	}
 }

@@ -2,7 +2,7 @@
 
 package main
 
-// 1.4.41: إنشاء نقطة استعادة والتأكد منها — ويندوز بس.
+// 1.4.41: إنشاء نقطة استعادة والتأكد منها ، ويندوز بس.
 // 1.4.52: مهلة الإنشاء بقت ١٥ دقيقة (خمسة كانت بتقطع على جهاز بطيء فعلًا)،
 // وبنقدر نسأل ويندوز عن نقطة موجودة بدل ما نعمل واحدة جديدة.
 
@@ -27,7 +27,7 @@ if($mine.Count -eq 0){ [pscustomobject]@{ok=$false; why='__NOPOINT__'}|ConvertTo
 $p=$mine | Sort-Object SequenceNumber | Select-Object -Last 1
 [pscustomobject]@{ok=$true; seq=[int]$p.SequenceNumber; desc=[string]$p.Description; created=[string]$p.CreationTime}|ConvertTo-Json -Compress`
 
-// restoreListScript: أحدث نقطة استعادة موجودة على الجهاز — قراءة بس.
+// restoreListScript: أحدث نقطة استعادة موجودة على الجهاز ، قراءة بس.
 const restoreListScript = `$ErrorActionPreference='Stop'
 $all=@(Get-ComputerRestorePoint -ErrorAction SilentlyContinue)
 if($all.Count -eq 0){ [pscustomobject]@{ok=$false}|ConvertTo-Json -Compress; exit 0 }
@@ -64,7 +64,7 @@ func createRestorePoint(desc string, started time.Time) (restoreResult, error) {
 }
 
 // existingRestorePoint: أحدث نقطة استعادة على الجهاز لو عمرها أقل من maxAge.
-// قراءة بس — مابتغيّرش حاجة. بترجع false لو مفيش نقطة أو مش قادر أتأكد.
+// قراءة بس ، مابتغيّرش حاجة. بترجع false لو مفيش نقطة أو مش قادر أتأكد.
 func existingRestorePoint(maxAge time.Duration) (restorePointInfo, bool) {
 	r := runCmdTimeout("powershell.exe",
 		[]string{"-NoLogo", "-NoProfile", "-NonInteractive", "-Command", psUTF8 + restoreListScript},

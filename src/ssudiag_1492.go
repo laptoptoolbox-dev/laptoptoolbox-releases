@@ -1,6 +1,6 @@
 package main
 
-// 1.4.92: تشخيص كود 50 تلقائيًا — قراءة فقط، بلا أي تغيير على الجهاز.
+// 1.4.92: تشخيص كود 50 تلقائيًا ، قراءة فقط، بلا أي تغيير على الجهاز.
 //
 // لماذا: سبب كود 50 على جهاز المستخدم لا يُحسم من رنر محدّث. البرنامج هنا
 // يفحص جهازه بنفسه عند كل إقلاع ويكتب النتيجة في السجل، فتُقرأ لاحقًا بلا أن
@@ -82,7 +82,7 @@ func buildSSUDiag() ssuDiagReport {
 // سأل قبل ما الوكيل يرد.
 func ssuDiagPath() string { return filepath.Join(dataDirPath(), "ssu-diag.json") }
 
-// ssuDiagStartup: يُنفَّذ مرة عند الإقلاع — قراءة، وحفظ، وسطر في السجل.
+// ssuDiagStartup: يُنفَّذ مرة عند الإقلاع ، قراءة، وحفظ، وسطر في السجل.
 func ssuDiagStartup() {
 	r := buildSSUDiag()
 	if b, err := json.Marshal(r); err == nil {

@@ -1,7 +1,7 @@
 package main
 
 // اختبارات 1.3.15: نسخة واحدة، بورت ثابت، والصفحة اللي من نسخة ميتة.
-// كل اختبار هنا بيفشل لو الخاصية اتكسرت — اتأكدنا بكسر متعمّد في نسخة مؤقتة.
+// كل اختبار هنا بيفشل لو الخاصية اتكسرت ، اتأكدنا بكسر متعمّد في نسخة مؤقتة.
 
 import (
 	"encoding/json"
@@ -53,7 +53,7 @@ func TestBindUsesRequestedPortExactly(t *testing.T) {
 }
 
 // ٣) قرار بدء التشغيل: نسخة واحدة، وبهدوء.
-// 1.4.32: لو فيه نسخة شغالة بترد — أي إصدار وأي صلاحية — الجديدة بتفتح لوحتها
+// 1.4.32: لو فيه نسخة شغالة بترد ، أي إصدار وأي صلاحية ، الجديدة بتفتح لوحتها
 // وتقفل. مفيش استلام ولا رسالة خطأ. الاستلام بقى للحالة الوحيدة: نسخة ما بتردش
 // وإحنا مرفوعين.
 func TestPlanStartup(t *testing.T) {
@@ -93,7 +93,7 @@ func TestSingleInstanceLockIsExclusive(t *testing.T) {
 		t.Fatal("النسخة الأولى ماقدرتش تاخد القفل")
 	}
 	if acquireSingle() {
-		t.Fatal("نسخة تانية خدت القفل — يبقى ممكن نسختين يخدموا مع بعض")
+		t.Fatal("نسخة تانية خدت القفل ، يبقى ممكن نسختين يخدموا مع بعض")
 	}
 	releaseSingle()
 	if !acquireSingle() {
@@ -102,7 +102,7 @@ func TestSingleInstanceLockIsExclusive(t *testing.T) {
 	releaseSingle()
 }
 
-// ٥) /api/whoami بيرجّع البورت الفعلي وحالة الصلاحية والنسخة — ده اللي بيخلي
+// ٥) /api/whoami بيرجّع البورت الفعلي وحالة الصلاحية والنسخة ، ده اللي بيخلي
 // تاب قديم ميبقاش شبه الحي.
 func TestWhoamiReportsPortAndElevation(t *testing.T) {
 	token = "test-token-1315"
@@ -126,7 +126,7 @@ func TestWhoamiReportsPortAndElevation(t *testing.T) {
 	}
 }
 
-// ٦) 1.4.56: «النسخة دي مقفولة» اتشال من الواجهة بالكامل بطلب المستخدم —
+// ٦) 1.4.56: «النسخة دي مقفولة» اتشال من الواجهة بالكامل بطلب المستخدم ،
 // مفيش قفل ذاتي أصلًا، فمفيش بانر يقول كده. النبضة والاتصال لسه موجودين.
 func TestPanelDeclaresDeadCopy(t *testing.T) {
 	html, err := uiFS.ReadFile("ui/index.html")

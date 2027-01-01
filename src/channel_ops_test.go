@@ -25,7 +25,7 @@ import (
 	"golang.org/x/crypto/hkdf"
 )
 
-// ——— أدوات ———
+// ،،، أدوات ،،،
 
 func withResChannel(t *testing.T) (*capRT, *ecdh.PrivateKey) {
 	t.Helper()
@@ -126,7 +126,7 @@ func lastPost(t *testing.T, rt *capRT) string {
 	return rt.posts[len(rt.posts)-1]
 }
 
-// stubStartup: بديل PowerShell — بيرجّع قائمة، وبيسجّل كل تعديل اتعمل.
+// stubStartup: بديل PowerShell ، بيرجّع قائمة، وبيسجّل كل تعديل اتعمل.
 type startupStub struct {
 	rows  []startupRow
 	sets  []string
@@ -220,7 +220,7 @@ func idOf(t *testing.T, ids map[string]string, itemID string) string {
 	return ""
 }
 
-// ——— ١) التفاصيل: أرقام وفئات، ومفيش نص حر ———
+// ،،، ١) التفاصيل: أرقام وفئات، ومفيش نص حر ،،،
 
 func TestDetailPayloadHasNoFreeText(t *testing.T) {
 	raw := &Raw{}
@@ -309,7 +309,7 @@ func TestDetailWithoutScanOnRealPath(t *testing.T) {
 	}
 }
 
-// ——— ٢) التنفيذ: لازم معرّف صادر من قائمة ———
+// ،،، ٢) التنفيذ: لازم معرّف صادر من قائمة ،،،
 
 func TestCleanApplyRefusesUnissuedID(t *testing.T) {
 	calls := 0
@@ -427,7 +427,7 @@ func TestIssuedExpiresAndIsStable(t *testing.T) {
 	}
 }
 
-// ——— ٣) برامج بدء التشغيل ———
+// ،،، ٣) برامج بدء التشغيل ،،،
 
 func TestSpeedListAndApplyToggle(t *testing.T) {
 	st := &startupStub{rows: []startupRow{
@@ -533,7 +533,7 @@ func TestStartupSetScriptTakesNameFromEnv(t *testing.T) {
 	}
 }
 
-// ——— ٤) على المسار الحقيقي: أمر تنفيذ مش في القائمة = رفض منشور ———
+// ،،، ٤) على المسار الحقيقي: أمر تنفيذ مش في القائمة = رفض منشور ،،،
 
 func TestApplyUnlistedRefusedOnRealPath(t *testing.T) {
 	rt, priv := withResChannel(t)
@@ -618,7 +618,7 @@ func TestApplyForgedSignatureNotRun(t *testing.T) {
 	}
 }
 
-// ——— ٥) أمر التحديث الذاتي ———
+// ،،، ٥) أمر التحديث الذاتي ،،،
 
 func stubSelfUpdate(t *testing.T, ver string, err error, calls *int) {
 	t.Helper()

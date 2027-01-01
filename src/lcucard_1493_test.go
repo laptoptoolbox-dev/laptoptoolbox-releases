@@ -43,7 +43,7 @@ func TestLCUState1Updated(t *testing.T) {
 		t.Fatalf("محدّث وفيه خطوات: %v", kbs(c.Steps))
 	}
 	if c.HasAction {
-		t.Fatal("محدّث وفيه فعل حقيقي — الزرار هيظهر وهو مش قادر يعمل حاجة")
+		t.Fatal("محدّث وفيه فعل حقيقي ، الزرار هيظهر وهو مش قادر يعمل حاجة")
 	}
 }
 

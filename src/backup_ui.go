@@ -16,7 +16,7 @@ import (
 var (
 	bkMu      sync.Mutex
 	bkLastRun *BackupReport
-	// آخر نسخة متحققة في الذاكرة — منفصلة عن آخر محاولة. المحاولة الفاشلة
+	// آخر نسخة متحققة في الذاكرة ، منفصلة عن آخر محاولة. المحاولة الفاشلة
 	// ممنوع تغيّرها، في نفس الجلسة زي بعد إعادة التشغيل.
 	bkLastVerified *BackupReport
 	bkVerifiedAt   time.Time
@@ -51,7 +51,7 @@ func backupHome() string {
 	return ""
 }
 
-// backupSourcesFn: المجلدات اللي بتتنسخ — بتتبدل في الاختبارات.
+// backupSourcesFn: المجلدات اللي بتتنسخ ، بتتبدل في الاختبارات.
 var backupSourcesFn = func() []string { return defaultBackupSources(backupHome()) }
 
 // systemLetter: قرص النظام اللي البرنامج شغال عليه.
@@ -84,7 +84,7 @@ func backupEstimate(srcs []string) (int64, int) {
 
 // backupTargetWith: بيبني الخطة من المكان اللي اختاره المستخدم بنفسه.
 // مفصولة عن الشبكة عشان تتختبر. بيرجع (رسالة منع أو فاضي، الخطة، وصف المكان).
-// 1.3.49: مفيش أي اختيار تلقائي لقرص — المكان بييجي من المستخدم وحده.
+// 1.3.49: مفيش أي اختيار تلقائي لقرص ، المكان بييجي من المستخدم وحده.
 func backupTargetWith(dst string, srcs []string, now time.Time) (string, *BackupPlan, string) {
 	if len(srcs) == 0 {
 		return "مفيش مجلدات معروفة تنسخ منها.", nil, ""
@@ -132,12 +132,12 @@ func backupSameDiskWarning(plan *BackupPlan) string {
 		return "مكان النسخة على قرص مش مقروء: النسخة بتحمي من خطر الترقية، مش من عطل في الهارد."
 	}
 	if plan.SameDisk {
-		return "مكان النسخة على نفس هارد الـC: النسخة بتحمي من خطر الترقية، مش من عطل في الهارد — لو الهارد باظ الاتنين بيروحوا."
+		return "مكان النسخة على نفس هارد الـC: النسخة بتحمي من خطر الترقية، مش من عطل في الهارد ، لو الهارد باظ الاتنين بيروحوا."
 	}
 	return ""
 }
 
-// backupDestArg: مكان النسخة اللي جاي في أمر القناة — «dest=D:\Backups» أو
+// backupDestArg: مكان النسخة اللي جاي في أمر القناة ، «dest=D:\Backups» أو
 // مسار صريح لوحده. مفيش قيمة افتراضية ومفيش استنتاج.
 func backupDestArg(arg string) string {
 	s := strings.TrimSpace(arg)
@@ -150,7 +150,7 @@ func backupDestArg(arg string) string {
 	return s
 }
 
-// ensureBackupDest: المكان اللي المستخدم حدده بالحرف هو اللي بيتعمل — مفيش أي
+// ensureBackupDest: المكان اللي المستخدم حدده بالحرف هو اللي بيتعمل ، مفيش أي
 // مجلد تاني. لو المجلد نفسه مش موجود وحرفه (القرص) موجود، بنعمله هو بالظبط،
 // لأنه هو المكان اللي ظاهر على كارت الموافقة اللي داس عليه.
 func ensureBackupDest(dst string) string {
@@ -192,7 +192,7 @@ func backupStartCmd(arg string, now time.Time) (map[string]any, error) {
 	bkMu.Lock()
 	if bkRunning {
 		bkMu.Unlock()
-		return map[string]any{"ok": false, "why": "فيه نسخة شغالة بالفعل — استنى تخلص"}, nil
+		return map[string]any{"ok": false, "why": "فيه نسخة شغالة بالفعل ، استنى تخلص"}, nil
 	}
 	bkRunning = true
 	bkMu.Unlock()
@@ -220,7 +220,7 @@ func backupStartCmd(arg string, now time.Time) (map[string]any, error) {
 	return out, nil
 }
 
-// backupProgressPayload: نتيجة آخر نسخة احتياطية — من غير أي مسار.
+// backupProgressPayload: نتيجة آخر نسخة احتياطية ، من غير أي مسار.
 func backupProgressPayload() map[string]any {
 	bkMu.Lock()
 	rep := bkLastRun
@@ -266,7 +266,7 @@ func registerBackup(mux *http.ServeMux) {
 	}))
 
 	// /api/backup/dest: المكان اللي المستخدم اختاره بنفسه. ده المصدر الوحيد
-	// لأي مكان نسخة — مفيش قيمة افتراضية ومفيش استنتاج.
+	// لأي مكان نسخة ، مفيش قيمة افتراضية ومفيش استنتاج.
 	mux.HandleFunc("/api/backup/dest", guard(func(w http.ResponseWriter, r *http.Request) {
 		srcs := defaultBackupSources(backupHome())
 		if r.Method == "POST" {
@@ -363,5 +363,5 @@ func reasonTail(why string) string {
 	if len(why) > 120 {
 		why = why[:120]
 	}
-	return " — " + why
+	return " ، " + why
 }

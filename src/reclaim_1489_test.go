@@ -1,6 +1,6 @@
 package main
 
-// 1.4.89 — بوابة الجودة على 1.4.88: البند كان بيرجّع «تم» وملف الترحيل لسه
+// 1.4.89 ، بوابة الجودة على 1.4.88: البند كان بيرجّع «تم» وملف الترحيل لسه
 // متظبط على C. السبب: السكربت كان بيتحقق من وجود إعداد D بس، وكان بيبلع فشل
 // إزالة إعداد قرص النظام. الاختبارات دي بتفشل على السلوك القديم (كان بيعتبر
 // "PAGEFILE_SET" نجاح كفاية) وبتقبل بس النقل المتحقق من المصدرين.
@@ -140,7 +140,7 @@ func TestReclaimRunPagefileRejectsOldStyleSuccess(t *testing.T) {
 	}
 }
 
-// 1.4.89: الإسبات — الأمر اللي ويندوز رفضه ممنوع يتحول لنجاح.
+// 1.4.89: الإسبات ، الأمر اللي ويندوز رفضه ممنوع يتحول لنجاح.
 func TestHibernateRefusedIsNotSuccess(t *testing.T) {
 	oldWin, oldElev, oldRaw, oldHib := reclaimOnWindows, reclaimElevated, reclaimPSRaw, hibernateSize
 	t.Cleanup(func() {
@@ -235,7 +235,7 @@ func TestHibernateUnmeasuredBeforeIsNotSuccess(t *testing.T) {
 }
 
 // 1.4.90 (تحفظ الـQA بعد 1.4.89): ترتيب «D الأول وبعدين C» لازم يكون محروس.
-// الـQA ورّى إن إزالة C قبل التحقق من D بتسيب السويت خضراء — والنتيجة جهاز
+// الـQA ورّى إن إزالة C قبل التحقق من D بتسيب السويت خضراء ، والنتيجة جهاز
 // من غير ملف ترحيل خالص (ond=0 regd=0). الاختبار ده بيثبت الترتيب بالنص.
 func TestPagefileScriptAddsDBeforeRemovingC(t *testing.T) {
 	src := pagefileMoveScript()

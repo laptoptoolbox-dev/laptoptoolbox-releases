@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// 2) اختلاف بصمة مساعد التحديث — اختبار حقيقي على ملفين مختلفين، مش على فشل نسخ.
+// 2) اختلاف بصمة مساعد التحديث ، اختبار حقيقي على ملفين مختلفين، مش على فشل نسخ.
 func TestStagedHelperRejectsDifferentHash(t *testing.T) {
 	dir := t.TempDir()
 	cur := filepath.Join(dir, "current.exe")
@@ -45,7 +45,7 @@ func TestNoRouteSpawnsSecondCopy(t *testing.T) {
 	}
 }
 
-// 4) حذف قيمة Run القديمة لازم يتقرا تاني — مفيش «حذف مفترض».
+// 4) حذف قيمة Run القديمة لازم يتقرا تاني ، مفيش «حذف مفترض».
 func TestRunKeyDeletionIsVerified(t *testing.T) {
 	b, err := os.ReadFile("startup_register.go")
 	if err != nil {

@@ -26,7 +26,7 @@ type elevationAttempt struct {
 	WaitedMs int
 }
 
-// elevationMessage: رسالة عربية محددة لكل مسار فشل — مفيش «فشل» مبهمة.
+// elevationMessage: رسالة عربية محددة لكل مسار فشل ، مفيش «فشل» مبهمة.
 func elevationMessage(a elevationAttempt) string {
 	if !a.Started {
 		switch {
@@ -42,7 +42,7 @@ func elevationMessage(a elevationAttempt) string {
 		if a.LogAr != "" {
 			return fmt.Sprintf("النسخة المرفوعة قامت وخرجت بكود %d. السبب اللي سجّلته: %s.", a.ExitCode, a.LogAr)
 		}
-		return fmt.Sprintf("النسخة المرفوعة قامت وخرجت بكود %d قبل ما ترد، ومفيش سبب مسجل عندها — غالبًا برنامج حماية منعها. اسمح للملف في برنامج الحماية وجرّب تاني.", a.ExitCode)
+		return fmt.Sprintf("النسخة المرفوعة قامت وخرجت بكود %d قبل ما ترد، ومفيش سبب مسجل عندها ، غالبًا برنامج حماية منعها. اسمح للملف في برنامج الحماية وجرّب تاني.", a.ExitCode)
 	}
 	sec := a.WaitedMs / 1000
 	if sec <= 0 {

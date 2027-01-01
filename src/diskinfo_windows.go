@@ -2,7 +2,7 @@
 
 package main
 
-// 1.4.56: قراءة الأقراص بالـWin32 مباشرة — بدون WMI وبدون خدمة.
+// 1.4.56: قراءة الأقراص بالـWin32 مباشرة ، بدون WMI وبدون خدمة.
 //
 // السبب: على جهاز المستخدم قراءة الأقراص عن طريق WMI (Get-CimInstance /
 // Get-PSDrive / Get-Volume) علّقت مرتين، والأمر كله اتقطع بالسقف من غير أي
@@ -30,7 +30,7 @@ var diskReadTimeout = 3 * time.Second
 // بتتسجل «لسه ما اتقريتش» بدل ما الأمر كله يتقطع.
 var diskReadBudget = 60 * time.Second
 
-// diskInfo: قرص/وحدة تخزين واحدة — كل الأرقام مقيسة من ويندوز نفسه.
+// diskInfo: قرص/وحدة تخزين واحدة ، كل الأرقام مقيسة من ويندوز نفسه.
 type diskInfo struct {
 	Letter string
 	Kind   string
@@ -108,7 +108,7 @@ func listDrivesBounded() (drives []diskInfo, hung []string) {
 }
 
 // listDrivesEach: نفس القراءة، بس بتنادي onDrive بعد كل حرف خلص.
-// (مراجعة QA 1.4.56): الحروف اللي اتخطّت بترجع من الدالة نفسها — مفيش متغيّر
+// (مراجعة QA 1.4.56): الحروف اللي اتخطّت بترجع من الدالة نفسها ، مفيش متغيّر
 // عام بيتكتب من مسارين (أمر القناة و/api/install/check).
 func listDrivesEach(onDrive func(drives []diskInfo, hung []string)) (drives []diskInfo, hung []string, skipped []string) {
 	start := time.Now()

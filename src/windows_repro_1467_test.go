@@ -2,7 +2,7 @@
 
 package main
 
-// 1.4.67: البناء لازم يبقى قابل للتكرار — نفس الشجرة + نفس الـtoolchain = نفس
+// 1.4.67: البناء لازم يبقى قابل للتكرار ، نفس الشجرة + نفس الـtoolchain = نفس
 // البصمة بالحرف. الاختبار بيبني مرتين: مرة في مجلد الشجرة، ومرة في نسخة من
 // الشجرة في مسار مطلق مختلف، وبيفشل لو البصمتين اختلفوا. وبيتأكد إن الـtoolchain
 // المثبّت في go.mod هو اللي بيبني فعلًا.
@@ -28,7 +28,7 @@ func toolchainFromGoMod(s string) string {
 }
 
 // copyTree: بينسخ الشجرة كلها (من غير .git و.github والملفات التنفيذية) في
-// مسار مطلق مختلف — عشان يبان لو البناء بيتأثر بمكان الشجرة.
+// مسار مطلق مختلف ، عشان يبان لو البناء بيتأثر بمكان الشجرة.
 func copyTree(t *testing.T, src, dst string) {
 	t.Helper()
 	err := filepath.Walk(src, func(p string, info os.FileInfo, err error) error {
@@ -108,10 +108,10 @@ func TestWindowsInstallReadersReproducibleBuild(t *testing.T) {
 	pin := toolchainFromGoMod(string(raw))
 	got := goTool(t, wd, "env", "GOVERSION")
 	if pin == "" {
-		t.Fatalf("go.mod مفيهوش سطر toolchain — البناء مش مثبّت على أداة واحدة")
+		t.Fatalf("go.mod مفيهوش سطر toolchain ، البناء مش مثبّت على أداة واحدة")
 	}
 	if got != pin {
-		t.Fatalf("البناء شغّال بـ%s والـgo.mod مثبّت %s — التثبيت مش سارٍ", got, pin)
+		t.Fatalf("البناء شغّال بـ%s والـgo.mod مثبّت %s ، التثبيت مش سارٍ", got, pin)
 	}
 	t.Logf("REPRO-TOOLCHAIN pinned=%s running=%s", pin, got)
 

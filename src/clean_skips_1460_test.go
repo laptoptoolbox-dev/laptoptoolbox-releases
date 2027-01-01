@@ -1,6 +1,6 @@
 package main
 
-// 1.4.60: قايمة الملفات المتخطاة من القناة — الاختبارات دي بتحمي الحاجات
+// 1.4.60: قايمة الملفات المتخطاة من القناة ، الاختبارات دي بتحمي الحاجات
 // اللي بتفرق فعليًا: الترتيب بالأكبر، الصفحات، إن مفيش مسار بيطلع، وإن
 // «مش مقاس» مش بتتحول لصفر.
 
@@ -31,7 +31,7 @@ func TestCleanSkipsSortedAndPaged(t *testing.T) {
 	rows := []cleanRow{
 		{Path: `C:\Users\Ahmed Ali\AppData\Local\Temp\small.tmp`, Name: "small.tmp", Size: 2 * MB, SizeOK: true, Status: rowFailed, Reason: "الملف مستخدم دلوقتي"},
 		{Path: `C:\Users\Ahmed Ali\AppData\Local\Temp\big.iso`, Name: "big.iso", Size: 900 * MB, SizeOK: true, Status: rowFailed, Reason: "الملف مستخدم دلوقتي"},
-		{Path: `C:\Users\Ahmed Ali\AppData\Local\Temp\mid.bin`, Name: "mid.bin", Size: 40 * MB, SizeOK: true, Status: rowFailed, Reason: "مجلد برنامج/نظام — مش بنلمسه"},
+		{Path: `C:\Users\Ahmed Ali\AppData\Local\Temp\mid.bin`, Name: "mid.bin", Size: 40 * MB, SizeOK: true, Status: rowFailed, Reason: "مجلد برنامج/نظام ، مش بنلمسه"},
 		{Path: `C:\Users\Ahmed Ali\AppData\Local\Temp\gone.tmp`, Name: "gone.tmp", Size: 10 * MB, SizeOK: true, Status: rowDeleted},
 	}
 	for i := 0; i < 8; i++ {

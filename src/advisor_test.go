@@ -89,7 +89,7 @@ func TestAdvisorWUAndEnv(t *testing.T) {
 		t.Fatalf("PowerShell 2.0 لازم يطلع: %v", ids(f2))
 	}
 	if _, ok := byID(f2, "running_admin"); ok {
-		t.Fatalf("1.4.32: البرنامج بيفتح مسؤول دايمًا — مفيش اقتراح «شغّلني كمسؤول»: %v", ids(f2))
+		t.Fatalf("1.4.32: البرنامج بيفتح مسؤول دايمًا ، مفيش اقتراح «شغّلني كمسؤول»: %v", ids(f2))
 	}
 	if _, ok := byID(f2, "wu_pending"); ok {
 		t.Fatal("صفر تحديثات مفيش اقتراح")

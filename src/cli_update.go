@@ -1,6 +1,6 @@
 package main
 
-// 1.4.66: تحديث كامل من سطر الأوامر — من غير لوحة ومن غير متصفح.
+// 1.4.66: تحديث كامل من سطر الأوامر ، من غير لوحة ومن غير متصفح.
 // نفس مسار التحديث الحقيقي: مانيفست موقّع ← تحقق ← تنزيل ← خطة ← مساعد ←
 // استبدال ← إعادة تشغيل. الفلاج مابيأثرش على الفتح العادي للبرنامج.
 
@@ -93,7 +93,7 @@ func runUpdateCLI(now time.Time, install bool) int {
 	if !install {
 		return 0
 	}
-	// التحديث بيستبدل ملف البرنامج — ممنوع وإحنا شغالين كنسخة بتخدم.
+	// التحديث بيستبدل ملف البرنامج ، ممنوع وإحنا شغالين كنسخة بتخدم.
 	if in := readInstance(); in != nil && !procGone(in.Pid) {
 		fmt.Printf("UPDATE-CLI fail: البرنامج شغال (العملية %d)، اقفله الأول\n", in.Pid)
 		return 5
@@ -132,7 +132,7 @@ func runUpdateCLI(now time.Time, install bool) int {
 	}
 	switch out, res := awaitHelper(stageBeatWait, m.Version); out {
 	case helperFailed:
-		// المساعد قام ورجّع نتيجة — الفشل سببه مقروء ولازم يتقال، مش «ما قامش».
+		// المساعد قام ورجّع نتيجة ، الفشل سببه مقروء ولازم يتقال، مش «ما قامش».
 		why := strings.TrimSpace(res.Why)
 		if why == "" {
 			why = "المساعد ما كتبش السبب"

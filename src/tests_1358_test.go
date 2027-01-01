@@ -1,6 +1,6 @@
 package main
 
-// 1.3.58: المحرك المحلي — قراءة فقط، سيرفرات معروفة بس، وتوصية حجم من
+// 1.3.58: المحرك المحلي ، قراءة فقط، سيرفرات معروفة بس، وتوصية حجم من
 // الجهاز نفسه مش من سؤال للمستخدم.
 
 import (
@@ -24,7 +24,7 @@ func TestAIServersAreAFixedList(t *testing.T) {
 	}
 	// أي مفتاح غريب بيترفض، فمفيش عنوان من برّه يدخل البرنامج.
 	if _, _, err := aiBase("http://example.com"); err == nil {
-		t.Fatal("عنوان خارجي اتحوّل لسيرفر — المفروض يترفض")
+		t.Fatal("عنوان خارجي اتحوّل لسيرفر ، المفروض يترفض")
 	}
 	if _, _, err := aiBase("lmstudio"); err != nil {
 		t.Fatalf("السيرفر المعروف اترفض: %v", err)
@@ -45,15 +45,15 @@ func TestAIRecommendFromMachineNotFromUser(t *testing.T) {
 		want              string
 	}{
 		// جهاز صغير ممتلئ: أصغر حجم + تحذير.
-		{8 * gb, gb / 4, 14 * gb, true, "1B–3B"},
+		{8 * gb, gb / 4, 14 * gb, true, "1B،3B"},
 		// ١٦ جيجا وفيها ٨ فاضية: ٧-٨.
-		{16 * gb, 8 * gb, 40 * gb, true, "7B–8B"},
+		{16 * gb, 8 * gb, 40 * gb, true, "7B،8B"},
 		// ٣٢ جيجا و١٦ فاضية: ١٣-١٤.
-		{32 * gb, 16 * gb, 80 * gb, true, "13B–14B"},
+		{32 * gb, 16 * gb, 80 * gb, true, "13B،14B"},
 		// قرص ضيق جدًا: مايترشّحش كبير حتى لو الرام كبيرة.
-		{64 * gb, 40 * gb, 3 * gb, true, "1B–3B"},
+		{64 * gb, 40 * gb, 3 * gb, true, "1B،3B"},
 		// مقدرناش نقرا: أصغر حجم.
-		{0, 0, 0, false, "1B–3B"},
+		{0, 0, 0, false, "1B،3B"},
 	}
 	for _, c := range cases {
 		got, why := aiRecommend(c.total, c.free, c.disk, c.ok)
@@ -107,7 +107,7 @@ func TestAIHintWhenNothingRuns(t *testing.T) {
 	}
 }
 
-// ١٣ تاب، وكل تاب لازم يكون له قسم في القايمة اللي بتظهره — التاب الجديد
+// ١٣ تاب، وكل تاب لازم يكون له قسم في القايمة اللي بتظهره ، التاب الجديد
 // اللي ما كانش في القايمة كان بيسيب الشاشة على صحة الجهاز.
 func TestEveryTabHasItsSection(t *testing.T) {
 	html := readFileT(t, "ui/index.html")
@@ -132,7 +132,7 @@ func TestEveryTabHasItsSection(t *testing.T) {
 		id := part[:k]
 		seen++
 		if !strings.Contains(list, "'"+id+"'") {
-			t.Fatalf("التاب %q مش في قايمة الأقسام — الشاشة هتفضل على تاب تاني", id)
+			t.Fatalf("التاب %q مش في قايمة الأقسام ، الشاشة هتفضل على تاب تاني", id)
 		}
 		if !strings.Contains(html, `id="`+id+`"`) {
 			t.Fatalf("التاب %q مفيش له قسم في الصفحة", id)
@@ -157,7 +157,7 @@ func TestThirteenTabsFitShortWindow(t *testing.T) {
 	// 1.4.16: مفيش تابات ولا شريط جانبي. ١٣ قسم، وكل قسم له زرار في الشات،
 	// ومفيش تاب مخفي ورا زرار «الأدوات».
 	if n := strings.Count(string(html), `class="tab`); n != 0 {
-		t.Fatalf("فيه %d تاب في الصفحة — المفروض صفر", n)
+		t.Fatalf("فيه %d تاب في الصفحة ، المفروض صفر", n)
 	}
 	if strings.Contains(string(html), "rail") {
 		t.Fatal("الشريط الجانبي رجع للصفحة")
@@ -179,6 +179,6 @@ func TestThirteenTabsFitShortWindow(t *testing.T) {
 		tier = tier[:400]
 	}
 	if !strings.Contains(tier, "min-height:27px") {
-		t.Fatal("التاب في الوضع المضغوط لسه 28 أو أكبر — 14 تاب مش هيسعوا عند 600")
+		t.Fatal("التاب في الوضع المضغوط لسه 28 أو أكبر ، 14 تاب مش هيسعوا عند 600")
 	}
 }

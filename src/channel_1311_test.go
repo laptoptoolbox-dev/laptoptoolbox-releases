@@ -197,7 +197,7 @@ func TestSpeedPayloadHasNameButNoPath(t *testing.T) {
 	rb, _ := json.Marshal(list)
 	raw := string(rb)
 	if !strings.Contains(raw, "SomePrivateApp") {
-		t.Fatal("اسم البند مش موجود — سبكي مش هيشوف اللي بيوافق عليه")
+		t.Fatal("اسم البند مش موجود ، سبكي مش هيشوف اللي بيوافق عليه")
 	}
 	for _, bad := range []string{"C:\\", "/Users/", "/home/", "Sobky"} {
 		if strings.Contains(raw, bad) {

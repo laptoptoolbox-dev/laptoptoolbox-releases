@@ -8,11 +8,11 @@ package main
 //   --sim=gate     يطبع حالة شرط نقطة الاستعادة ويسكت
 //   --sim=repair   يشغّل مسار الإصلاح كامل (نقطة استعادة وهمية + sfc + restorehealth)
 //   --sim=boot=N   يزوّر وقت تشغيل النظام كأن الجهاز اتشغّل من N ثانية (محاكاة ريستارت)
-//   --sim-adopt    (1.4.52) يزوّر نقطة استعادة موجودة على الجهاز — مسار «النقطة الموجودة»
-//   --sim-noexist  (1.4.52) يزوّر إن مفيش أي نقطة على الجهاز — مسار «نقطة جديدة»
+//   --sim-adopt    (1.4.52) يزوّر نقطة استعادة موجودة على الجهاز ، مسار «النقطة الموجودة»
+//   --sim-noexist  (1.4.52) يزوّر إن مفيش أي نقطة على الجهاز ، مسار «نقطة جديدة»
 //
 // الفايدة: إثبات إن النقطة بتفضل صالحة بعد قفل البرنامج وفتحه، وإن إعادة تشغيل
-// الويندوز بتبطّلها — بدليل من عمليتين منفصلتين على نفس الملفات.
+// الويندوز بتبطّلها ، بدليل من عمليتين منفصلتين على نفس الملفات.
 
 import (
 	"flag"
@@ -31,7 +31,7 @@ func fakeRestore(desc string, started time.Time) (restoreResult, error) {
 	return restoreResult{Seq: 7, Created: time.Now().Format("2006-01-02 15:04")}, nil
 }
 
-// fakeDism: ناتج sfc/dism وهمي — بنفس الترميز الغريب اللي شفناه (UTF-16) عشان
+// fakeDism: ناتج sfc/dism وهمي ، بنفس الترميز الغريب اللي شفناه (UTF-16) عشان
 // نتأكد إن فك الترميز شغال كمان.
 func fakeDism(step string) (int, string, string) {
 	if step == dismStepSFC {
@@ -70,7 +70,7 @@ func simMain() bool {
 			if maxAge != adoptMaxAge {
 				fmt.Printf("SIM_BAD_AGE %v\n", maxAge)
 			}
-			return restorePointInfo{Seq: 9, Name: "LaptopToolbox 1.4.45 — 2026-12-16 21:32", Created: "2026-12-16 21:32"}, true
+			return restorePointInfo{Seq: 9, Name: "LaptopToolbox 1.4.45 ، 2026-12-16 21:32", Created: "2026-12-16 21:32"}, true
 		}
 	}
 	if *noexist {

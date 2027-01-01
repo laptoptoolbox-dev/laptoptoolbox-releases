@@ -8,13 +8,13 @@ import (
 	"time"
 )
 
-// قراءة حالة تشفير قرص النظام — للقراءة بس، ومحتاجة صلاحية مدير.
+// قراءة حالة تشفير قرص النظام ، للقراءة بس، ومحتاجة صلاحية مدير.
 const psDiskCrypt = `$ErrorActionPreference='SilentlyContinue'
 $s=$null
 try{$v=Get-CimInstance -Namespace root\cimv2\security\microsoftvolumeencryption -ClassName Win32_EncryptableVolume -ErrorAction Stop|Where-Object{$_.DriveLetter -eq $env:SystemDrive.TrimEnd(':')}|Select-Object -First 1;if($v){$s=[string]$v.ProtectionStatus}}catch{}
 [pscustomobject]@{Status=$s}|ConvertTo-Json -Compress`
 
-// مفتاح التفعيل من الفيرموير — للقراءة بس، وممكن يرجع فاضي من غير صلاحية مدير.
+// مفتاح التفعيل من الفيرموير ، للقراءة بس، وممكن يرجع فاضي من غير صلاحية مدير.
 const psOEMKey = `$ErrorActionPreference='SilentlyContinue'
 $k=''
 try{$k=[string](Get-CimInstance -ClassName SoftwareLicensingService -ErrorAction Stop).OA3xOriginalProductKey}catch{}
@@ -50,7 +50,7 @@ func readOEMKey() string {
 		return "unknown"
 	}
 	if strings.TrimSpace(v.Key) == "" {
-		// فاضي ممكن يعني «مفيش مفتاح» أو «مش مسموح» — مش بنفرّق من غير دليل.
+		// فاضي ممكن يعني «مفيش مفتاح» أو «مش مسموح» ، مش بنفرّق من غير دليل.
 		return "unknown"
 	}
 	return "present"

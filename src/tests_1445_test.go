@@ -1,6 +1,6 @@
 package main
 
-// 1.4.45: تلات إصلاحات من الفحص — تأكيد على C: بس، رسالة استلام صادقة،
+// 1.4.45: تلات إصلاحات من الفحص ، تأكيد على C: بس، رسالة استلام صادقة،
 // وأمر إغلاق يدوي كامل من غير سطر فاضي.
 
 import (
@@ -8,17 +8,17 @@ import (
 	"testing"
 )
 
-// ١) السكربت بيفلتر على فوليوم C: بالـGUID — مش أكبر رقم من كل الأقراص.
+// ١) السكربت بيفلتر على فوليوم C: بالـGUID ، مش أكبر رقم من كل الأقراص.
 func Test1445VerifyScriptFiltersCVolume(t *testing.T) {
 	s := enableScript
 	for _, want := range []string{"Win32_Volume", "DriveLetter='C:'", "cguid", "-notlike"} {
 		if !strings.Contains(s, want) {
-			t.Fatalf("السكربت مش بيفلتر على C: — ناقص %q", want)
+			t.Fatalf("السكربت مش بيفلتر على C: ، ناقص %q", want)
 		}
 	}
 	// الفلترة جوه الحلقة: أي نتيجة مش على C: بتتخطى قبل ما تتقرا أرقامها.
 	if !strings.Contains(s, "if($vp -notlike ('*'+$cguid+'*')){ continue }") {
-		t.Fatal("مفيش تخطي لنتايج الأقراص التانية — التأكيد مش مربوط بـC:")
+		t.Fatal("مفيش تخطي لنتايج الأقراص التانية ، التأكيد مش مربوط بـC:")
 	}
 }
 

@@ -3,7 +3,7 @@
 package main
 
 // نسخة واحدة، مفروضة من نظام التشغيل نفسه: قفل باسم واحد على مستوى الجلسة.
-// القفل بيتمسك مع العملية وبيتحرّر تلقائيًا لو العملية ماتت أو اتقفلت — مفيش ملف
+// القفل بيتمسك مع العملية وبيتحرّر تلقائيًا لو العملية ماتت أو اتقفلت ، مفيش ملف
 // قفل بيفضل ورا النسخة لو وقعت. الاسم مشتق من مجلد البيانات، يعني لكل مستخدم قفله.
 
 import (
@@ -13,7 +13,7 @@ import (
 )
 
 var (
-	// modkernel32 معرّف في proc_windows.go — بنعيد استخدامه بدل ما نعرّفه تاني.
+	// modkernel32 معرّف في proc_windows.go ، بنعيد استخدامه بدل ما نعرّفه تاني.
 	procCreateMutexW         = modkernel32.NewProc("CreateMutexW")
 	moduser32                = syscall.NewLazyDLL("user32.dll")
 	procMessageBoxW          = moduser32.NewProc("MessageBoxW")

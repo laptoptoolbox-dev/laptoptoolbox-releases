@@ -45,7 +45,7 @@ func repairIDKnown(id string) bool {
 	return ok
 }
 
-// repairListPayload: البنود وحالتها. أرقام وأسماء بنود بس — مفيش مسارات.
+// repairListPayload: البنود وحالتها. أرقام وأسماء بنود بس ، مفيش مسارات.
 func repairListPayload() map[string]any {
 	items, _ := repairList()
 	out := []map[string]any{}

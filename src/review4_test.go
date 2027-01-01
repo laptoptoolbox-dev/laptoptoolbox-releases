@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// R1: عملية خلصت خلاص لازم تتعامل كـ«مش شغالة» — الرجوع ينجح.
+// R1: عملية خلصت خلاص لازم تتعامل كـ«مش شغالة» ، الرجوع ينجح.
 func TestRollbackSucceedsWhenProcessAlreadyGone(t *testing.T) {
 	dir := t.TempDir()
 	cur := filepath.Join(dir, "LaptopToolbox.exe")
@@ -41,7 +41,7 @@ func TestRollbackSucceedsWhenProcessAlreadyGone(t *testing.T) {
 	}
 }
 
-// R1: الملف مقفول في أول محاولة وبعدين بيتفك — الرجوع لازم ينجح.
+// R1: الملف مقفول في أول محاولة وبعدين بيتفك ، الرجوع لازم ينجح.
 func TestRollbackRetriesLockedSwap(t *testing.T) {
 	dir := t.TempDir()
 	cur := filepath.Join(dir, "LaptopToolbox.exe")

@@ -67,7 +67,7 @@ func TestLongCommandKeepsChannelFresh(t *testing.T) {
 	}()
 	time.Sleep(120 * time.Millisecond)
 	if channelStale(time.Now()) {
-		t.Fatal("القناة بانت واقفة وهي بتنفّذ أمرًا طويلًا — الحارس هيفتح حلقة تانية")
+		t.Fatal("القناة بانت واقفة وهي بتنفّذ أمرًا طويلًا ، الحارس هيفتح حلقة تانية")
 	}
 	<-done
 }
@@ -112,7 +112,7 @@ func TestRejectionLogsFixedReasonCodes(t *testing.T) {
 	}
 }
 
-// ٥) التشخيص التلقائي مابيوصلش لأي مسار تنفيذ — بالكود نفسه.
+// ٥) التشخيص التلقائي مابيوصلش لأي مسار تنفيذ ، بالكود نفسه.
 func TestAutoDiagnoseCycleHasNoExecutionPath(t *testing.T) {
 	b, err := os.ReadFile("autoagent.go")
 	if err != nil {
@@ -143,7 +143,7 @@ func TestAutoDiagnoseCycleHasNoExecutionPath(t *testing.T) {
 		code := body(fn)
 		for _, f := range forbidden {
 			if strings.Contains(code, f) {
-				t.Fatalf("%s فيها مسار تنفيذ (%s) — التشخيص لازم يقترح بس", fn, f)
+				t.Fatalf("%s فيها مسار تنفيذ (%s) ، التشخيص لازم يقترح بس", fn, f)
 			}
 		}
 	}

@@ -2,7 +2,7 @@ package main
 
 // 1.3.19: النسخة المرفوعة بتستلم اللوحة بدل ما تقفل بديالوج.
 // الاختبارات دي بتمشي على نفس الترتيب اللي الجهاز بيمشيه: طلب خروج، استنى ٥
-// ثواني، أنهِ لو لزم، وبعدها اخدم — وبالترتيب ده بالظبط.
+// ثواني، أنهِ لو لزم، وبعدها اخدم ، وبالترتيب ده بالظبط.
 
 import (
 	"errors"
@@ -121,7 +121,7 @@ func TestTakeOverFailedMsgIsHonest(t *testing.T) {
 // ٦) نتيجة تحديث قديمة «new_running» والنسخة الشغالة هي نفسها: تتشال، مفيش بانر.
 func TestStaleUpdateResultIsCleared(t *testing.T) {
 	if !staleUpdateResult("1.3.18", updateResult{OK: false, State: "new_running", Version: "1.3.18"}) {
-		t.Fatal("النتيجة القديمة ما اتشالتش — البانر المتناقض هيفضل")
+		t.Fatal("النتيجة القديمة ما اتشالتش ، البانر المتناقض هيفضل")
 	}
 	if staleUpdateResult("1.3.18", updateResult{OK: false, State: "new_running", Version: "1.3.19"}) {
 		t.Fatal("نتيجة بتتكلم عن نسخة تانية اتشالت غلط")

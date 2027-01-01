@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-// 1) المانيفست المدمج لازم يطابق app.manifest — أي مستوى، مش requireAdministrator
+// 1) المانيفست المدمج لازم يطابق app.manifest ، أي مستوى، مش requireAdministrator
 // بالذات. 1.4.34 انتقالية بـasInvoker (عشان 1.4.31 يقدر يشغّلها)، و1.4.35
-// بترجّع requireAdministrator — والقاعدة واحدة في الحالتين.
+// بترجّع requireAdministrator ، والقاعدة واحدة في الحالتين.
 func TestEmbeddedManifestMatchesTextFile(t *testing.T) {
 	man, err := os.ReadFile("app.manifest")
 	if err != nil {
@@ -44,11 +44,11 @@ func manifestLevel(s string) string {
 	return rest[:j]
 }
 
-// 2) 1.4.35 بترجّع requireAdministrator — وبيتقاس على الملف النصي والمدمج مع
+// 2) 1.4.35 بترجّع requireAdministrator ، وبيتقاس على الملف النصي والمدمج مع
 // بعض. (تست asInvoker بتاع 1.4.34 اتشال عشان مايعديش بالغلط.)
 // 1.4.36 لسه asInvoker عمدًا: هي اللي هتوصل لسبكي من 1.4.31، ولازم تشتغل من
 // عملية غير مرفوعة. النسخة اللي بترجّع requireAdministrator (1.4.37) بتتغير
-// القيمة هنا معاها — التست بيثبت المستوى المقصود للنسخة دي بالذات، وتطابق
+// القيمة هنا معاها ، التست بيثبت المستوى المقصود للنسخة دي بالذات، وتطابق
 // الملف النصي مع المدمج بيتقاس في TestEmbeddedManifestMatchesTextFile.
 const thisVersionManifestLevel = "asInvoker"
 
@@ -70,7 +70,7 @@ func TestThisVersionManifestLevel(t *testing.T) {
 }
 
 // 2-ب) ترتيب الخطوات في main: العلامة قبل محاولة الرفع، والاتنين قبل القفل.
-// الترتيب نفسه هو اللي بيمنع rollback من 1.4.31 — عكسه بيكسر المسار والتستات
+// الترتيب نفسه هو اللي بيمنع rollback من 1.4.31 ، عكسه بيكسر المسار والتستات
 // التانية بتفضل خضراء، فبنقيسه على المصدر بالترتيب.
 func TestNoEarlyMarkerCallInMain(t *testing.T) {
 	// 1.4.64 (رفض الجودة): العلامة كانت بتتكتب في main قبل القفل وقبل أي لوحة،
@@ -82,10 +82,10 @@ func TestNoEarlyMarkerCallInMain(t *testing.T) {
 	}
 	src := string(b)
 	if strings.Contains(src, "writeEarlyStartupMarker()") {
-		t.Fatal("لسه فيه نداء للعلامة المبكرة في main — دي اللي بتقول «تم» قبل ما النسخة تشتغل")
+		t.Fatal("لسه فيه نداء للعلامة المبكرة في main ، دي اللي بتقول «تم» قبل ما النسخة تشتغل")
 	}
 	if !strings.Contains(src, "writeStartupMarker(port)") {
-		t.Fatal("العلامة بعد الخدمة مش موجودة — ساعتها المساعد مش هيعرف يتحقق من الواقع")
+		t.Fatal("العلامة بعد الخدمة مش موجودة ، ساعتها المساعد مش هيعرف يتحقق من الواقع")
 	}
 }
 
@@ -104,7 +104,7 @@ func TestShouldSelfElevateMatrix(t *testing.T) {
 	}
 }
 
-// 4) لو الرفع فشل، البرنامج بيفضل شغال — مفيش خروج ولا إغلاق صامت.
+// 4) لو الرفع فشل، البرنامج بيفضل شغال ، مفيش خروج ولا إغلاق صامت.
 func TestElevationFailureKeepsProgramRunning(t *testing.T) {
 	b, err := os.ReadFile("selfelevate_1434.go")
 	if err != nil {
@@ -112,7 +112,7 @@ func TestElevationFailureKeepsProgramRunning(t *testing.T) {
 	}
 	src := string(b)
 	if strings.Contains(src, "os.Exit") {
-		t.Fatal("ملف الرفع فيه os.Exit — يعني إغلاق صامت لو UAC اترفض")
+		t.Fatal("ملف الرفع فيه os.Exit ، يعني إغلاق صامت لو UAC اترفض")
 	}
 	mb, err := os.ReadFile("main.go")
 	if err != nil {
@@ -124,11 +124,11 @@ func TestElevationFailureKeepsProgramRunning(t *testing.T) {
 	}
 }
 
-// 5) علامة «النسخة الجديدة قامت» بتتكتب بدري — من غيرها 1.4.31 بيعمل rollback
+// 5) علامة «النسخة الجديدة قامت» بتتكتب بدري ، من غيرها 1.4.31 بيعمل rollback
 // لأنها بتستنى العلامة ٣٠ ثانية وإحنا بنقوم ونخرج عشان نرفع نفسنا.
 func TestEarlyStartupMarkerWritesNothing(t *testing.T) {
 	// 1.4.64 (رفض الجودة): الدالة دي بقت لا تكتب أي علامة. العلامة بتتكتب في
-	// writeStartupMarker بعد ما اللوحة ترد فعلًا — يعني نجاح مقاس من الواقع.
+	// writeStartupMarker بعد ما اللوحة ترد فعلًا ، يعني نجاح مقاس من الواقع.
 	dir := t.TempDir()
 	old := dataDirPath()
 	setDataDir(dir)
@@ -143,7 +143,7 @@ func TestEarlyStartupMarkerWritesNothing(t *testing.T) {
 	}
 	writeEarlyStartupMarker()
 	if _, err := os.Stat(markerPath(updateDir(), version)); err == nil {
-		t.Fatal("اتكتبت علامة قبل الخدمة — المساعد هيعتبر التحديث ناجح وهو مش ناجح")
+		t.Fatal("اتكتبت علامة قبل الخدمة ، المساعد هيعتبر التحديث ناجح وهو مش ناجح")
 	}
 }
 

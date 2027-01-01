@@ -10,5 +10,5 @@ import (
 func hideWindow(c *exec.Cmd)     {}
 func openWindow(url string) bool { fmt.Println(url); return true }
 
-// openFolder: مش ويندوز — مفيش مستكشف.
+// openFolder: مش ويندوز ، مفيش مستكشف.
 func openFolder(p string) bool { return false }

@@ -4,7 +4,7 @@ package main
 // يجهز، وكل دورة فحص ليها معرّفها ووقتها.
 //
 // المشاكل اللي الكود ده بيسدّها:
-//  ١) «خلص بكود 0» كان بيتعرض على إنه نجاح من غير حكم ولا دليل — والوحدة هنا
+//  ١) «خلص بكود 0» كان بيتعرض على إنه نجاح من غير حكم ولا دليل ، والوحدة هنا
 //     مرفوضة لو أي جزء منها ناقص، والبديل «غير معروف».
 //  ٢) قراءة الأقراص كانت بتتحفظ في الآخر، فلو البرنامج اتقفل أو قرص علّق،
 //     المقروء كان بيضيع. دلوقتي كل قرص بيتكتب على القرص أول ما يخلص.
@@ -26,7 +26,7 @@ import (
 // مابقتش تُقرأ على إنها حكم صالح.
 const resultRulesVersion = 1
 
-// حالات القياس — خمس حالات مختلفة، مش «مقروء/مش مقروء» بس.
+// حالات القياس ، خمس حالات مختلفة، مش «مقروء/مش مقروء» بس.
 const (
 	stNotStarted = "لم يبدأ"
 	stRunning    = "جاري"
@@ -49,7 +49,7 @@ func resultUnitPath(kind string) string {
 	return filepath.Join(dataDirPath(), "result-"+kind+".json")
 }
 
-// saveResultUnit: كتابة ذرّية — ملف مؤقت وبعده إعادة تسمية، فلو الكهربا قطعت
+// saveResultUnit: كتابة ذرّية ، ملف مؤقت وبعده إعادة تسمية، فلو الكهربا قطعت
 // في النص يفضل الملف القديم كامل ومفيش ملف نص-نص.
 func saveResultUnit(u resultUnit) error {
 	u.Rules = resultRulesVersion
@@ -90,7 +90,7 @@ func resultUnitLine(kind, label string) string {
 	return label + " (" + u.At.Local().Format("2006-01-02 15:04") + "): " + u.Verdict
 }
 
-// ——— قراءة الأقراص: كل قرص بيتحفظ أول ما يجهز ———
+// ،،، قراءة الأقراص: كل قرص بيتحفظ أول ما يجهز ،،،
 
 type diskReadState struct {
 	State string    `json:"state"`
@@ -203,7 +203,7 @@ func settleDiskProgressOnBoot(now time.Time) int {
 	return n
 }
 
-// ——— دورات الفحص: كل دورة ليها وقتها، والأقدم مابيلغيش الأحدث ———
+// ،،، دورات الفحص: كل دورة ليها وقتها، والأقدم مابيلغيش الأحدث ،،،
 
 type cycleState struct {
 	ID      string    `json:"id"`
@@ -217,7 +217,7 @@ var (
 	cyclesMu   sync.Mutex
 	cycleLog   = map[string]cycleState{}
 	cycleOrder = []string{}
-	// lastAccepted: وقت آخر نتيجة مقبولة لكل نوع — الأساس اللي بيترفض عليه الأقدم.
+	// lastAccepted: وقت آخر نتيجة مقبولة لكل نوع ، الأساس اللي بيترفض عليه الأقدم.
 	lastAccepted = map[string]time.Time{}
 )
 
@@ -236,7 +236,7 @@ func saveCyclesLocked() {
 	_ = os.Rename(tmp, target)
 }
 
-// beginCycle: دورة جديدة بوقتها هي — مش وقت الإقلاع.
+// beginCycle: دورة جديدة بوقتها هي ، مش وقت الإقلاع.
 func beginCycle(kind string, now time.Time) string {
 	cyclesMu.Lock()
 	defer cyclesMu.Unlock()
@@ -261,7 +261,7 @@ func setCyclePhase(id, phase string, now time.Time) {
 	saveCyclesLocked()
 }
 
-// maxCycles: سقف السجل — آخر ٥٠ دورة بس، عشان الملف مايكبرش بلا نهاية.
+// maxCycles: سقف السجل ، آخر ٥٠ دورة بس، عشان الملف مايكبرش بلا نهاية.
 const maxCycles = 50
 
 // trimCyclesLocked: بيقصّ الأقدم لما يعدّي السقف. لازم يتنده والقفل ممسوك.
@@ -323,7 +323,7 @@ func settleCyclesOnBoot(now time.Time) int {
 }
 
 // acceptCycleResult: النتيجة بتتقبل بس لو دورتها مش أقدم من آخر نتيجة مقبولة.
-// بيرجع false للأقدم — يعني مفيش نتيجة قديمة بتلغي أحدث.
+// بيرجع false للأقدم ، يعني مفيش نتيجة قديمة بتلغي أحدث.
 func acceptCycleResult(kind, id string, now time.Time) bool {
 	cyclesMu.Lock()
 	defer cyclesMu.Unlock()
@@ -344,7 +344,7 @@ func acceptCycleResult(kind, id string, now time.Time) bool {
 // maxDiskPartials: أقصى عدد رسائل جزئية للأمر الواحد (مراجعة QA الثانية).
 const maxDiskPartials = 4
 
-// diskNoteAll: كتابة كل الأقراص المقروءة مرة واحدة — مش ٢٦ كتابة ملف.
+// diskNoteAll: كتابة كل الأقراص المقروءة مرة واحدة ، مش ٢٦ كتابة ملف.
 func diskNoteAll(drives []diskInfo, hung []string, now time.Time) {
 	diskProgMu.Lock()
 	defer diskProgMu.Unlock()
@@ -365,5 +365,5 @@ func diskNoteAll(drives []diskInfo, hung []string, now time.Time) {
 	}
 }
 
-// diskNoteWrites: عدّاد كتابات ملف تقدّم الأقراص — الاختبار بيتأكد إنها محدودة.
+// diskNoteWrites: عدّاد كتابات ملف تقدّم الأقراص ، الاختبار بيتأكد إنها محدودة.
 var diskNoteWrites atomic.Int64

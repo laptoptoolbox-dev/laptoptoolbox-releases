@@ -25,7 +25,7 @@ func registerSpeedUI(mux *http.ServeMux) {
 		}
 		out := []map[string]any{}
 		for _, x := range rows {
-			// بنعدّل مفاتيح المستخدم الحالي بس — مفاتيح النظام محتاجة مدير.
+			// بنعدّل مفاتيح المستخدم الحالي بس ، مفاتيح النظام محتاجة مدير.
 			if x.Hive != "HKCU" {
 				continue
 			}
@@ -60,7 +60,7 @@ func registerSpeedUI(mux *http.ServeMux) {
 			js(w, map[string]any{"ok": false, "why": "مرفوض: اسم البند غير صالح."})
 			return
 		}
-		// 1.3.40: نفس قاعدة الإصلاحات — البند مقفول لحد ما تجربة تنفيذ ورجوع تنجح.
+		// 1.3.40: نفس قاعدة الإصلاحات ، البند مقفول لحد ما تجربة تنفيذ ورجوع تنجح.
 		if ok, why := trialGate("speed:" + in.Name); !ok {
 			js(w, map[string]any{"ok": false, "why": why})
 			return

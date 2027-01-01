@@ -1,6 +1,6 @@
 package main
 
-// 1.4.48: خروج كامل تلقائي عند عدم الاستخدام — طلب المستخدم: «مش كل مرة هعمل
+// 1.4.48: خروج كامل تلقائي عند عدم الاستخدام ، طلب المستخدم: «مش كل مرة هعمل
 // كيل للنسخة، اعملها بتقفل تلقائي بشكل كامل مدام مش مستخدمة».
 //
 // القواعد: ١٥ دقيقة من غير أي نشاط (مفيش أمر من القناة، مفيش نداء للوحة،
@@ -27,7 +27,7 @@ var (
 	idleNotified = atomic.Bool{}
 )
 
-// touchActivity: أي نشاط حقيقي — أمر قناة، أو نداء من اللوحة على نفس الجهاز.
+// touchActivity: أي نشاط حقيقي ، أمر قناة، أو نداء من اللوحة على نفس الجهاز.
 func touchActivity() {
 	lastActivity.Store(time.Now().UnixNano())
 	idleNotified.Store(false)
@@ -87,8 +87,8 @@ func idleLeft(idle time.Duration) int {
 
 // idleExitLine: السطر اللي بيتعرض في اللوحة. مفيش رقم مخترع: الثواني مقيسة.
 func idleExitLine(keep bool, idle time.Duration) string {
-	// 1.4.56: مفيش قفل ذاتي — السطر بيقول الحقيقة في كل الحالات.
-	return "البرنامج بيفضل شغال لحد ما تقفله إنت — مفيش قفل تلقائي في أي حالة."
+	// 1.4.56: مفيش قفل ذاتي ، السطر بيقول الحقيقة في كل الحالات.
+	return "البرنامج بيفضل شغال لحد ما تقفله إنت ، مفيش قفل تلقائي في أي حالة."
 }
 
 // 1.4.56: نص الإشعار «هيقفل خلال ... ثانية» اتشال مع القفل الذاتي نفسه.
@@ -112,7 +112,7 @@ func activityRequest(method, path string) bool {
 	return false
 }
 
-// activityPath: توافق للخلف — الفحص بقى بالنوع والمسار.
+// activityPath: توافق للخلف ، الفحص بقى بالنوع والمسار.
 func activityPath(path string) bool { return activityRequest("POST", path) }
 
 // idleExitState: الحالة للوحة.

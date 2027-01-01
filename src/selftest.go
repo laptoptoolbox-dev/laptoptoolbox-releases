@@ -234,10 +234,10 @@ func runSelfTest(now time.Time) *selfResult {
 		}
 	}
 	if len(fails) == 0 {
-		r.Line = fmt.Sprintf("فحص ذاتي: %d/%d — كله تمام", r.Passed, r.Total)
+		r.Line = fmt.Sprintf("فحص ذاتي: %d/%d ، كله تمام", r.Passed, r.Total)
 		r.Log = fmt.Sprintf("selftest: %d/%d ok", r.Passed, r.Total)
 	} else {
-		r.Line = fmt.Sprintf("فحص ذاتي: %d/%d — فشل: %s", r.Passed, r.Total, strings.Join(fails, "، "))
+		r.Line = fmt.Sprintf("فحص ذاتي: %d/%d ، فشل: %s", r.Passed, r.Total, strings.Join(fails, "، "))
 		ids := make([]string, 0, len(fails))
 		for _, it := range r.Items {
 			if !it.OK {
@@ -255,7 +255,7 @@ func selftestOnBoot() {
 		return
 	}
 	res := runSelfTest(time.Now())
-	// 1.4.23: الفحص التلقائي لازم كمان يخلي النتيجة متاحة للقناة — قبل كده
+	// 1.4.23: الفحص التلقائي لازم كمان يخلي النتيجة متاحة للقناة ، قبل كده
 	// كان بيسجل في السجل بس، فأمر selftest كان بيرد «لسه ماعملش فحص».
 	setLastSelftest(res)
 	logEv("selftest", map[string]any{"line": res.Log, "passed": res.Passed, "total": res.Total, "auto": true})

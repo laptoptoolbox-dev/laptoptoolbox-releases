@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// ——— 1.3.49: القياسات ما تفشلش كلها مع بعض على جهاز بطيء ———
+// ،،، 1.3.49: القياسات ما تفشلش كلها مع بعض على جهاز بطيء ،،،
 
 // الترتيب: الرخيص الأول، عشان القياسات السريعة تخلص قبل ما الثقيلة تاخد وقتها.
 func TestScanProbeOrderIsCheapFirst(t *testing.T) {
@@ -133,7 +133,7 @@ func TestTimeoutReasonBlamesSlowMachine(t *testing.T) {
 	}
 }
 
-// ——— 1.3.49: مكان النسخة الاحتياطية قرار المستخدم ———
+// ،،، 1.3.49: مكان النسخة الاحتياطية قرار المستخدم ،،،
 
 func authedReq(t *testing.T, mux *http.ServeMux, method, path, body string) map[string]any {
 	t.Helper()

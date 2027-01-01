@@ -49,7 +49,7 @@ func Test1447EnableAllowedDescMatchesAction(t *testing.T) {
 	}
 }
 
-// ٤) النسبة في النصوص جاية من نفس الثابت اللي بيتنفّذ — مفيش رقم مكتوب بإيد.
+// ٤) النسبة في النصوص جاية من نفس الثابت اللي بيتنفّذ ، مفيش رقم مكتوب بإيد.
 func Test1447EnableTextsUseSamePctAsScript(t *testing.T) {
 	code := enableScript
 	want := "/maxsize=$pct%"

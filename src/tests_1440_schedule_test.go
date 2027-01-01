@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// autoPost: نفس اللي الواجهة بتعمله — POST على /api/autoreport بتوكن اللوحة.
+// autoPost: نفس اللي الواجهة بتعمله ، POST على /api/autoreport بتوكن اللوحة.
 func autoPost(t *testing.T, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -58,7 +58,7 @@ func Test1440ConsentStartsScheduleImmediately(t *testing.T) {
 		t.Fatalf("الموافقة فشلت: %d %s", rr.Code, rr.Body.String())
 	}
 	if !autoSchedRunning() {
-		t.Fatal("بعد الموافقة مفيش جدولة شغالة — ده بالظبط عيب 1.4.39")
+		t.Fatal("بعد الموافقة مفيش جدولة شغالة ، ده بالظبط عيب 1.4.39")
 	}
 	if on, _, _ := autoState(); !on {
 		t.Fatal("الموافقة ما اتحفظتش")

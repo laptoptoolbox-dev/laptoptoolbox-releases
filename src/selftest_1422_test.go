@@ -13,7 +13,7 @@ func TestSelfTestHasNoUnmeasuredPass(t *testing.T) {
 	res := runSelfTest(time.Now())
 	for _, it := range res.Items {
 		if it.ID == "install-gate" {
-			t.Fatal("بند «بوابة التسطيب» بيرجّع نجاح من غير قياس — لازم يتشال")
+			t.Fatal("بند «بوابة التسطيب» بيرجّع نجاح من غير قياس ، لازم يتشال")
 		}
 	}
 	if res.Total != len(res.Items) {

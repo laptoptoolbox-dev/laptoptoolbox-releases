@@ -28,7 +28,7 @@ func TestMain(m *testing.M) {
 		testPriv = priv
 		updatePubKey = base64.StdEncoding.EncodeToString(pub)
 	}
-	// س١: مفتاح تاني مستقل لأوامر القناة — مش نفس مفتاح التحديث.
+	// س١: مفتاح تاني مستقل لأوامر القناة ، مش نفس مفتاح التحديث.
 	// 1.3.8: المفتاح العام للقناة مش في الكود؛ في التشغيل بييجي من المانيفست،
 	// وفي الاختبارات بنحطه في المتغير ده.
 	cpub, cpriv, cerr := ed25519.GenerateKey(rand.Reader)
@@ -79,7 +79,7 @@ func TestElevationOnlyThroughUserClick(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 1.4.32: المسار موجود للتوافق، بس مابيفتحش نسخة تانية — بيرد بسبب واضح.
+	// 1.4.32: المسار موجود للتوافق، بس مابيفتحش نسخة تانية ، بيرد بسبب واضح.
 	if !strings.Contains(string(reg), `"/api/elevate"`) {
 		t.Fatal("مفيش رد واضح على /api/elevate")
 	}
@@ -91,6 +91,6 @@ func TestElevationOnlyThroughUserClick(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(mainSrc), "elevateSelf()") {
-		t.Fatal("البرنامج بيرفع نفسه تلقائي عند بدء التشغيل — لازم ضغطة المستخدم")
+		t.Fatal("البرنامج بيرفع نفسه تلقائي عند بدء التشغيل ، لازم ضغطة المستخدم")
 	}
 }

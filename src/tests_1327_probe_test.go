@@ -1,7 +1,7 @@
 package main
 
 // 1.3.22: تشخيص سلة المحذوفات لازم يقول الحقيقة: كام ملف، كام قابل للمسح،
-// وكام مرفوض وليه — من غير أي مسار.
+// وكام مرفوض وليه ، من غير أي مسار.
 
 import (
 	"errors"
@@ -64,14 +64,14 @@ func TestRecycleProbeIsReadOnly(t *testing.T) {
 		t.Fatalf("الفحص مش شايف الملف: %+v", rep.Drives)
 	}
 	if _, err := os.Stat(filepath.Join(root, "$Recycle.Bin", "S-1-5-21-1001", "keep.txt")); err != nil {
-		t.Fatal("الفحص مسح ملف — لازم يكون قراءة بس")
+		t.Fatal("الفحص مسح ملف ، لازم يكون قراءة بس")
 	}
 }
 
 func TestReasonsFromStripsPaths(t *testing.T) {
 	got := reasonsFrom([]string{
-		`C:\$Recycle.Bin\S-1-5-21-1001\$R1.txt — مرفوض: مفيش صلاحية على الملف`,
-		`C:\$Recycle.Bin\S-1-5-21-1001\$R2.txt — مرفوض: مفيش صلاحية على الملف`,
+		`C:\$Recycle.Bin\S-1-5-21-1001\$R1.txt ، مرفوض: مفيش صلاحية على الملف`,
+		`C:\$Recycle.Bin\S-1-5-21-1001\$R2.txt ، مرفوض: مفيش صلاحية على الملف`,
 	})
 	if got["مرفوض: مفيش صلاحية على الملف"] != 2 {
 		t.Fatalf("العدّاد غلط: %+v", got)

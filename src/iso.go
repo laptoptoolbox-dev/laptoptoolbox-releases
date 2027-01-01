@@ -4,7 +4,7 @@ package main
 //
 // البرنامج بيحاول يجيب رابط التنزيل الرسمي من مايكروسوفت نفسها (واجهة
 // software-download-connector اللي صفحتها بتستخدمها). لو مايكروسوفت رفضت
-// الطلب الآلي، البرنامج بيقولها بصراحة وبيفتح الصفحة الرسمية — مش بيدّعي إنه
+// الطلب الآلي، البرنامج بيقولها بصراحة وبيفتح الصفحة الرسمية ، مش بيدّعي إنه
 // نزّل حاجة.
 //
 // بعد التنزيل: بيحسب البصمة sha256 ويعرضها، والمستخدم يقدر يلصق البصمة
@@ -78,7 +78,7 @@ func parseMSSkus(body []byte) ([]msSku, string) {
 				return nil, "مايكروسوفت رفضت الطلب: " + firstN(e.Value, 120)
 			}
 		}
-		return nil, "مايكروسوفت مارجّعتش أي لغة — ردها: " + msReason(body)
+		return nil, "مايكروسوفت مارجّعتش أي لغة ، ردها: " + msReason(body)
 	}
 	out := []msSku{}
 	for _, s := range doc.Skus {
@@ -114,7 +114,7 @@ type msLink struct {
 
 // parseMSLinks: بيقرا رد مايكروسوفت بروابط التنزيل. بيدوّر على أي مفتاح
 // فيه Uri/URL في أي شكل، وبيرجّع الروابط اللي بتبدأ بـhttps على سيرفر
-// مايكروسوفت بس — أي رابط من دومين تاني بيترفض.
+// مايكروسوفت بس ، أي رابط من دومين تاني بيترفض.
 func parseMSLinks(body []byte) ([]msLink, string) {
 	var doc struct {
 		ValidationContainer struct {
@@ -136,7 +136,7 @@ func parseMSLinks(body []byte) ([]msLink, string) {
 				return nil, "مايكروسوفت رفضت الطلب: " + firstN(e.Value, 120)
 			}
 		}
-		return nil, "مايكروسوفت مارجّعتش روابط تنزيل — ردها: " + msReason(body)
+		return nil, "مايكروسوفت مارجّعتش روابط تنزيل ، ردها: " + msReason(body)
 	}
 	out := []msLink{}
 	for _, o := range doc.ProductDownloadOptions {
@@ -166,7 +166,7 @@ func msDownloadHostOK(u string) bool {
 	return host == "software-download.microsoft.com" || strings.HasSuffix(host, ".microsoft.com")
 }
 
-// — تنزيل حقيقي مع استكمال —
+// ، تنزيل حقيقي مع استكمال ،
 
 type isoState struct {
 	Active bool   `json:"active"`
@@ -203,7 +203,7 @@ func isoSet(f func(*isoState)) {
 // في نزول شغال.
 func isoDownload(url, dest string) error {
 	if !atomic.CompareAndSwapInt32(&isoRun, 0, 1) {
-		return errors.New("في تنزيل شغال دلوقتي — استنى يخلص أو أوقفه")
+		return errors.New("في تنزيل شغال دلوقتي ، استنى يخلص أو أوقفه")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	isoCancel = cancel
@@ -234,7 +234,7 @@ func runISO(ctx context.Context, url, dest string) {
 	resp, err := (&http.Client{Timeout: 0}).Do(req)
 	if err != nil {
 		isoSet(func(s *isoState) {
-			s.Err = "مقدرتش أبدأ التنزيل — اتأكد من الاتصال"
+			s.Err = "مقدرتش أبدأ التنزيل ، اتأكد من الاتصال"
 			s.Active = false
 		})
 		return
@@ -257,7 +257,7 @@ func runISO(ctx context.Context, url, dest string) {
 	f, err := os.OpenFile(dest, flags, 0o644)
 	if err != nil {
 		isoSet(func(s *isoState) {
-			s.Err = "مش قادر أكتب الملف على القرص — اتأكد من المساحة والصلاحية"
+			s.Err = "مش قادر أكتب الملف على القرص ، اتأكد من المساحة والصلاحية"
 			s.Active = false
 		})
 		return
@@ -272,7 +272,7 @@ func runISO(ctx context.Context, url, dest string) {
 		if n > 0 {
 			if _, werr := f.Write(buf[:n]); werr != nil {
 				isoSet(func(s *isoState) {
-					s.Err = "الكتابة على القرص فشلت — اتأكد من المساحة الفاضية"
+					s.Err = "الكتابة على القرص فشلت ، اتأكد من المساحة الفاضية"
 					s.Active = false
 				})
 				return
@@ -285,7 +285,7 @@ func runISO(ctx context.Context, url, dest string) {
 		}
 		if rerr != nil {
 			isoSet(func(s *isoState) {
-				s.Err = "التنزيل اتقطع — اضغط «كمّل التنزيل» وهو بيكمّل من نفس المكان"
+				s.Err = "التنزيل اتقطع ، اضغط «كمّل التنزيل» وهو بيكمّل من نفس المكان"
 				s.Active = false
 			})
 			return
@@ -333,7 +333,7 @@ func isoCompare(local, pasted string) (bool, string) {
 		return false, "الصق البصمة المنشورة على صفحة مايكروسوفت الأول."
 	}
 	if len(p) != 64 {
-		return false, "البصمة المفروضة 64 حرف hex — اللي لصقته " + itoa(len(p)) + "."
+		return false, "البصمة المفروضة 64 حرف hex ، اللي لصقته " + itoa(len(p)) + "."
 	}
 	for _, c := range p {
 		if !strings.ContainsRune("0123456789abcdef", c) {
@@ -347,7 +347,7 @@ func isoCompare(local, pasted string) (bool, string) {
 }
 
 // isoPrepare: يحمّل النسخة كقرص، ويتأكد إن setup.exe موقّع من مايكروسوفت،
-// ويقرا بناء ويندوز منها. قراءة وتحقّق بس — مفيش تشغيل هنا.
+// ويقرا بناء ويندوز منها. قراءة وتحقّق بس ، مفيش تشغيل هنا.
 func isoPrepare(path string) (map[string]any, error) {
 	if runtime.GOOS != "windows" {
 		return nil, errors.New("تحميل النسخة كقرص يعمل على ويندوز فقط")
@@ -519,12 +519,12 @@ func registerISO(mux *http.ServeMux) {
 		}
 		sum, sz, err := isoHashFile(path)
 		if err != nil {
-			js(w, map[string]any{"ok": false, "why": "مش قادر أقرا الملف — اتأكد إن التنزيل خلص والمسار صح"})
+			js(w, map[string]any{"ok": false, "why": "مش قادر أقرا الملف ، اتأكد إن التنزيل خلص والمسار صح"})
 			return
 		}
 		match, msg := isoCompare(sum, r.URL.Query().Get("expect"))
 		// 1.4.12: ok معناها «النسخة سليمة ومطابقة». ملف مش مطابق مش نجاح،
-		// حتى لو قراءته نجحت — ده اللي كان بيسمح بتسطيب من ملف تالف.
+		// حتى لو قراءته نجحت ، ده اللي كان بيسمح بتسطيب من ملف تالف.
 		js(w, map[string]any{"ok": match, "path": path, "sha256": sum, "size": sz,
 			"match": match, "match_note": msg, "why": map[bool]string{true: "", false: msg}[match]})
 	}))
@@ -578,7 +578,7 @@ func registerISO(mux *http.ServeMux) {
 }
 
 // isoDestOK: بيتحقق من مجلد التنزيل اللي اختاره المستخدم قبل أي كتابة.
-// بيقبل أي مجلد موجود وقابل للكتابة، بما فيه على D: — لكن مش مجلدات النظام،
+// بيقبل أي مجلد موجود وقابل للكتابة، بما فيه على D: ، لكن مش مجلدات النظام،
 // ومش مسار نسبي، ومش قرص مش موجود.
 func isoDestOK(p string) (string, string) {
 	p = strings.TrimSpace(p)
@@ -590,17 +590,17 @@ func isoDestOK(p string) (string, string) {
 	}
 	clean := filepath.Clean(p)
 	if st, err := os.Stat(clean); err != nil || !st.IsDir() {
-		return "", "المجلد ده مش موجود — اختار مجلد موجود، أو اعمل واحد جديد بنفسك"
+		return "", "المجلد ده مش موجود ، اختار مجلد موجود، أو اعمل واحد جديد بنفسك"
 	}
 	low := strings.ToLower(clean)
 	for _, bad := range []string{"\\windows", "\\windows\\system32", "\\program files", "\\program files (x86)", "\\programdata"} {
 		if strings.HasSuffix(low, bad) {
-			return "", "المجلد ده مجلد نظام — اختار مجلد تاني"
+			return "", "المجلد ده مجلد نظام ، اختار مجلد تاني"
 		}
 	}
 	probe := filepath.Join(clean, ".ltb-write-test")
 	if err := os.WriteFile(probe, []byte("x"), 0o600); err != nil {
-		return "", "مش قادر أكتب في المجلد ده — اختار مجلد تاني"
+		return "", "مش قادر أكتب في المجلد ده ، اختار مجلد تاني"
 	}
 	os.Remove(probe)
 	return clean, ""
@@ -624,14 +624,14 @@ func sanitizeName(s string) string {
 }
 
 // msFetchSkus / msFetchLinks: نداءات مايكروسوفت. لو رفضت الطلب الآلي، بيرجع
-// سبب صريح — ومفيش أي محاولة تلتف على الرفض.
+// سبب صريح ، ومفيش أي محاولة تلتف على الرفض.
 func msFetchSkus(edition, page string) ([]msSku, string) {
 	u := "https://www.microsoft.com/software-download-connector/api/getskuinformationbyproductedition" +
 		"?profile=" + msConnectorProfile + "&ProductEditionId=" + edition +
 		"&SKU=undefined&friendlyFileName=undefined&Locale=en-US&sessionID=" + newSessionID()
 	body, code, err := msGET(u, page)
 	if err != nil {
-		return nil, "مش قادر أوصل لمايكروسوفت — اتأكد من الاتصال"
+		return nil, "مش قادر أوصل لمايكروسوفت ، اتأكد من الاتصال"
 	}
 	if code != 200 {
 		return nil, fmt.Sprintf("مايكروسوفت ردت بكود %d على طلب قايمة اللغات", code)
@@ -652,7 +652,7 @@ func msFetchLinks(edition, page, sku string) ([]msLink, string) {
 		"&SKU=" + sku + "&friendlyFileName=undefined&Locale=en-US&sessionID=" + newSessionID()
 	body, code, err := msGET(u, page)
 	if err != nil {
-		return nil, "مش قادر أوصل لمايكروسوفت — اتأكد من الاتصال"
+		return nil, "مش قادر أوصل لمايكروسوفت ، اتأكد من الاتصال"
 	}
 	if code != 200 {
 		return nil, fmt.Sprintf("مايكروسوفت ردت بكود %d على طلب رابط التنزيل", code)
@@ -666,7 +666,7 @@ func msFetchLinks(edition, page, sku string) ([]msLink, string) {
 }
 
 // msReason (1.4.14): لما مايكروسوفت ترفض، بنقول السبب بالعربي في سطر واحد.
-// الرد الخام بيتكتب في السجل للتشخيص، مش على شاشة المستخدم — الواجهة عربية بس.
+// الرد الخام بيتكتب في السجل للتشخيص، مش على شاشة المستخدم ، الواجهة عربية بس.
 func msReason(body []byte) string {
 	t := strings.TrimSpace(string(body))
 	t = strings.TrimPrefix(t, `"`)
@@ -703,7 +703,7 @@ func msReason(body []byte) string {
 	}
 }
 
-// arabicCode: كود رقمي لو موجود في مفتاح الخطأ — الرسالة تفضل عربية.
+// arabicCode: كود رقمي لو موجود في مفتاح الخطأ ، الرسالة تفضل عربية.
 func arabicCode(key string) string {
 	n := 0
 	for _, r := range key {
@@ -730,7 +730,7 @@ func newSessionID() string {
 // 1.4.17: مايكروسوفت بترفض نداء الـconnector لو جاله من غير كوكيز جلسة
 // اتعملت من صفحة التنزيل نفسها. اتأكدت عمليًا: طلب واحد للصفحة بكوكي جار،
 // وبعده الـconnector بيرجّع اللغات (وفيها العربي) بدل ما يرفض.
-// كل النداءات لسه بتخرج من جهاز المستخدم نفسه — مفيش أي سيرفر في النص.
+// كل النداءات لسه بتخرج من جهاز المستخدم نفسه ، مفيش أي سيرفر في النص.
 var (
 	msJarOnce sync.Once
 	msJar     http.CookieJar

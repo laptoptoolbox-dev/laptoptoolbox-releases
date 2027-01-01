@@ -1,6 +1,6 @@
 package main
 
-// 1.4.53: اختبارات الدفعة اللي طلبها المستخدم — «شوف العيوب كلها وصلحها».
+// 1.4.53: اختبارات الدفعة اللي طلبها المستخدم ، «شوف العيوب كلها وصلحها».
 // كل اختبار هنا بيفشل لو الحماية اتشالت.
 
 import (
@@ -112,7 +112,7 @@ func Test1453DismCapsAreLongEnough(t *testing.T) {
 	}
 }
 
-// ٧) النص المعروض في التشخيص لازم يكون نص خطأ — لستة الحزم مش خطأ.
+// ٧) النص المعروض في التشخيص لازم يكون نص خطأ ، لستة الحزم مش خطأ.
 func Test1453DiagTextMustBeAnError(t *testing.T) {
 	if looksLikeErrorText("Package Identity : Package_for_ServicingStack_3989 State : Installed") {
 		t.Fatal("لستة الحزم مش نص خطأ")
@@ -171,7 +171,7 @@ func Test1453BuildLine(t *testing.T) {
 
 var _ = os.TempDir
 
-// ١١) الأمر المنتهي بيتسجل «منتهي، مش منفّذ» وبيظهر — مفيش إخفاء.
+// ١١) الأمر المنتهي بيتسجل «منتهي، مش منفّذ» وبيظهر ، مفيش إخفاء.
 func Test1453ExpiredCommandIsVisible(t *testing.T) {
 	pendMu.Lock()
 	oldP, oldH, oldO := pendings, pendHash, pendOrder

@@ -27,7 +27,7 @@ import (
 	"golang.org/x/crypto/hkdf"
 )
 
-// قناة أنيس (1.3.1): موضوعين على ntfy — واحد للأوامر (بنقراه) وواحد للنتايج
+// قناة أنيس (1.3.1): موضوعين على ntfy ، واحد للأوامر (بنقراه) وواحد للنتايج
 // (بنكتب فيه ملخص وبصمة بس). كل أمر لازم يكون موقّع بمفتاح التحديث نفسه، وعمره
 // أقصاه ١٠ دقايق، والأوامر المسموحة قايمة مقفولة.
 // ntfyBase: عنوان ntfy. متغيّر (مش ثابت) عشان الاختبارات تحط سيرفر وهمي مكانه.
@@ -40,7 +40,7 @@ const (
 	chanInPrefix  = "ltb-c-"
 	chanOutPrefix = "ltb-r-"
 	chanSuffixLen = 8
-	// 1.4.19: 10 دقايق كانت قصيرة — المستخدم بيبص على الشاشة ويرجع يلاقي الأمر مات.
+	// 1.4.19: 10 دقايق كانت قصيرة ، المستخدم بيبص على الشاشة ويرجع يلاقي الأمر مات.
 	cmdMaxAge    = 13 * time.Hour
 	cmdClockSkew = 2 * time.Minute
 	channelPoll  = 15 * time.Second
@@ -49,10 +49,10 @@ const (
 
 var reCmdID = regexp.MustCompile(`^[a-f0-9]{16,64}$`)
 
-// reVer: شكل رقم النسخة في الأمر (1.4.91) — الشكل بيتفحص، والمطابقة الحرفية لأ.
+// reVer: شكل رقم النسخة في الأمر (1.4.91) ، الشكل بيتفحص، والمطابقة الحرفية لأ.
 var reVer = regexp.MustCompile(`^\d{1,3}\.\d{1,3}\.\d{1,3}$`)
 
-// الأوامر المسموحة — مفيش غيرها. كلها قراءة ما عدا restart.
+// الأوامر المسموحة ، مفيش غيرها. كلها قراءة ما عدا restart.
 // 1.3.8: patch و config اتشالوا خالص لأنهم بيكتبوا ملف على القرص.
 var allowedCmds = map[string]string{
 	"ping":          "تأكيد أن القناة تعمل",
@@ -68,9 +68,9 @@ var allowedCmds = map[string]string{
 	"clean-skips":   "قايمة الملفات اللي ما اتمسحتش في آخر تنفيذ تنظيف: اسم الملف وحجمه وسببه، الأكبر الأول، بصفحات (قراءة فقط، اسم الملف فقط بلا مسار)",
 	"recycle-probe": "فحص سلة المحذوفات: عدّ الملفات القابلة للمسح والمرفوضة وسبب كل رفض، دون أي مسار (قراءة فقط)",
 	"space-top":     "أكبر المجلدات على قرص النظام بأحجامها (قراءة فقط، أسماء مجلدات فقط بلا مسارات)",
-	"space":         "قياس المساحة الكامل في رد واحد: الفاضي على قرص النظام، خطة التفضية ببنودها وأحجامها، أكبر المجلدات، وسلة المحذوفات — قراءة فقط، JSON بالقيم",
-	// 1.4.81: خطوات التفضية الكبيرة — قايمة قراءة، وتنفيذ بكارت موافقة.
-	"reclaim-list":    "خطوات تفضية المساحة الكبيرة: الإسبات وMSOCache وملف الترحيل — الحجم المقاس وحالة كل خطوة (قراءة فقط)",
+	"space":         "قياس المساحة الكامل في رد واحد: الفاضي على قرص النظام، خطة التفضية ببنودها وأحجامها، أكبر المجلدات، وسلة المحذوفات ، قراءة فقط، JSON بالقيم",
+	// 1.4.81: خطوات التفضية الكبيرة ، قايمة قراءة، وتنفيذ بكارت موافقة.
+	"reclaim-list":    "خطوات تفضية المساحة الكبيرة: الإسبات وMSOCache وملف الترحيل ، الحجم المقاس وحالة كل خطوة (قراءة فقط)",
 	"reclaim-verify":  "تحقق إعدادات ملف الترحيل: ond/onc/regd/regc من ويندوز والريجستري (قراءة فقط)",
 	"ssu-diag":        "تشخيص كود 50: نسخة SSU المثبتة، المطلوب للحزمة، وهل يوجد SSU معلّق (قراءة فقط)",
 	"reclaim-apply":   "تنفيذ خطوة تفضية واحدة بمعرّفها. بيقف على موافقة المستخدم على الشاشة، وبيرجّع المساحة قبل/بعد",
@@ -86,25 +86,25 @@ var allowedCmds = map[string]string{
 	"backup-progress": "نتيجة آخر نسخة احتياطية: عدد الملفات والحجم وهل اتحققت (قراءة فقط، من غير أي مسار)",
 	"lcu-start":       "تنزيل آخر تحديث تجميعي لويندوز 10 من كتالوج مايكروسوفت، التحقق من توقيعه، وتثبيته. بيقف على موافقة المستخدم على الشاشة، ومابيعملش ريستارت",
 	"lcu-progress":    "حالة تحديث ويندوز: النسبة والحجم والمرحلة (قراءة فقط)",
-	// 1.4.41: نقطة استعادة قبل أي تغيير، وتشخيص سبب رفض الحزمة — قراءة بس.
+	// 1.4.41: نقطة استعادة قبل أي تغيير، وتشخيص سبب رفض الحزمة ، قراءة بس.
 	"restore-enable":   "تفعيل حماية النظام على قرص النظام: قراءة سياسة المجموعة، Enable-ComputerRestore، وبعده vssadmin resize shadowstorage /maxsize=" + restoreMaxSizeEnv() + "% اللي بيحدد أقصى مساحة الظل بخمسة في المئة من حجم القرص، وتأكيد الأرقام من ويندوز. بيقف على موافقة المستخدم على الشاشة",
 	"restore-point":    "نقطة استعادة نظام قبل أي تغيير. بتتعمل وتتأكد بالاسم والوقت. بيقف على موافقة المستخدم على الشاشة",
 	"restore-progress": "حالة نقطة الاستعادة: اتعملت ولا لأ، واسمها ووقتها (قراءة فقط)",
-	// 1.4.48: إصلاح مكوّنات ويندوز — خطوتين منفصلتين، كل واحدة بكارت موافقة.
+	// 1.4.48: إصلاح مكوّنات ويندوز ، خطوتين منفصلتين، كل واحدة بكارت موافقة.
 	"dism-repair":          "إصلاح مكوّنات ويندوز: sfc /scannow (محلي) أو dism /online /cleanup-image /restorehealth (بيسحب من Windows Update ومحتاج نت). بيقف على موافقة المستخدم على الشاشة، ومابيعملش ريستارت",
 	"dism-repair-progress": "حالة آخر خطوة إصلاح مكوّنات: المرحلة والكود والوقت (قراءة فقط)",
-	// 1.4.51: مسار الإصلاح الذاتي كامل بضغطة واحدة — والتطبيق هو اللي بينفّذ.
+	// 1.4.51: مسار الإصلاح الذاتي كامل بضغطة واحدة ، والتطبيق هو اللي بينفّذ.
 	"repair-flow":          "إصلاح ذاتي بضغطة واحدة: نقطة استعادة (لو مفيش صالحة) ثم sfc /scannow ثم dism /online /cleanup-image /restorehealth، ويقف عند أول خطوة تفشل بسببها. مابيعملش ريستارت ومابيثبّتش تحديث",
 	"repair-flow-progress": "حالة مسار الإصلاح الذاتي: الخطوة الحالية والنتايج وحالة شرط نقطة الاستعادة (قراءة فقط)",
-	// 1.4.54: نتيجة آخر إصلاح/تحديث من السجل على القرص — قراءة بس.
+	// 1.4.54: نتيجة آخر إصلاح/تحديث من السجل على القرص ، قراءة بس.
 	"repair-last": "نتيجة آخر إصلاح وآخر تحديث ويندوز من السجل المحفوظ: الخطوات والأكواد والحكم ووقت كل محاولة (قراءة فقط)",
 	"update-diag": "تشخيص رفض تحديث ويندوز: كود ونص آخر محاولة، آخر Servicing Stack مثبت، وآخر أخطاء سجل ويندوز (قراءة فقط)",
 	"speed-apply": "تنفيذ إيقاف/تشغيل بنود بدء تشغيل بمعرّفات صادرة من قائمة، وقابلة للتراجع",
 	"clean-apply": "تنفيذ بنود تنظيف بمعرّفات صادرة من قائمة. الحذف نهائي، وبنود الحذف اللي مالهاش رجوع (زي سلة المحذوفات) ما بتتنفّذش من القناة",
-	"clean-own":   "تنظيف المجلدات المقفولة جوه مجلد المؤقتات: أخذ ملكية ثم حذف نهائي — مش بيرجع — جوّه %TEMP% بس، مع تخطي أي حاجة اتعدّلت في آخر ساعة، ووقف كامل لو فيه تحديث شغال. بيقف على موافقة المستخدم على الشاشة",
+	"clean-own":   "تنظيف المجلدات المقفولة جوه مجلد المؤقتات: أخذ ملكية ثم حذف نهائي ، مش بيرجع ، جوّه %TEMP% بس، مع تخطي أي حاجة اتعدّلت في آخر ساعة، ووقف كامل لو فيه تحديث شغال. بيقف على موافقة المستخدم على الشاشة",
 	"update":      "تحديث ذاتي: قراءة المانيفست والتحقق منه وتنزيل النسخة الجديدة وتجهيز المساعد",
 	// 1.4.32: لو اللوحة اتقفلت والبرنامج لسه شغال، أمر واحد يفتحها تاني على
-	// الشاشة. مابيغيّرش حاجة على الجهاز — بيفتح نافذة بس.
+	// الشاشة. مابيغيّرش حاجة على الجهاز ، بيفتح نافذة بس.
 	"panel": "فتح لوحة البرنامج على الشاشة (قراءة فقط، مابتغيّرش حاجة)",
 }
 
@@ -165,7 +165,7 @@ func cmdTitle(id string) string {
 	return "أمر"
 }
 
-// cmdItems: الأوامر بشكل جاهز للعرض — الاسم العربي الأول، والمعرّف التقني معاه،
+// cmdItems: الأوامر بشكل جاهز للعرض ، الاسم العربي الأول، والمعرّف التقني معاه،
 // ونوع الأمر (قراءة ولا محتاج موافقة). مرتبة بالمعرّف.
 func cmdItems() []map[string]any {
 	ids := make([]string, 0, len(allowedCmds))
@@ -193,55 +193,55 @@ var readOnly = map[string]bool{
 	"clean-last": true, "clean-skips": true, "recycle-probe": true, "space-top": true,
 	"facts": true, "repair-list": true, "selftest": true, "channel-state": true,
 	"space": true,
-	// 1.4.81: قايمة خطوات التفضية — قراءة بس (التنفيذ reclaim-apply بكارت).
+	// 1.4.81: قايمة خطوات التفضية ، قراءة بس (التنفيذ reclaim-apply بكارت).
 	"reclaim-list":   true,
 	"reclaim-verify": true, // 1.4.91: قراءة إعدادات ملف الترحيل
-	"ssu-diag":       true, // 1.4.92: تشخيص كود 50 — قراءة بس
+	"ssu-diag":       true, // 1.4.92: تشخيص كود 50 ، قراءة بس
 	"install-advice": true,
-	// 1.4.26: نتيجة آخر نسخة احتياطية — قراءة من الحالة المحفوظة، مابتغيّرش حاجة.
+	// 1.4.26: نتيجة آخر نسخة احتياطية ، قراءة من الحالة المحفوظة، مابتغيّرش حاجة.
 	"backup-progress": true,
-	// 1.4.28: حالة تحديث ويندوز — قراءة حالة بس.
+	// 1.4.28: حالة تحديث ويندوز ، قراءة حالة بس.
 	"lcu-progress": true,
-	// 1.4.41: حالة نقطة الاستعادة وتشخيص رفض التحديث — قراءة بس.
+	// 1.4.41: حالة نقطة الاستعادة وتشخيص رفض التحديث ، قراءة بس.
 	"restore-progress": true,
-	// 1.4.48: حالة إصلاح المكوّنات — قراءة حالة بس.
+	// 1.4.48: حالة إصلاح المكوّنات ، قراءة حالة بس.
 	"dism-repair-progress": true,
-	// 1.4.51: حالة مسار الإصلاح — قراءة حالة بس.
+	// 1.4.51: حالة مسار الإصلاح ، قراءة حالة بس.
 	"repair-flow-progress": true,
-	// 1.4.54: نتيجة آخر إصلاح من السجل — قراءة بس.
+	// 1.4.54: نتيجة آخر إصلاح من السجل ، قراءة بس.
 	"repair-last": true,
 	"update-diag": true,
-	// 1.4.32: فتح اللوحة — مابيغيّرش حاجة على الجهاز، ومحتاجه بالظبط لما
+	// 1.4.32: فتح اللوحة ، مابيغيّرش حاجة على الجهاز، ومحتاجه بالظبط لما
 	// اللوحة تقفل والبرنامج يفضل شغال.
 	"panel": true,
 }
 
-// approvalCmds: أوامر بتغيّر حاجة — كلها بتمر على مسار الموافقة على الشاشة.
+// approvalCmds: أوامر بتغيّر حاجة ، كلها بتمر على مسار الموافقة على الشاشة.
 var approvalCmds = map[string]bool{
 	"restart": true, "speed-apply": true, "clean-apply": true, "update": true, "iso-start": true,
-	// 1.4.61: أخذ ملكية وحذف — موافقة على الشاشة إلزامية.
+	// 1.4.61: أخذ ملكية وحذف ، موافقة على الشاشة إلزامية.
 	"clean-own":    true,
 	"repair-apply": true,
-	// 1.4.81: خطوات التفضية الكبيرة — موافقة على الشاشة إلزامية.
+	// 1.4.81: خطوات التفضية الكبيرة ، موافقة على الشاشة إلزامية.
 	"reclaim-apply": true,
-	// 1.4.26: النسخة الاحتياطية بتكتب ملفات — موافقة على الشاشة إلزامية.
+	// 1.4.26: النسخة الاحتياطية بتكتب ملفات ، موافقة على الشاشة إلزامية.
 	"backup-start": true,
-	// 1.4.28: تثبيت تحديث ويندوز بيغيّر النظام — موافقة على الشاشة إلزامية.
+	// 1.4.28: تثبيت تحديث ويندوز بيغيّر النظام ، موافقة على الشاشة إلزامية.
 	"lcu-start": true,
-	// 1.4.41: نقطة الاستعادة بتغيّر حالة النظام — موافقة على الشاشة إلزامية.
+	// 1.4.41: نقطة الاستعادة بتغيّر حالة النظام ، موافقة على الشاشة إلزامية.
 	"restore-point": true,
-	// 1.4.44: تفعيل حماية النظام بيغيّر إعداد في ويندوز — موافقة على الشاشة إلزامية.
+	// 1.4.44: تفعيل حماية النظام بيغيّر إعداد في ويندوز ، موافقة على الشاشة إلزامية.
 	"restore-enable": true,
-	// 1.4.48: إصلاح مكوّنات ويندوز بيغيّر ملفات النظام — موافقة على الشاشة إلزامية.
+	// 1.4.48: إصلاح مكوّنات ويندوز بيغيّر ملفات النظام ، موافقة على الشاشة إلزامية.
 	"dism-repair": true,
-	// 1.4.51: مسار الإصلاح بيغيّر ملفات النظام — موافقة على الشاشة إلزامية.
+	// 1.4.51: مسار الإصلاح بيغيّر ملفات النظام ، موافقة على الشاشة إلزامية.
 	"repair-flow": true,
 }
 
 // cmdNeedsApproval: كل أمر مش في readOnly محتاج موافقة، حتى لو محدش صنّفه.
 func cmdNeedsApproval(cmd string) bool { return !readOnly[cmd] }
 
-// mutating: مشتقة من readOnly — أي أمر مش قراءة. محفوظة باسمها عشان
+// mutating: مشتقة من readOnly ، أي أمر مش قراءة. محفوظة باسمها عشان
 // الاختبارات والقراء يلاقوا نفس الاسم، ومابتتكتبش بإيد لوحدها.
 var mutating = func() map[string]bool {
 	m := map[string]bool{}
@@ -260,7 +260,7 @@ var (
 	pendOrder []string
 )
 
-// clearPending: القفل بيلغي كل اللي مستني موافقة — مفيش أمر قديم يتنفّذ بعد الفتح.
+// clearPending: القفل بيلغي كل اللي مستني موافقة ، مفيش أمر قديم يتنفّذ بعد الفتح.
 func clearPending() int {
 	pendMu.Lock()
 	defer pendMu.Unlock()
@@ -271,7 +271,7 @@ func clearPending() int {
 	return n
 }
 
-// آخر أمر منتهي من غير تنفيذ — بيتعرض في اللوحة بدل ما يختفي.
+// آخر أمر منتهي من غير تنفيذ ، بيتعرض في اللوحة بدل ما يختفي.
 var (
 	expiredMu   sync.Mutex
 	expiredCmd  string
@@ -301,7 +301,7 @@ func expiredLine() string {
 	if t, err := time.Parse(time.RFC3339, when); err == nil {
 		at = t.Local().Format("2006-01-02 15:04")
 	}
-	return "آخر أمر منتهي من غير تنفيذ: " + cmdTitle(cmd) + " (" + at + ") — منتهي، مش منفّذ. لو لسه مطلوب، ابعته تاني."
+	return "آخر أمر منتهي من غير تنفيذ: " + cmdTitle(cmd) + " (" + at + ") ، منتهي، مش منفّذ. لو لسه مطلوب، ابعته تاني."
 }
 
 // pendingCount (1.4.53): عدد الأوامر المستنية موافقة على الشاشة، بعد تنضيف المنتهي.
@@ -369,7 +369,7 @@ func purgeExpiredPendingLocked(now time.Time) int {
 		}
 		exp, err := time.Parse(time.RFC3339, c.Expires)
 		if err != nil || !now.Before(exp) {
-			// 1.4.53: الأمر المنتهي مايختفيش في صمت — بيتسجل «منتهي، مش منفّذ»
+			// 1.4.53: الأمر المنتهي مايختفيش في صمت ، بيتسجل «منتهي، مش منفّذ»
 			// وبيظهر في اللوحة. مفيش تنفيذ صامت ومفيش إخفاء.
 			if c != nil && c.Cmd != "" {
 				noteExpiredCmd(c.Cmd, c.Expires)
@@ -451,9 +451,9 @@ func pendingPreview(c *command) string {
 		return "إصلاح ذاتي بضغطة واحدة: نقطة استعادة نظام (لو مفيش نقطة صالحة في تشغيل الويندوز الحالي)، وبعدها فحص وإصلاح ملفات النظام sfc /scannow، وبعدها إصلاح مخزن المكوّنات dism /online /cleanup-image /restorehealth اللي بيسحب من Windows Update فمحتاج نت. المدة المتوقعة من نص ساعة لساعة ونص، ومفيش ريستارت تلقائي، ومفيش تحديث ويندوز بيتثبّت في المسار ده. ولو أي خطوة فشلت بيقف ويقول اسمها وسببها."
 	case "dism-repair":
 		if step, err := dismRepairArg(c.Arg); err == nil && step == dismStepSFC {
-			return "فحص وإصلاح ملفات نظام ويندوز (sfc /scannow). بياخد ١٠–٢٠ دقيقة، مابيحتاجش نت، ومابيعملش ريستارت. مابيمسحش أي ملف من ملفاتك."
+			return "فحص وإصلاح ملفات نظام ويندوز (sfc /scannow). بياخد ١٠،٢٠ دقيقة، مابيحتاجش نت، ومابيعملش ريستارت. مابيمسحش أي ملف من ملفاتك."
 		}
-		return "إصلاح مخزن مكوّنات ويندوز (dism /online /cleanup-image /restorehealth). بيسحب ملفات الإصلاح من Windows Update، فمحتاج اتصال بالإنترنت، وبياخد ١٥–٤٠ دقيقة. مابيعملش ريستارت، ومابيمسحش أي ملف من ملفاتك."
+		return "إصلاح مخزن مكوّنات ويندوز (dism /online /cleanup-image /restorehealth). بيسحب ملفات الإصلاح من Windows Update، فمحتاج اتصال بالإنترنت، وبياخد ١٥،٤٠ دقيقة. مابيعملش ريستارت، ومابيمسحش أي ملف من ملفاتك."
 	case "reclaim-apply":
 		a, ok := reclaimFind(c.Arg)
 		if !ok {
@@ -463,14 +463,14 @@ func pendingPreview(c *command) string {
 		if b, m, _ := reclaimMeasure(a.ID); m {
 			size = "الحجم " + fmtB(float64(b))
 		}
-		return a.Name + " — " + size + ". " + a.Warn
+		return a.Name + " ، " + size + ". " + a.Warn
 	case "restore-enable":
 		return "تفعيل حماية النظام على القرص C عشان نقدر نعمل نقطة استعادة: Enable-ComputerRestore، وبعده vssadmin resize shadowstorage /for=C: /on=C: /maxsize=" + restoreMaxSizeEnv() + "% اللي بيحدد أقصى مساحة الظل ٥٪ من حجم القرص. مابيمسحش أي ملف."
 	}
 	return c.Cmd
 }
 
-// pendingContent: المحتوى الكامل اللي هيتنفّذ بالحرف — مش ملخص.
+// pendingContent: المحتوى الكامل اللي هيتنفّذ بالحرف ، مش ملخص.
 func pendingContent(c *command) string {
 	switch c.Cmd {
 	case "restart":
@@ -486,12 +486,12 @@ func pendingContent(c *command) string {
 	case "lcu-start":
 		return "هيتنزّل تحديث مايكروسوفت الرسمي KB" + lcuKBArg(c.Arg) + " (حوالي ١ جيجا)، وهيتحقق من توقيعه (لازم توقيع مايكروسوفت صالح). " +
 			"التثبيت محتاج البرنامج يشتغل بصلاحية مدير: لو مش مرفوع، الأمر هيقولك ودوس «ارفع الصلاحية» وأعد الأمر، والملف اللي اتنزّل هيتستخدم من غير تنزيل تاني. " +
-			"التثبيت مابيعملش ريستارت تلقائي، والريستارت قرارك. وبعد نجاح التثبيت البرنامج بيمسح ملف التحديث اللي نزّله هو — مابيمسحش أي ملف بتاعك."
+			"التثبيت مابيعملش ريستارت تلقائي، والريستارت قرارك. وبعد نجاح التثبيت البرنامج بيمسح ملف التحديث اللي نزّله هو ، مابيمسحش أي ملف بتاعك."
 	case "restore-point":
 		return "هتتعمل نقطة استعادة نظام باسم فيه نسخة البرنامج والوقت (الأمر: restore-point)، وبعدها البرنامج بيقرا النقاط من ويندوز ويتأكد إن النقطة دي موجودة فعلًا. " +
 			"لو حماية النظام مقفولة أو ويندوز رفض، البرنامج بيقول السبب بالعربي ومبيعملش أي خطوة تانية. مفيش أي إعداد في ويندوز بيتغيّر."
 	case "repair-flow":
-		return "هيتنفّذ الإصلاح كامل جوه البرنامج بالترتيب: (١) نقطة استعادة لو مفيش نقطة صالحة في تشغيل الويندوز الحالي، (٢) sfc /scannow على ملفات النظام، (٣) dism /online /cleanup-image /restorehealth لمخزن المكوّنات — والخطوة (٣) بتسحب ملفات الإصلاح من Windows Update فمحتاج اتصال بالإنترنت، والبرنامج بيتأكد من النت قبل ما يبدأها. المدة المتوقعة من نص ساعة لساعة ونص على القرص ده. مفيش ريستارت تلقائي، ومفيش أي ملف من ملفاتك بيتمسح، ومفيش تحديث ويندوز بيتثبّت هنا. لو خطوة فشلت، المسار بيقف ويقول اسمها وسببها بالعربي، ومابيكمّلش."
+		return "هيتنفّذ الإصلاح كامل جوه البرنامج بالترتيب: (١) نقطة استعادة لو مفيش نقطة صالحة في تشغيل الويندوز الحالي، (٢) sfc /scannow على ملفات النظام، (٣) dism /online /cleanup-image /restorehealth لمخزن المكوّنات ، والخطوة (٣) بتسحب ملفات الإصلاح من Windows Update فمحتاج اتصال بالإنترنت، والبرنامج بيتأكد من النت قبل ما يبدأها. المدة المتوقعة من نص ساعة لساعة ونص على القرص ده. مفيش ريستارت تلقائي، ومفيش أي ملف من ملفاتك بيتمسح، ومفيش تحديث ويندوز بيتثبّت هنا. لو خطوة فشلت، المسار بيقف ويقول اسمها وسببها بالعربي، ومابيكمّلش."
 	case "reclaim-apply":
 		a, ok := reclaimFind(c.Arg)
 		if !ok {
@@ -511,12 +511,12 @@ func pendingContent(c *command) string {
 	case "dism-repair":
 		if step, err := dismRepairArg(c.Arg); err == nil && step == dismStepSFC {
 			return "هيتنفّذ sfc /scannow على ويندوز: بيفحص ملفات النظام ويصلّح التالف منها من النسخة المحلية على القرص. مابيحتاجش إنترنت، ومابيعملش ريستارت. " +
-				"وممكن ياخد ١٠–٢٠ دقيقة، والنتيجة هتوصّل بالكود ونص نتيجته."
+				"وممكن ياخد ١٠،٢٠ دقيقة، والنتيجة هتوصّل بالكود ونص نتيجته."
 		}
-		return "هيتنفّذ dism /online /cleanup-image /restorehealth: بيصلّح مخزن مكوّنات ويندوز، وبيسحب ملفات الإصلاح من Windows Update — يعني محتاج اتصال بالإنترنت. " +
-			"البرنامج بيتأكد من النت الأول وبيقف قبل ما يبدأ لو مفيش اتصال. المدة المتوقعة ١٥–٤٠ دقيقة، ومفيش ريستارت تلقائي، ومفيش أي ملف من ملفاتك بيتمسح."
+		return "هيتنفّذ dism /online /cleanup-image /restorehealth: بيصلّح مخزن مكوّنات ويندوز، وبيسحب ملفات الإصلاح من Windows Update ، يعني محتاج اتصال بالإنترنت. " +
+			"البرنامج بيتأكد من النت الأول وبيقف قبل ما يبدأ لو مفيش اتصال. المدة المتوقعة ١٥،٤٠ دقيقة، ومفيش ريستارت تلقائي، ومفيش أي ملف من ملفاتك بيتمسح."
 	case "restore-enable":
-		return "هيتقري الأول سياسة المجموعة (DisableSR و DisableConfig) — لو الحماية مقفولة بسياسة، البرنامج بيقف ويقول القيم بالحرف من غير ما يلمس حاجة. " +
+		return "هيتقري الأول سياسة المجموعة (DisableSR و DisableConfig) ، لو الحماية مقفولة بسياسة، البرنامج بيقف ويقول القيم بالحرف من غير ما يلمس حاجة. " +
 			"لو مفيش سياسة، بيحصل خطوتين: (١) Enable-ComputerRestore على القرص C، (٢) vssadmin resize shadowstorage /for=C: /on=C: /maxsize=" + restoreMaxSizeEnv() + "% اللي بيحدد أقصى مساحة الظل على C بخمسة في المئة من حجم القرص. " +
 			"وبعدها البرنامج بيقرا الأقصى والمخصص من ويندوز نفسه ويتأكد إن الأقصى أكبر من صفر. " +
 			"مابيمسحش أي ملف، ومابيغيّرش أي إعداد تاني غير الاتنين دول."
@@ -525,7 +525,7 @@ func pendingContent(c *command) string {
 }
 
 // pendingItems: بنود الأمر المعلّق كقائمة، عشان كارت الموافقة يعرضهم في جدول
-// واحد بدل سطر أسماء. الحجم مش هنا — قياسه بياخد وقت، والكارت بيقيسه لما يتفتح.
+// واحد بدل سطر أسماء. الحجم مش هنا ، قياسه بياخد وقت، والكارت بيقيسه لما يتفتح.
 func pendingItems(c *command) []map[string]any {
 	ids, err := parseApplyIDs(c.Arg, reApplyID)
 	if err != nil || len(ids) == 0 {
@@ -557,7 +557,7 @@ func batchCmd(cmd string) bool { return cmd == "clean-apply" || cmd == "speed-ap
 
 // chosenSubset: البنود اللي المستخدم سابها مختارة في كارت الموافقة.
 // القاعدة الأمنية: مجموعة جزئية من بنود الأمر المعلّق نفسه، وكل بند لسه صادر
-// وصالح، ومفيش بند مالوش رجوع — ده بيتطلب بموافقة لوحده.
+// وصالح، ومفيش بند مالوش رجوع ، ده بيتطلب بموافقة لوحده.
 func chosenSubset(c *command, want []string, now time.Time) (string, string) {
 	if !batchCmd(c.Cmd) {
 		return "", "الاستبعاد بيتعمل على أوامر التنفيذ بس"
@@ -579,11 +579,11 @@ func chosenSubset(c *command, want []string, now time.Time) (string, string) {
 		}
 		seen[id] = true
 		if !inSet[id] {
-			return "", "بند مش من ضمن الأمر المعلّق — الأمر كله اترفض ومفيش أي تنفيذ"
+			return "", "بند مش من ضمن الأمر المعلّق ، الأمر كله اترفض ومفيش أي تنفيذ"
 		}
 		t, ok := issueGet(id, now)
 		if !ok {
-			return "", "بند انتهت صلاحيته — الأمر كله اترفض ومفيش أي تنفيذ"
+			return "", "بند انتهت صلاحيته ، الأمر كله اترفض ومفيش أي تنفيذ"
 		}
 		if t.Kind == "clean" {
 			if ci, ok := findItem(t.Key); ok && (ci.Strong || ci.Special == "recycle") {
@@ -648,7 +648,7 @@ type command struct {
 	Sig     string `json:"sig"`
 }
 
-// cmdHash: بصمة الأمر كامل — الموافقة بتتربط بالبصمة دي، ومفيش تنفيذ لو اتغيّرت.
+// cmdHash: بصمة الأمر كامل ، الموافقة بتتربط بالبصمة دي، ومفيش تنفيذ لو اتغيّرت.
 func cmdHash(c *command) string {
 	sum := sha256.Sum256([]byte(c.canonical()))
 	return hex.EncodeToString(sum[:])
@@ -658,7 +658,7 @@ func constEq(a, b string) bool {
 	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }
 
-// deviceID: معرّف ثابت للجهاز ده — الأمر بيتوجّه لجهاز واحد بالاسم.
+// deviceID: معرّف ثابت للجهاز ده ، الأمر بيتوجّه لجهاز واحد بالاسم.
 var (
 	devOnce sync.Once
 	devID   string
@@ -745,8 +745,8 @@ func verifyCommand(c *command, now time.Time) error {
 		return errors.New("عمر الأمر أطول من المسموح")
 	}
 	if now.After(exp) {
-		// 1.4.53: رسالة صريحة بدل الرفض الغامض — الأمر بيعدّي وقته والبرنامج مقفول.
-		return errors.New("الأمر ده عدّى وقته قبل ما البرنامج يفتح — ابعته تاني")
+		// 1.4.53: رسالة صريحة بدل الرفض الغامض ، الأمر بيعدّي وقته والبرنامج مقفول.
+		return errors.New("الأمر ده عدّى وقته قبل ما البرنامج يفتح ، ابعته تاني")
 	}
 	if now.Before(iss.Add(-cmdClockSkew)) {
 		return errors.New("الأمر من المستقبل")
@@ -800,7 +800,7 @@ func setChannelOn(on bool) {
 	saveConfig()
 }
 
-// channelBootLog: سطر واحد عند كل إقلاع يقول حالة القناة — بدل التخمين.
+// channelBootLog: سطر واحد عند كل إقلاع يقول حالة القناة ، بدل التخمين.
 func channelBootLog() {
 	on := channelEnabled()
 	hasID := chanTopic() != ""
@@ -924,7 +924,7 @@ func markUnfinishedCmd(id string) {
 
 func clearUnfinishedCmd() { _ = os.Remove(unfinishedCmdPath()) }
 
-// noteUnfinishedCmd: بيتنادى عند التشغيل — لو فيه أمر ماخلصش، بيتسجل مرة واحدة.
+// noteUnfinishedCmd: بيتنادى عند التشغيل ، لو فيه أمر ماخلصش، بيتسجل مرة واحدة.
 func noteUnfinishedCmd() {
 	b, err := os.ReadFile(unfinishedCmdPath())
 	if err != nil {
@@ -953,8 +953,8 @@ func channelState() (bool, string, string, bool) {
 }
 
 // channelStateLine (1.4.23): سطر حالة القناة محسوب محليًا من آخر نبضة
-// وآخر خطأ. ده مش رأي السيرفر إن الرسالة وصلت — ده حال الجهاز نفسه.
-// lcuElapsedNote: مؤشر انتظار — الوقت اللي عدّ من بداية التحديث.
+// وآخر خطأ. ده مش رأي السيرفر إن الرسالة وصلت ، ده حال الجهاز نفسه.
+// lcuElapsedNote: مؤشر انتظار ، الوقت اللي عدّ من بداية التحديث.
 // المراحل اللي مالهاش نسبة (التحقق والتثبيت) بتاخد وقت، والوقت هو الدليل إنها شغالة.
 func lcuElapsedNote(sum map[string]any) string {
 	v := 0
@@ -967,7 +967,7 @@ func lcuElapsedNote(sum map[string]any) string {
 	if v <= 0 {
 		return ""
 	}
-	return " — عدّى " + strconv.Itoa(v) + " ثانية"
+	return " ، عدّى " + strconv.Itoa(v) + " ثانية"
 }
 
 func channelStateLine(now time.Time) string {
@@ -977,23 +977,23 @@ func channelStateLine(now time.Time) string {
 	}
 	// 1.4.90: الحالة تقول الناقص بالنص، مش «مفتوحة» وهي مش قادرة تسمع.
 	if chanTopic() == "" {
-		return "القناة: مفتوحة بطلبك بس رمز الموضوع مش موجود — الحارس بيولّده"
+		return "القناة: مفتوحة بطلبك بس رمز الموضوع مش موجود ، الحارس بيولّده"
 	}
 	if chanPubKeyMissing() {
-		return "القناة: مفتوحة بطلبك بس مفتاح التحقق مش موجود — محتاجة مفتاح من المانيفست"
+		return "القناة: مفتوحة بطلبك بس مفتاح التحقق مش موجود ، محتاجة مفتاح من المانيفست"
 	}
 	if v := afterUpdateVersion(); v != "" && last == "" {
-		return "القناة: بعد التحديث لـ" + v + " — لسه مفيش نبضة ناجحة، ولسه بتجرّب"
+		return "القناة: بعد التحديث لـ" + v + " ، لسه مفيش نبضة ناجحة، ولسه بتجرّب"
 	}
 	if last == "" {
 		if lastErr != "" {
-			return "القناة: مفتوحة، وحالة الاتصال غير معروفة — آخر محاولة فشلت: " + firstN(lastErr, 120)
+			return "القناة: مفتوحة، وحالة الاتصال غير معروفة ، آخر محاولة فشلت: " + firstN(lastErr, 120)
 		}
-		return "القناة: مفتوحة، وحالة الاتصال غير معروفة — لسه مفيش نبضة ناجحة"
+		return "القناة: مفتوحة، وحالة الاتصال غير معروفة ، لسه مفيش نبضة ناجحة"
 	}
 	t, err := time.Parse(time.RFC3339, last)
 	if err != nil {
-		return "القناة: مفتوحة — وقت آخر نبضة مش مقروء"
+		return "القناة: مفتوحة ، وقت آخر نبضة مش مقروء"
 	}
 	d := now.Sub(t)
 	if d < 0 {
@@ -1004,12 +1004,12 @@ func channelStateLine(now time.Time) string {
 	// المعيار هو قِدَم آخر نبضة ناجحة، مش وجود الحلقة: نبضة حديثة = متصلة،
 	// ومفيش أي ذكر لفشل قديم.
 	if d <= chanStaleAfter {
-		return "القناة: مفتوحة — آخر نبضة ناجحة من " + humanSpan(d)
+		return "القناة: مفتوحة ، آخر نبضة ناجحة من " + humanSpan(d)
 	}
 	if lastErr != "" {
-		return "القناة: مفتوحة بس مش متصلة — آخر محاولة فشلت: " + firstN(lastErr, 120)
+		return "القناة: مفتوحة بس مش متصلة ، آخر محاولة فشلت: " + firstN(lastErr, 120)
 	}
-	return "القناة: مفتوحة بس مش متصلة — آخر نبضة من " + humanSpan(d)
+	return "القناة: مفتوحة بس مش متصلة ، آخر نبضة من " + humanSpan(d)
 }
 
 // humanSpan: مدة بالعربي المفهوم: ثواني أو دقايق.
@@ -1023,7 +1023,7 @@ func humanSpan(d time.Duration) string {
 	return strconv.Itoa(int(d.Hours())) + " ساعة"
 }
 
-// chanStaleAfter: لو آخر فحص ناجح أقدم من كده، المراقبة بتعتبر متوقفة —
+// chanStaleAfter: لو آخر فحص ناجح أقدم من كده، المراقبة بتعتبر متوقفة ،
 // والواجهة لازم تقول كده، مش «مفتوحة» وهي ميتة.
 const chanStaleAfter = 60 * time.Second
 
@@ -1054,7 +1054,7 @@ func checkChannelWatchdog(now time.Time) bool {
 		return false
 	}
 	// 1.4.90: السكوت مش بس «الحلقة واقفة». رمز موضوع أو مفتاح ناقص كان
-	// بيخلّي startChannel يرجع بهدوء والحارس مايعملش حاجة — سكوت للأبد.
+	// بيخلّي startChannel يرجع بهدوء والحارس مايعملش حاجة ، سكوت للأبد.
 	if chanTopic() == "" || chanPubKeyMissing() {
 		ensureChannelReady()
 		if chanTopic() == "" || chanPubKeyMissing() {
@@ -1085,7 +1085,7 @@ func checkChannelWatchdog(now time.Time) bool {
 	return true
 }
 
-// startChannelWatchdog: فحص دوري — عشان القناة ما تموتش في صمت أبدًا.
+// startChannelWatchdog: فحص دوري ، عشان القناة ما تموتش في صمت أبدًا.
 func startChannelWatchdog() {
 	go func() {
 		for {
@@ -1095,7 +1095,7 @@ func startChannelWatchdog() {
 	}()
 }
 
-// channelClient: عميل HTTP للقناة — بيتبدل في الاختبارات.
+// channelClient: عميل HTTP للقناة ، بيتبدل في الاختبارات.
 var (
 	clientMu      sync.Mutex
 	channelClient = &http.Client{Timeout: channelHTTP}
@@ -1214,7 +1214,7 @@ func stopChannel() {
 }
 
 // pollChannelOnce: بتجيب الجديد من موضوع الأوامر وتنفّذ اللي يعدّي التحقق.
-// أي فشل بيتسجل في حالة القناة وبيترجع — من غير ما يعلّق البرنامج.
+// أي فشل بيتسجل في حالة القناة وبيترجع ، من غير ما يعلّق البرنامج.
 func pollChannelOnce(now time.Time) error {
 	err := pollChannelOnceInner(now)
 	if err == nil {
@@ -1311,7 +1311,7 @@ func precheckApproval(c *command, now time.Time) string {
 	switch c.Cmd {
 	case "repair-apply":
 		if !repairIDKnown(strings.TrimSpace(c.Arg)) {
-			return "بند إصلاح غير معروف — اطلب قايمة البنود من repair-list الأول"
+			return "بند إصلاح غير معروف ، اطلب قايمة البنود من repair-list الأول"
 		}
 	case "speed-apply", "clean-apply":
 		ids, err := parseApplyIDs(c.Arg, reApplyID)
@@ -1359,7 +1359,7 @@ func handleChannelMessage(envID, msg string, now time.Time) {
 		logEv("external-msg-rejected", map[string]any{"reason": "channel-off"})
 		return
 	}
-	// أوامر التغيير مستنية موافقة المستخدم جوه البرنامج — مفيش تنفيذ غير بعدها.
+	// أوامر التغيير مستنية موافقة المستخدم جوه البرنامج ، مفيش تنفيذ غير بعدها.
 	if cmdNeedsApproval(c.Cmd) {
 		// بنرفض المعرّفات الغلط قبل ما ندخل الأمر قائمة الموافقة: مفيش داعي
 		// يضيّع المستخدم ضغطة على أمر مش هينفع أصلًا.
@@ -1463,7 +1463,7 @@ func chanRejectGet() map[string]any {
 var startedAt = time.Now()
 
 // cmdExecMax: أقصى مدة لأي أمر على القناة. أمر بيتعلّق بيتساب وبيتبلّغ فشل،
-// والسحب بيكمّل — قبل كده أمر واحد متعلّق كان بيوقف القناة كلها في صمت.
+// والسحب بيكمّل ، قبل كده أمر واحد متعلّق كان بيوقف القناة كلها في صمت.
 var cmdExecMax = 120 * time.Second
 
 // cmdDeadline: التشخيص الكامل بياخد أكتر من المهلة العامة، وكان بيعدّيها
@@ -1524,7 +1524,7 @@ func runCommandBounded(c *command, d time.Duration) (map[string]any, error) {
 	}
 }
 
-// cmdStepText (1.4.55): آخر خطوة معروفة للأمر اللي اتعلّق — من حالة المهام
+// cmdStepText (1.4.55): آخر خطوة معروفة للأمر اللي اتعلّق ، من حالة المهام
 // اللي البرنامج بيسجلها أصلًا. مفيش اختراع: لو مفيش حالة، بنقول كده.
 func cmdStepText(c *command) string {
 	if c == nil {
@@ -1590,7 +1590,7 @@ func bgTitle() string {
 }
 
 // runChannelCommand: بينفّذ أمر القناة. finished=false معناها إن الأمر لسه شغال في
-// الخلفية، والنتيجة بتتنشر لوحدها لما يخلص — والسحب بيكمّل في نفس الوقت.
+// الخلفية، والنتيجة بتتنشر لوحدها لما يخلص ، والسحب بيكمّل في نفس الوقت.
 func runChannelCommand(c *command) (sum map[string]any, err error, finished bool) {
 	if !bgTake(cmdTitle(c.Cmd)) {
 		return nil, errors.New("في أمر تاني شغال دلوقتي (" + bgTitle() + ")، فالأمر ده ما اتنفّذش. جرّب بعد ما يخلص."), true
@@ -1602,7 +1602,7 @@ func runChannelCommand(c *command) (sum map[string]any, err error, finished bool
 	}()
 	select {
 	case r := <-done:
-		// 1.4.55: القناة بتتحرر أول ما النتيجة تبقى معروفة، قبل أي نشر —
+		// 1.4.55: القناة بتتحرر أول ما النتيجة تبقى معروفة، قبل أي نشر ،
 		// النشر لو علّق كان بيخلي القناة محجوزة للأبد (حصل فعلًا 18 ديسمبر).
 		bgFree()
 		return r.sum, r.err, true
@@ -1701,14 +1701,14 @@ func runDiagText() (string, bool) {
 	return t, strings.TrimSpace(rep.Summary) != ""
 }
 
-// lcuSpaceNote: تحذير المساحة — بيطلع مع أي رد عن تحديث ويندوز، عشان المستخدم
+// lcuSpaceNote: تحذير المساحة ، بيطلع مع أي رد عن تحديث ويندوز، عشان المستخدم
 // يشوف الرقمين مش بس يتسجلوا. فاضي لو المساحة كافية.
 func lcuSpaceNote(sum map[string]any) string {
 	if sum == nil {
 		return ""
 	}
 	if note, _ := sum["spaceNote"].(string); note != "" {
-		return " — " + note
+		return " ، " + note
 	}
 	return ""
 }
@@ -1765,7 +1765,7 @@ func runCommand(c *command) (map[string]any, error) {
 			return scanSum(analyze(praw), len(missing), true), nil
 		}
 	case "scan-detail":
-		// قراءة بس: مفيش فحص جديد، ومفيش أي تفصيلة شخصية — أسماء من جدول ثابت ونوع فشل.
+		// قراءة بس: مفيش فحص جديد، ومفيش أي تفصيلة شخصية ، أسماء من جدول ثابت ونوع فشل.
 		raw := rawForRead()
 		if raw == nil {
 			return nil, errors.New("لا يوجد فحص حديث على الجهاز، شغّل فحصًا أولًا")
@@ -1777,7 +1777,7 @@ func runCommand(c *command) (map[string]any, error) {
 	case "space-top":
 		return topFoldersPayload(), nil
 	case "space":
-		// 1.4.79: قياس كامل في رد واحد — قراءة بس.
+		// 1.4.79: قياس كامل في رد واحد ، قراءة بس.
 		r := buildSpaceCmdReply()
 		return map[string]any{"reply": r}, nil
 	case "reclaim-list":
@@ -1790,7 +1790,7 @@ func runCommand(c *command) (map[string]any, error) {
 		}
 		return map[string]any{"items": items, "drive": sysDriveLetter()}, nil
 	case "reclaim-verify":
-		// 1.4.91: سطر التحقق نفسه متاح عن بُعد — قراءة بس.
+		// 1.4.91: سطر التحقق نفسه متاح عن بُعد ، قراءة بس.
 		v, verr := pagefileSettingsProbe()
 		if verr != nil {
 			return nil, verr
@@ -1801,14 +1801,14 @@ func runCommand(c *command) (map[string]any, error) {
 		}
 		return map[string]any{"settings": v, "verdict": verdict, "drive": sysDriveLetter()}, nil
 	case "ssu-diag":
-		// 1.4.92: قراءة بس — نسخة الـSSU، الحد الأدنى، وهل هناك SSU معلّق.
+		// 1.4.92: قراءة بس ، نسخة الـSSU، الحد الأدنى، وهل هناك SSU معلّق.
 		r := buildSSUDiag()
 		return map[string]any{"report": r, "text": ssuDiagText(r), "stored": ssuDiagStored()}, nil
 	case "reclaim-apply":
 		res := reclaimRunOne(c.Arg)
 		return map[string]any{"result": res}, nil
 	case "facts":
-		// 1.4.6: أرقام مطلقة مقيسة دلوقتي — رام وأقراص وبدء تشغيل.
+		// 1.4.6: أرقام مطلقة مقيسة دلوقتي ، رام وأقراص وبدء تشغيل.
 		return factsPayload(time.Now())
 	case "repair-list":
 		return repairListPayload(), nil
@@ -1867,7 +1867,7 @@ func runCommand(c *command) (map[string]any, error) {
 		line, at := getLastSelftest()
 		return map[string]any{"ok": line != "", "line": line, "at": at}, nil
 	case "install-advice":
-		// 1.4.56: أول ما أرقام الأقراص تتقرا بتتنشر لوحدها — مش بنستنى
+		// 1.4.56: أول ما أرقام الأقراص تتقرا بتتنشر لوحدها ، مش بنستنى
 		// باقي الأجزاء (البرامج، TPM، الوندوز) لو واحدة منهم علّقت.
 		d, why := probeInstall(func(part map[string]any) {
 			part["line"] = installAdviceLine(part, "")
@@ -2025,7 +2025,7 @@ func isAlpha(c byte) bool {
 	return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
 }
 
-// publishResult: ملخص وبصمة بس — ممنوع أي تفصيلة شخصية تطلع بره الجهاز.
+// publishResult: ملخص وبصمة بس ، ممنوع أي تفصيلة شخصية تطلع بره الجهاز.
 // 1.3.8: الرسالة بتتشفّر بمفتاح X25519 العام بتاع أنيس (اللي في المانيفست)،
 // فمفيش نص مكشوف على الموضوع.
 func publishResult(c *command, sum map[string]any, ok bool, why string) {
@@ -2039,7 +2039,7 @@ func publishResult(c *command, sum map[string]any, ok bool, why string) {
 	if rerr != nil || resPub == "" {
 		return
 	}
-	// بصمة التفاصيل الكاملة (اللي بتفضل في السجل المحلي) — للتحقق مش للعرض
+	// بصمة التفاصيل الكاملة (اللي بتفضل في السجل المحلي) ، للتحقق مش للعرض
 	full, _ := json.Marshal(map[string]any{"sum": sum, "why": why, "cmd": c.Cmd})
 	h := sha256.Sum256(full)
 	for _, out := range resultPages(c, sum, ok, why, hex.EncodeToString(h[:])[:16]) {
@@ -2111,7 +2111,7 @@ func resultPages(c *command, sum map[string]any, ok bool, why, h string) []map[s
 		page["left"] = len(items) - sent
 		page["items"] = g
 		if len(groups) > 1 {
-			page["summary"] = fmt.Sprint(base["summary"]) + " — صفحة " + strconv.Itoa(i+1) + " من " + strconv.Itoa(len(groups)) + "، والباقي " + strconv.Itoa(len(items)-sent) + " بند"
+			page["summary"] = fmt.Sprint(base["summary"]) + " ، صفحة " + strconv.Itoa(i+1) + " من " + strconv.Itoa(len(groups)) + "، والباقي " + strconv.Itoa(len(items)-sent) + " بند"
 		}
 		out = append(out, page)
 	}
@@ -2131,14 +2131,14 @@ func resultPageBytes(base map[string]any, items []map[string]any, page, pages, l
 	return len(b)
 }
 
-// summaryText: سطر واحد قصير للإنسان — مفيش مسار ولا اسم برنامج ولا تفصيلة شخصية.
+// summaryText: سطر واحد قصير للإنسان ، مفيش مسار ولا اسم برنامج ولا تفصيلة شخصية.
 // summaryText: نص النتيجة. بيلفّ النص الأساسي عشان يضيف علامة التنفيذ التلقائي.
 func summaryText(c *command, sum map[string]any, ok bool, why string) string {
 	s := summaryTextBase(c, sum, ok, why)
 	if ok && sum != nil && sum["auto"] == true {
 		s += " · اتنفّذ تلقائيًا تحت الصلاحية المؤقتة"
 	}
-	// 1.4.54 (مراجعة QA، قاعدة عامة): أي نص ناتج لأي أمر بيتنقّى هنا — مسار
+	// 1.4.54 (مراجعة QA، قاعدة عامة): أي نص ناتج لأي أمر بيتنقّى هنا ، مسار
 	// ويندوز باسم مستخدم مايطلعش على القناة من أي مسار كود.
 	return scrubOut(s)
 }
@@ -2147,7 +2147,7 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 	if sum != nil && sum["pending"] == true {
 		s := "الأمر بانتظار موافقة المستخدم على الجهاز، ولم يُنفَّذ بعد"
 		if w, ok := sum["auto_why"].(string); ok && w != "" {
-			s += " — " + w
+			s += " ، " + w
 		}
 		return s
 	}
@@ -2187,7 +2187,7 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		if when == "" {
 			return restoreLine()
 		}
-		line := "نقطة الاستعادة اتعملت: " + name + " — " + when
+		line := "نقطة الاستعادة اتعملت: " + name + " ، " + when
 		if seq := n("seq"); seq > 0 {
 			line += " (تسلسل " + strconv.Itoa(seq) + ")"
 		}
@@ -2260,7 +2260,7 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 			parts = append(parts, "CBS: "+firstN(cb[len(cb)-1], 140))
 		}
 		if len(parts) == 0 {
-			return "تشخيص رفض التحديث اتنفّذ — التفاصيل على شاشة البرنامج"
+			return "تشخيص رفض التحديث اتنفّذ ، التفاصيل على شاشة البرنامج"
 		}
 		return "تشخيص رفض التحديث · " + strings.Join(parts, " · ")
 	case "panel":
@@ -2333,7 +2333,7 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		if r.OK {
 			line += "تم"
 		} else {
-			line += "فشل — " + r.Why
+			line += "فشل ، " + r.Why
 		}
 		line += " · قبل " + fmtB(float64(r.Before)) + " · بعد " + fmtB(float64(r.After))
 		if r.FreedOK {
@@ -2364,7 +2364,7 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		}
 		fr, _ := sum["free"].(int64)
 		tt, _ := sum["total"].(int64)
-		return "أكبر المجلدات: " + strings.Join(parts, "، ") + " — والفاضي " + fmtB(float64(fr)) + " من " + fmtB(float64(tt))
+		return "أكبر المجلدات: " + strings.Join(parts, "، ") + " ، والفاضي " + fmtB(float64(fr)) + " من " + fmtB(float64(tt))
 	case "clean-last":
 		if r, ok := readCleanLast(); ok {
 			if len(r.Batch) > 0 {
@@ -2380,7 +2380,7 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 				return fmt.Sprintf("آخر تنفيذ: دفعة تنظيف من %d بند (%s)، نجح %d، تحرّر %d ميجابايت",
 					len(r.Batch), strings.Join(names, "، "), okN, freedMB)
 			}
-			// 1.4.57: الرقم اللي يهم: اتمسح كام، واتخطى كام وليه — بأسباب عربية.
+			// 1.4.57: الرقم اللي يهم: اتمسح كام، واتخطى كام وليه ، بأسباب عربية.
 			line := fmt.Sprintf("آخر تنفيذ %s: تحرّر %s، اتمسح %d ملف، واتخطى %d", r.Item, humanBytes(r.Freed), r.Deleted, r.Failed)
 			if len(r.Reasons) > 0 {
 				keys := make([]string, 0, len(r.Reasons))
@@ -2454,7 +2454,7 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		if u := n("unmeasured"); u > 0 {
 			line += "، وفيه " + strconv.Itoa(u) + " ملف مش مقاس"
 		}
-		line += " — صفحة " + strconv.Itoa(n("page")) + " من " + strconv.Itoa(n("pages"))
+		line += " ، صفحة " + strconv.Itoa(n("page")) + " من " + strconv.Itoa(n("pages"))
 		if why, _ := sum["why"].(string); why != "" {
 			line += " · " + why
 		}
@@ -2509,7 +2509,7 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		line := "تحديث ويندوز KB" + kbv + " اتنزّل واتحقق من توقيعه"
 		if inst, _ := sum["installed"].(bool); inst {
 			if rb, _ := sum["reboot"].(bool); rb {
-				return line + " واتثبّت — محتاج إعادة تشغيل"
+				return line + " واتثبّت ، محتاج إعادة تشغيل"
 			}
 			return line + " واتثبّت"
 		}
@@ -2519,7 +2519,7 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		whyv, _ := sum["why"].(string)
 		switch phase {
 		case "download":
-			return "تنزيل تحديث ويندوز شغال: " + strconv.Itoa(n("pct")) + "% — " + humanBytes(int64(n("got"))) + " من " + humanBytes(int64(n("total"))) + lcuSpaceNote(sum)
+			return "تنزيل تحديث ويندوز شغال: " + strconv.Itoa(n("pct")) + "% ، " + humanBytes(int64(n("got"))) + " من " + humanBytes(int64(n("total"))) + lcuSpaceNote(sum)
 		case "verify":
 			return "التنزيل خلص، وبيتحقق من توقيع التحديث" + lcuElapsedNote(sum) + lcuSpaceNote(sum)
 		case "install":
@@ -2527,7 +2527,7 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 		case "done":
 			if inst, _ := sum["installed"].(bool); inst {
 				if rb, _ := sum["reboot"].(bool); rb {
-					return "التحديث اتثبّت — محتاج إعادة تشغيل"
+					return "التحديث اتثبّت ، محتاج إعادة تشغيل"
 				}
 				return "التحديث اتثبّت"
 			}
@@ -2565,7 +2565,7 @@ func summaryTextBase(c *command, sum map[string]any, ok bool, why string) string
 			return "مفيش تنزيل شغال دلوقتي"
 		}
 		if total > 0 {
-			return "التنزيل شغال: " + strconv.Itoa(pct) + "% — " + humanBytes(got) + " من " + humanBytes(total)
+			return "التنزيل شغال: " + strconv.Itoa(pct) + "% ، " + humanBytes(got) + " من " + humanBytes(total)
 		}
 		return "التنزيل شغال، والحجم لسه مش مقروء"
 	case "iso-start":
@@ -2601,7 +2601,7 @@ func tailLog(n int) []string {
 	return lines
 }
 
-// redactLines: نفس تنقية التشخيص — مفيش مسار مستخدم ولا اسم جهاز ولا IP ولا بريد.
+// redactLines: نفس تنقية التشخيص ، مفيش مسار مستخدم ولا اسم جهاز ولا IP ولا بريد.
 func redactLines(in []string) []string {
 	out := make([]string, 0, len(in))
 	for _, l := range in {
@@ -2628,7 +2628,7 @@ func registerChannel(mux *http.ServeMux) {
 		on, last, lastErr, stale := channelState()
 		cmds := []string{}
 		for k, d := range allowedCmds {
-			cmds = append(cmds, k+" — "+d)
+			cmds = append(cmds, k+" ، "+d)
 		}
 		sortStrings(cmds)
 		id := loadChanID()
@@ -2677,7 +2677,7 @@ func registerChannel(mux *http.ServeMux) {
 		purgeExpiredPending(time.Now())
 		want := pendingHashOf(in.ID)
 		if want == "" {
-			// 1.4.17: الأمر مش موجود — انتهت صلاحيته أو البرنامج اتقفل وفتح
+			// 1.4.17: الأمر مش موجود ، انتهت صلاحيته أو البرنامج اتقفل وفتح
 			// واتمسحت الأوامر المعلّقة. الرسالة القديمة كانت بتقول «بصمة غير
 			// مطابقة» وده بيضلّل: مفيش بصمة تتصحّح أصلًا.
 			js(w, map[string]any{"ok": false, "why": "الأمر ده انتهت صلاحيته أو البرنامج اتقفل وفتح، فاتشال. اطلب أمرًا جديدًا."})
@@ -2698,7 +2698,7 @@ func registerChannel(mux *http.ServeMux) {
 			js(w, map[string]any{"ok": false, "why": "الأمر غير موجود أو انتهى وقته. اطلب أمرًا جديدًا."})
 			return
 		}
-		// إعادة تحقق كاملة لحظة التنفيذ: التوقيع والعمر — مفيش TOCTOU بين المعاينة والتنفيذ.
+		// إعادة تحقق كاملة لحظة التنفيذ: التوقيع والعمر ، مفيش TOCTOU بين المعاينة والتنفيذ.
 		if err := verifyCommand(c, time.Now()); err != nil {
 			logEv("external-msg-rejected", nil)
 			js(w, map[string]any{"ok": false, "why": firstN(errWhy(err), 160)})
@@ -2763,7 +2763,7 @@ func registerChannel(mux *http.ServeMux) {
 		}
 		js(w, map[string]any{"ok": true, "grant": grantStatus(time.Now())})
 	}))
-	// 1.4.61: مفتاح «نفّذ من غير ما تسألني» — قراءة الحالة وفتح/قفل.
+	// 1.4.61: مفتاح «نفّذ من غير ما تسألني» ، قراءة الحالة وفتح/قفل.
 	// الفتح من هنا بس، وبضغطة المستخدم على شاشته.
 	mux.HandleFunc("/api/channel/autorun", guard(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == "GET" {
@@ -2794,13 +2794,13 @@ func registerChannel(mux *http.ServeMux) {
 			logEv("channel-off", map[string]any{"cancelled": n})
 			js(w, map[string]any{"ok": true, "on": false})
 			// 1.4.11: القناة اتقفلت. لو مفيش تاب مفتوح دلوقتي (نبضة قديمة)
-			// يبقى مفيش سبب يخلّي البرنامج عايش — بيقفل زي أي إغلاق عادي.
+			// يبقى مفيش سبب يخلّي البرنامج عايش ، بيقفل زي أي إغلاق عادي.
 			go func() {
 				if !wasOn {
 					return
 				}
 				// 1.4.19: لو مفيش تاب اتفتح أصلًا في الجلسة دي، مفيش سبب يخلّي
-				// البرنامج يقفل نفسه — كان بيقفل في الاختبارات وأول تشغيل.
+				// البرنامج يقفل نفسه ، كان بيقفل في الاختبارات وأول تشغيل.
 				if lastPing.Load() == 0 {
 					return
 				}
@@ -2882,7 +2882,7 @@ func chanIDPath() string { return filepath.Join(dataDirPath(), "channel-id.json"
 
 var chanIDMu sync.Mutex
 
-// chanPubTest: للاختبارات بس — مفتاح عام مؤقت بدل اللي في المانيفست.
+// chanPubTest: للاختبارات بس ، مفتاح عام مؤقت بدل اللي في المانيفست.
 var chanPubTest string
 
 func loadChanID() chanIdentity {
@@ -2967,7 +2967,7 @@ func chanOutTopic() string {
 	return chanOutPrefix + sfx
 }
 
-// refreshChanKeysFn: نقطة استبدال للاختبار (1.4.90) — السحب من المانيفست
+// refreshChanKeysFn: نقطة استبدال للاختبار (1.4.90) ، السحب من المانيفست
 // بيتحرّب من غير شبكة.
 var refreshChanKeysFn = refreshChanKeys
 
@@ -3093,7 +3093,7 @@ var newInstanceServing = func(prevPid int) bool {
 }
 
 // waitNewInstance: بنستنى النسخة الجديدة تبقى هي اللي بترد فعلاً قبل ما نقول إن
-// إعادة التشغيل نجحت. لو ما ردّتش، فشل صريح — مش "restarting" كدبة.
+// إعادة التشغيل نجحت. لو ما ردّتش، فشل صريح ، مش "restarting" كدبة.
 func waitNewInstance(prevPid, tries int, pause func()) error {
 	for i := 0; i < tries; i++ {
 		if newInstanceServing(prevPid) {
@@ -3101,7 +3101,7 @@ func waitNewInstance(prevPid, tries int, pause func()) error {
 		}
 		pause()
 	}
-	return errors.New("النسخة الجديدة ما ردّتش بعد إعادة التشغيل، والنسخة القديمة لسه شغالة — اقفل البرنامج وافتحه بإيدك")
+	return errors.New("النسخة الجديدة ما ردّتش بعد إعادة التشغيل، والنسخة القديمة لسه شغالة ، اقفل البرنامج وافتحه بإيدك")
 }
 
 // restartOps: خطوات إعادة التشغيل/الرفع، مفصولة عشان تتختبر بالترتيب الصح.

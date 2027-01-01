@@ -68,7 +68,7 @@ func lcuDialogPage(updateID string) (string, error) {
 }
 
 // ssuPendingSSUKB: رقم KB لتحديث Servicing Stack المعلّق على الجهاز، من وكيل
-// Windows Update نفسه — أي من مايكروسوفت مباشرة، لا من تخمين.
+// Windows Update نفسه ، أي من مايكروسوفت مباشرة، لا من تخمين.
 func ssuPendingSSUKB() (string, error) {
 	script := `$ErrorActionPreference='Stop'
 try {
@@ -141,7 +141,7 @@ func ssuResolveByKB(kb string) (ssuArtifact, error) {
 
 // ssuResolveWindows: أي حزمة SSU رسمية تُنزَّل؟
 //  ١. رقم الـKB من Windows Update نفسه (المصدر الذي يعرف ما ينقص الجهاز).
-//  ٢. إن لم يكن هناك تحديث معلّق: لا شيء يُنزَّل، ويُقال ذلك صراحةً — لا تثبيت
+//  ٢. إن لم يكن هناك تحديث معلّق: لا شيء يُنزَّل، ويُقال ذلك صراحةً ، لا تثبيت
 //     تحديث نظام لا حاجة له.
 func ssuResolveWindows(build int, phrase string) (ssuArtifact, error) {
 	kb, err := ssuPendingSSUKB()
@@ -154,7 +154,7 @@ func ssuResolveWindows(build int, phrase string) (ssuArtifact, error) {
 	return ssuResolveByKB(kb)
 }
 
-// ssuSigCheck: توقيع الملف — الحالة والجهة الموقّعة.
+// ssuSigCheck: توقيع الملف ، الحالة والجهة الموقّعة.
 func ssuSigCheck(path string) (bool, string, error) {
 	ps := `$s=Get-AuthenticodeSignature -FilePath '` + path + `';` +
 		`if($s -eq $null){[pscustomobject]@{status='none';subject=''}|ConvertTo-Json -Compress}` +
@@ -175,7 +175,7 @@ func ssuSigCheck(path string) (bool, string, error) {
 	return valid, subj, nil
 }
 
-// ssuSSUPackageName: اسم حزمة الـSSU المثبتة حاليًا — يُستخدم للرجوع عنها.
+// ssuSSUPackageName: اسم حزمة الـSSU المثبتة حاليًا ، يُستخدم للرجوع عنها.
 var reSSUPkgName = regexp.MustCompile(`Package_for_ServicingStack[^\s]*`)
 
 func ssuSSUPackageName() string {
@@ -200,7 +200,7 @@ func ssuSSUPackageName() string {
 	return best
 }
 
-// ssuDefaultOp: العملية التي فشلت بكود 50 — إعادة تثبيت الحزمة التجميعية التي
+// ssuDefaultOp: العملية التي فشلت بكود 50 ، إعادة تثبيت الحزمة التجميعية التي
 // نزّلها البرنامج. إن لم تكن موجودة فلا ندّعي محاولة.
 func ssuDefaultOp(kb string) (int, string) {
 	// لا بد أن يكون الملف هو الحزمة التجميعية المطلوبة نفسها: اسمه فيه رقم

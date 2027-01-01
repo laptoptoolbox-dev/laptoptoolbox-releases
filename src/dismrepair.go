@@ -1,8 +1,8 @@
 package main
 
-// 1.4.48: إصلاح مكوّنات ويندوز — خطوتين منفصلتين، كل واحدة بكارت موافقة:
-//   ١) sfc /scannow              — محلي، مابيحتاجش نت.
-//   ٢) dism /online /cleanup-image /restorehealth — بيسحب من Windows Update، محتاج نت.
+// 1.4.48: إصلاح مكوّنات ويندوز ، خطوتين منفصلتين، كل واحدة بكارت موافقة:
+//   ١) sfc /scannow              ، محلي، مابيحتاجش نت.
+//   ٢) dism /online /cleanup-image /restorehealth ، بيسحب من Windows Update، محتاج نت.
 //
 // القواعد: فحص النت قبل dism (مش بعده بعد ربع ساعة)، مفيش ريستارت تلقائي،
 // والنتيجة بكودها وسببه العربي. مفيش أي حذف ولا تغيير إعدادات هنا.
@@ -22,7 +22,7 @@ const (
 	dismHealMax   = 3 * time.Hour
 )
 
-// dismRepairArg: الخطوة من نص الأمر — step=sfc أو step=restorehealth.
+// dismRepairArg: الخطوة من نص الأمر ، step=sfc أو step=restorehealth.
 func dismRepairArg(arg string) (string, error) {
 	s := strings.TrimSpace(strings.ToLower(arg))
 	s = strings.TrimPrefix(s, "step=")
@@ -31,7 +31,7 @@ func dismRepairArg(arg string) (string, error) {
 	case dismStepSFC, dismStepHeal:
 		return s, nil
 	}
-	return "", errors.New("الخطوة لازم تكون sfc أو restorehealth — زي step=sfc")
+	return "", errors.New("الخطوة لازم تكون sfc أو restorehealth ، زي step=sfc")
 }
 
 func dismStepTitle(step string) string {
@@ -52,7 +52,7 @@ func dismNetGate(step string) string {
 	}
 	if why := netProbe(dismNetHost, 6*time.Second); why != "" {
 		return "مفيش اتصال بالإنترنت، و" + dismStepTitle(step) +
-			" بيسحب ملفات الإصلاح من Windows Update. اتصل بالنت وجرّب تاني — مفيش أي حاجة اتغيّرت على الجهاز."
+			" بيسحب ملفات الإصلاح من Windows Update. اتصل بالنت وجرّب تاني ، مفيش أي حاجة اتغيّرت على الجهاز."
 	}
 	return ""
 }
@@ -70,7 +70,7 @@ type dismState struct {
 var (
 	dismMu  sync.Mutex
 	dismCur = &dismState{Phase: "idle"}
-	// netProbe قابل للاستبدال في الاختبار — نفس نمط opsExit.
+	// netProbe قابل للاستبدال في الاختبار ، نفس نمط opsExit.
 	netProbe = probeNet
 )
 
@@ -125,10 +125,10 @@ func dismRepairCmd(c *command, now time.Time) (map[string]any, error) {
 		return map[string]any{"ok": false, "why": err.Error()}, nil
 	}
 	if dismRunning() {
-		return map[string]any{"ok": false, "why": "فيه خطوة إصلاح شغالة بالفعل — استنى تخلص"}, nil
+		return map[string]any{"ok": false, "why": "فيه خطوة إصلاح شغالة بالفعل ، استنى تخلص"}, nil
 	}
 	if lcuRunning() || restoreRunning() || restoreEnableSnapshot().Phase == "running" {
-		return map[string]any{"ok": false, "why": "فيه مهمة تانية شغالة على الجهاز — الإصلاح بيتعمل لوحده"}, nil
+		return map[string]any{"ok": false, "why": "فيه مهمة تانية شغالة على الجهاز ، الإصلاح بيتعمل لوحده"}, nil
 	}
 	dismSet(func(s *dismState) { *s = dismState{Phase: "running", Step: step, Started: now} })
 	logEv("dism-repair-start", map[string]any{"step": step})
@@ -142,7 +142,7 @@ func dismRepairWorker(c *command, step string) {
 	fail := func(why string, code int) {
 		dismSet(func(s *dismState) { s.Phase = "failed"; s.Why = why; s.Code = code; s.Ended = time.Now() })
 		setCyclePhase(cycle, stFailed, time.Now())
-		// 1.4.56: الفشل بيتخزن كوحدة كاملة كمان — حكمه سببه ودليله.
+		// 1.4.56: الفشل بيتخزن كوحدة كاملة كمان ، حكمه سببه ودليله.
 		_ = saveResultUnit(resultUnit{Kind: "dism-repair", Cycle: cycle,
 			Verdict: "فشل: " + scrubOut(why), Evidence: scrubOut(why), At: time.Now()})
 		logEv("dism-repair-fail", map[string]any{"step": step, "why": why, "code": code})
@@ -185,7 +185,7 @@ func dismRepairWorker(c *command, step string) {
 	if verdict == "" {
 		verdict = "غير معروف"
 	}
-	// 1.4.56: الوحدة الكاملة — حكم + دليل (آخر الناتج) + وقت + إصدار القواعد.
+	// 1.4.56: الوحدة الكاملة ، حكم + دليل (آخر الناتج) + وقت + إصدار القواعد.
 	// الدليل فاضي = الوحدة مش مقبولة، والعرض بيقول «غير معروف» مش نجاح.
 	if err := saveResultUnit(resultUnit{Kind: "dism-repair", Cycle: cycle,
 		Verdict: verdict, Evidence: out, At: time.Now()}); err != nil {
@@ -207,7 +207,7 @@ func dismRepairWorker(c *command, step string) {
 // sfcVerdict: قراءة نتيجة sfc من نصه. النص ممكن يكون عربي أو إنجليزي،
 // ولو مش مفهوم بنقول «مش مقروء» مش «تم».
 func sfcVerdict(out string) string {
-	// النص ممكن يوصل UTF-16 من sfc — بنفك الترميز قبل أي مطابقة.
+	// النص ممكن يوصل UTF-16 من sfc ، بنفك الترميز قبل أي مطابقة.
 	out = decodeCmdOut(out)
 	l := strings.ToLower(out)
 	switch {
@@ -219,7 +219,7 @@ func sfcVerdict(out string) string {
 		return "لقى ملفات تالفة وصلّحها"
 	case strings.Contains(l, "unable to fix"),
 		strings.Contains(out, "غير قادر على إصلاح"):
-		return "لقى ملفات تالفة ومعرفش يصلّحها — الخطوة الجاية dism"
+		return "لقى ملفات تالفة ومعرفش يصلّحها ، الخطوة الجاية dism"
 	}
 	return "نتيجة sfc مش مقروءة من نصه"
 }

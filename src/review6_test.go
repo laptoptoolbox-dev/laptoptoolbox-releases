@@ -88,7 +88,7 @@ func TestUpdateCheckQuietOn404(t *testing.T) {
 	}
 	var res map[string]any
 	if err := json.Unmarshal(body, &res); err != nil {
-		t.Fatalf("رد مش JSON: %v — %s", err, string(body))
+		t.Fatalf("رد مش JSON: %v ، %s", err, string(body))
 	}
 	if res["ok"] != false || res["why"] == "" || res["why"] == nil {
 		t.Fatalf("لازم فشل برسالة واضحة: %v", res)

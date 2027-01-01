@@ -14,7 +14,7 @@ var (
 )
 
 // isElevated: بنسأل ويندوز عن TokenElevation (R7). لو ما قدرناش نحدد، بنعتبره
-// مرفوع — فشل آمن للجهة الصح: التحديث بيترفض بدل ما يتنفّذ بصلاحية مدير.
+// مرفوع ، فشل آمن للجهة الصح: التحديث بيترفض بدل ما يتنفّذ بصلاحية مدير.
 // elevationReport: (مرفوع؟، نعرف؟، سبب لو مش عارفين). المصدر الوحيد لحالة الصلاحية.
 func elevationReport() (bool, bool, string) {
 	b, why := tokenElevatedRaw()
@@ -24,7 +24,7 @@ func elevationReport() (bool, bool, string) {
 	return b, true, ""
 }
 
-// isElevated: لما الحالة مش معروفة بترجّع true — فشل آمن للجهة الصح (التحديث
+// isElevated: لما الحالة مش معروفة بترجّع true ، فشل آمن للجهة الصح (التحديث
 // بيترفض بدل ما يتنفّذ بصلاحية مدير). وelevationReport هي اللي بتقول للمستخدم
 // إننا مش عارفين، بدل false ساكتة.
 func isElevated() bool {
@@ -35,7 +35,7 @@ func isElevated() bool {
 	return b
 }
 
-// tokenElevatedRaw: TokenElevation على توكن العملية نفسها — مش عضوية Administrators
+// tokenElevatedRaw: TokenElevation على توكن العملية نفسها ، مش عضوية Administrators
 // ولا أي فحص تاني.
 func tokenElevatedRaw() (bool, string) {
 	const (

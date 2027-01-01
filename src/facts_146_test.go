@@ -123,7 +123,7 @@ func TestFactsMissingFreeIsNotZero(t *testing.T) {
 	if len(list) != 2 {
 		t.Fatalf("الأقراص %v", list)
 	}
-	// C: فاضيها مش مقروء (null) — مفيش free_bytes ولا free_gb
+	// C: فاضيها مش مقروء (null) ، مفيش free_bytes ولا free_gb
 	if _, has := list[0]["free_bytes"]; has {
 		t.Fatalf("فاضي C اتحسب %v وهو مش مقروء", list[0]["free_bytes"])
 	}
@@ -133,7 +133,7 @@ func TestFactsMissingFreeIsNotZero(t *testing.T) {
 	if known, _ := list[0]["free_known"].(bool); known {
 		t.Fatal("C مكتوب عليها إن فاضيها مقروء")
 	}
-	// D: صفر حقيقي جاي من ويندوز — بيتعرض صفر، لأنه مقروء فعلًا.
+	// D: صفر حقيقي جاي من ويندوز ، بيتعرض صفر، لأنه مقروء فعلًا.
 	if got := list[1]["free_bytes"]; got != int64(0) {
 		t.Fatalf("صفر D الحقيقي اتحوّل لـ%v", got)
 	}
@@ -178,7 +178,7 @@ func TestFactsIsReadOnlyChannelCommand(t *testing.T) {
 		t.Fatal("أمر facts مش في قائمة الأوامر")
 	}
 	if !readOnly["facts"] {
-		t.Fatal("أمر facts مش مصنّف قراءة — كده محتاج موافقة على الشاشة وهو مابيغيّرش حاجة")
+		t.Fatal("أمر facts مش مصنّف قراءة ، كده محتاج موافقة على الشاشة وهو مابيغيّرش حاجة")
 	}
 	if cmdNeedsApproval("facts") {
 		t.Fatal("أمر facts بيطلب موافقة وهو قراءة")
